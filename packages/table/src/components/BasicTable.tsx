@@ -1,17 +1,20 @@
 import { useEffect } from 'react'
 import { useTable, type ColumnDef, type RowData } from '@tanstack/react-table'
-import { coreFeatures, type CoreFeatures } from '../features'
+import { shunyaFeatures, type ShunyaFeatures } from '../features'
 
 export type BasicTableProps<TData extends RowData> = {
   data: TData[]
-  columns: ColumnDef<CoreFeatures, TData>[]
+  columns: ColumnDef<ShunyaFeatures, TData>[]
+}
+
+function sortIndicator(sorted: false | 'asc' | 'desc') {
+  if (sorted === 'asc') return ' ↑'
+  if (sorted === 'desc') return ' ↓'
+  return ''
 }
 
 /**
- * Step 2: minimal table — core TanStack features only.
- *
- * TanStack (L1): table instance, getHeaderGroups(), getRowModel(), FlexRender
- * Shunya (L3):    <table> markup we write ourselves
+ * Step 3: sorting — TanStack reorders rows; we add clickable headers.
  */
 export function BasicTable<TData extends RowData>({
   data,
@@ -19,7 +22,7 @@ export function BasicTable<TData extends RowData>({
 }: BasicTableProps<TData>) {
   const table = useTable(
     {
-      features: coreFeatures,
+      features: shunyaFeatures,
       columns,
       data,
     },
@@ -27,15 +30,15 @@ export function BasicTable<TData extends RowData>({
   )
 
   useEffect(() => {
-    console.group('[Shunya Table — Step 2]')
-    console.log('raw data (what you passed in):', data)
-    console.log('table.state (TanStack internal state):', table.state)
+    console.group('[Shunya Table — Step 3: Sorting]')
+    console.log('raw data order:', data.map((row) => row))
+    console.log('table.state.sorting:', table.state.sorting)
     console.log(
-      'table.getRowModel().rows (what we render — same as data for now):',
-      table.getRowModel().rows,
+      'getRowModel() order (what we render — can differ after sort):',
+      table.getRowModel().rows.map((row) => row.original),
     )
     console.groupEnd()
-  }, [table, data])
+  }, [table, data, table.state.sorting])
 
   return (
     <table
@@ -49,21 +52,32 @@ export function BasicTable<TData extends RowData>({
       <thead>
         {table.getHeaderGroups().map((headerGroup) => (
           <tr key={headerGroup.id}>
-            {headerGroup.headers.map((header) => (
-              <th
-                key={header.id}
-                style={{
-                  border: '1px solid #ccc',
-                  padding: '8px 12px',
-                  textAlign: 'left',
-                  background: '#f5f5f5',
-                }}
-              >
-                {header.isPlaceholder ? null : (
-                  <table.FlexRender header={header} />
-                )}
-              </th>
-            ))}
+            {headerGroup.headers.map((header) => {
+              const canSort = header.column.getCanSort()
+              const sorted = header.column.getIsSorted()
+
+              return (
+                <th
+                  key={header.id}
+                  onClick={header.column.getToggleSortingHandler()}
+                  style={{
+                    border: '1px solid #ccc',
+                    padding: '8px 12px',
+                    textAlign: 'left',
+                    background: '#f5f5f5',
+                    cursor: canSort ? 'pointer' : 'default',
+                    userSelect: 'none',
+                  }}
+                >
+                  {header.isPlaceholder ? null : (
+                    <>
+                      <table.FlexRender header={header} />
+                      {sortIndicator(sorted)}
+                    </>
+                  )}
+                </th>
+              )
+            })}
           </tr>
         ))}
       </thead>

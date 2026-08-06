@@ -1,11 +1,24 @@
-import { tableFeatures } from '@tanstack/react-table'
+import {
+  createSortedRowModel,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  tableFeatures,
+} from '@tanstack/react-table'
 
 /**
- * Step 2: core features only — no sorting, filtering, pagination, etc.
+ * Shunya table features — grows one step at a time.
  *
- * TanStack always includes columns, rows, headers, cells, and getCoreRowModel().
- * Optional features get added here one at a time in later steps.
+ * Step 2: core only
+ * Step 3: + rowSortingFeature, sortedRowModel
  */
-export const coreFeatures = tableFeatures({})
+export const shunyaFeatures = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric },
+})
 
-export type CoreFeatures = typeof coreFeatures
+export type ShunyaFeatures = typeof shunyaFeatures
+
+/** @deprecated use shunyaFeatures — kept during incremental migration */
+export const coreFeatures = shunyaFeatures
+export type CoreFeatures = ShunyaFeatures

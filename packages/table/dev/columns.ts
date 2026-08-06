@@ -1,5 +1,5 @@
 import { createColumnHelper } from '@tanstack/react-table'
-import { coreFeatures } from '../src/features'
+import { shunyaFeatures } from '../src/features'
 
 export type Person = {
   id: string
@@ -16,7 +16,7 @@ export const people: Person[] = [
   { id: '5', name: 'Barbara Liskov', department: 'Research', role: 'Principal' },
 ]
 
-const columnHelper = createColumnHelper<typeof coreFeatures, Person>()
+const columnHelper = createColumnHelper<typeof shunyaFeatures, Person>()
 
 export const columns = columnHelper.columns([
   columnHelper.accessor('name', { header: 'Name' }),
