@@ -1,5 +1,8 @@
 import {
+  columnFilteringFeature,
+  createFilteredRowModel,
   createSortedRowModel,
+  filterFn_includesString,
   rowSortingFeature,
   sortFn_alphanumeric,
   tableFeatures,
@@ -10,10 +13,14 @@ import {
  *
  * Step 2: core only
  * Step 3: + rowSortingFeature, sortedRowModel
+ * Step 4: + columnFilteringFeature, filteredRowModel
  */
 export const shunyaFeatures = tableFeatures({
+  columnFilteringFeature,
   rowSortingFeature,
+  filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),
+  filterFns: { includesString: filterFn_includesString },
   sortFns: { alphanumeric: sortFn_alphanumeric },
 })
 
