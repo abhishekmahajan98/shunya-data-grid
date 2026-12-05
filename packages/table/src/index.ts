@@ -5,4 +5,14 @@ export {
   type CoreFeatures,
   type ShunyaFeatures,
 } from './features'
-export { BasicTable, type BasicTableProps } from './components/BasicTable'
+export { ShunyaTable, type ShunyaTableProps } from './components/ShunyaTable'
+export { type ColDef, type RowClickedEvent } from './columnDefs'
+export {
+  type GridReadyEvent,
+  type RowNode,
+  type RowSelectedEvent,
+  type RowSelectionOptions,
+  type SelectionChangedEvent,
+  type ShunyaGridApi,
+} from './rowSelection'
+export { createShunyaColumnHelper, useShunyaTable } from './create-shunya-table'

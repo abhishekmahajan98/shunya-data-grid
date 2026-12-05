@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev": "pnpm --filter @shunya/table dev",
+    "dev": "pnpm --filter @shunya/docs dev",
     "typecheck": "pnpm -r typecheck"
   },
   "engines": {

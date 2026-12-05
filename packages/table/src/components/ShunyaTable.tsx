@@ -1,0 +1,546 @@
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
+import type { Row, RowData } from '@tanstack/react-table'
+import { createColumns, type ColDef, type RowClickedEvent } from '../columnDefs'
+import { useShunyaTable } from '../create-shunya-table'
+import type { ShunyaFeatures } from '../features'
+import {
+  changedSelectionIds,
+  selectionFromRowClick,
+  type GridReadyEvent,
+  type RowNode,
+  type RowSelectedEvent,
+  type RowSelectionOptions,
+  type SelectionChangedEvent,
+  type SelectionMap,
+  type SelectAllMode,
+  type ShunyaGridApi,
+} from '../rowSelection'
+import { AUTO_GROUP_COLUMN_ID, createAutoGroupColumn } from './AutoGroupColumn'
+import { ColumnFilter, ColumnMenu } from './ColumnMenu'
+import { ColumnVisibility } from './ColumnVisibility'
+import { GlobalFilter } from './GlobalFilter'
+
+export type ShunyaTableProps<TData extends RowData> = {
+  rowData: TData[]
+  columnDefs: ColDef<TData>[]
+  defaultColDef?: Partial<ColDef<TData>>
+  getRowId?: (params: { data: TData }) => string
+  rowSelection?: RowSelectionOptions<TData>
+  /** Page controls. Off until set. */
+  pagination?: boolean
+  paginationPageSize?: number
+  /** Search box above the grid. */
+  quickFilter?: boolean
+  /** Checkbox list for showing and hiding columns. */
+  columnPanel?: boolean
+  /** Click and shift-click to select cells. */
+  cellSelection?: boolean
+  onRowClicked?: (event: RowClickedEvent<TData>) => void
+  onRowDoubleClicked?: (event: RowClickedEvent<TData>) => void
+  onRowSelected?: (event: RowSelectedEvent<TData>) => void
+  onSelectionChanged?: (event: SelectionChangedEvent<TData>) => void
+  onGridReady?: (event: GridReadyEvent<TData>) => void
+}
+
+function sortIndicator(sorted: false | 'asc' | 'desc') {
+  if (sorted === 'asc') return ' ↑'
+  if (sorted === 'desc') return ' ↓'
+  return ''
+}
+
+function defaultGetRowId<TData>(row: TData, index: number) {
+  if (typeof row === 'object' && row !== null && 'id' in row) {
+    const id = (row as { id?: unknown }).id
+    if (id != null && id !== '') return String(id)
+  }
+  return String(index)
+}
+
+const PINNED_ROW_HEIGHT = 40
+
+function pinClass(pinned: false | 'start' | 'end' | 'top' | 'bottom') {
+  if (pinned === 'start') return 'st-pin-start'
+  if (pinned === 'end') return 'st-pin-end'
+  if (pinned === 'top') return 'st-pin-top'
+  if (pinned === 'bottom') return 'st-pin-bottom'
+  return ''
+}
+
+function pinOffset(px: number): CSSProperties {
+  return { '--st-pin-offset': `${px}px` } as CSSProperties
+}
+
+function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
+  return row.getIsGrouped() ? undefined : row.original
+}
+
+/**
+ * The table an app renders. Row selection is off until `rowSelection` is set.
+ * The grid highlights selected rows. A project draws its own checkbox from the api.
+ */
+export function ShunyaTable<TData extends RowData>({
+  rowData,
+  columnDefs,
+  defaultColDef,
+  getRowId,
+  rowSelection,
+  pagination = false,
+  paginationPageSize = 10,
+  quickFilter = false,
+  columnPanel = false,
+  cellSelection = false,
+  onRowClicked,
+  onRowDoubleClicked,
+  onRowSelected,
+  onSelectionChanged,
+  onGridReady,
+}: ShunyaTableProps<TData>) {
+  const prepared = useMemo(
+    () => createColumns(columnDefs, defaultColDef),
+    [columnDefs, defaultColDef],
+  )
+  const columns = useMemo(
+    () => [createAutoGroupColumn<TData>(), ...prepared.columns],
+    [prepared.columns],
+  )
+
+  const table = useShunyaTable(
+    {
+      columns,
+      data: rowData,
+      getRowId: (row, index) =>
+        getRowId ? getRowId({ data: row }) : defaultGetRowId(row, index),
+      enableRowSelection: !rowSelection
+        ? false
+        : rowSelection.isRowSelectable
+          ? (row) => rowSelection.isRowSelectable!({ data: rowDataOf(row) })
+          : true,
+      enableMultiRowSelection: rowSelection?.mode === 'multiRow',
+      // groupSelects: 'self' — a selected row does not pull in its children
+      enableSubRowSelection: false,
+      initialState: {
+        pagination: {
+          pageIndex: 0,
+          pageSize: pagination ? paginationPageSize : 1000,
+        },
+        columnVisibility: {
+          ...prepared.columnVisibility,
+          ...(prepared.grouping.length === 0 ? { [AUTO_GROUP_COLUMN_ID]: false } : {}),
+        },
+        columnPinning: prepared.columnPinning,
+        grouping: prepared.grouping,
+      },
+    },
+    (state) => state,
+  )
+
+  const tableRef = useRef(table)
+  tableRef.current = table
+  const rowSelectionRef = useRef(rowSelection)
+  rowSelectionRef.current = rowSelection
+  const sourceRef = useRef<'rowClicked' | 'api'>('api')
+  const anchorRef = useRef<string | null>(null)
+  const prevSelection = useRef<SelectionMap>({})
+
+  const api = useMemo<ShunyaGridApi<TData>>(() => {
+    const toNode = (row: Row<ShunyaFeatures, TData>): RowNode<TData> => ({
+      id: row.id,
+      data: rowDataOf(row),
+      rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
+      isSelected: () => row.getIsSelected(),
+      setSelected: (selected) => {
+        sourceRef.current = 'api'
+        row.toggleSelected(selected)
+      },
+    })
+
+    const selectedRowList = () => tableRef.current.getSelectedRowModel().flatRows
+
+    return {
+      getSelectedRows: () =>
+        selectedRowList().flatMap((row) => {
+          const data = rowDataOf(row)
+          return data === undefined ? [] : [data]
+        }),
+      getSelectedNodes: () => selectedRowList().map(toNode),
+      setNodesSelected: ({ nodes, newValue }) => {
+        sourceRef.current = 'api'
+        const current = tableRef.current
+        const multi = rowSelectionRef.current?.mode === 'multiRow'
+        current.setRowSelection((old) => {
+          const next: SelectionMap = { ...old }
+          const targets = nodes.filter((node) => {
+            if (!newValue) return true
+            const row = current.getCoreRowModel().rowsById[node.id]
+            return row ? row.getCanSelect() : false
+          })
+          if (!multi && newValue) {
+            for (const key of Object.keys(next)) delete next[key]
+            const last = targets[targets.length - 1]
+            if (last) next[last.id] = true
+            return next
+          }
+          for (const node of targets) {
+            if (newValue) next[node.id] = true
+            else delete next[node.id]
+          }
+          return next
+        })
+      },
+      selectAll: (mode: SelectAllMode = 'all') => {
+        sourceRef.current = 'api'
+        const current = tableRef.current
+        const rows = rowsForMode(current, mode).filter((row) => row.getCanSelect())
+        if (rowSelectionRef.current?.mode !== 'multiRow') {
+          const first = rows[0]
+          current.setRowSelection(first ? { [first.id]: true } : {})
+          return
+        }
+        if (mode === 'currentPage') {
+          current.toggleAllPageRowsSelected(true)
+          return
+        }
+        if (mode === 'filtered') {
+          current.toggleAllRowsSelected(true)
+          return
+        }
+        current.setRowSelection((old) => {
+          const next: SelectionMap = { ...old }
+          for (const row of rows) next[row.id] = true
+          return next
+        })
+      },
+      deselectAll: (mode: SelectAllMode = 'all') => {
+        sourceRef.current = 'api'
+        const current = tableRef.current
+        if (mode === 'all') {
+          current.setRowSelection({})
+          return
+        }
+        const drop = new Set(
+          rowsForMode(current, mode)
+            .filter((row) => row.getCanSelect())
+            .map((row) => row.id),
+        )
+        current.setRowSelection((old) => {
+          const next: SelectionMap = { ...old }
+          for (const id of drop) delete next[id]
+          return next
+        })
+      },
+    }
+  }, [])
+
+  const ready = useRef(false)
+  useEffect(() => {
+    if (ready.current) return
+    ready.current = true
+    onGridReady?.({ type: 'gridReady', api })
+  }, [api, onGridReady])
+
+  const selection = table.state.rowSelection
+  useEffect(() => {
+    const ids = changedSelectionIds(prevSelection.current, selection)
+    const source = sourceRef.current
+    sourceRef.current = 'api'
+    if (ids.length === 0) return
+    prevSelection.current = selection
+    const current = tableRef.current
+    for (const id of ids) {
+      const row = current.getCoreRowModel().rowsById[id]
+      if (!row || !onRowSelected) continue
+      onRowSelected({
+        type: 'rowSelected',
+        data: rowDataOf(row),
+        rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
+        node: {
+          id: row.id,
+          data: rowDataOf(row),
+          rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
+          isSelected: () => row.getIsSelected(),
+          setSelected: (selected) => {
+            sourceRef.current = 'api'
+            row.toggleSelected(selected)
+          },
+        },
+        source,
+        api,
+      })
+    }
+    onSelectionChanged?.({ type: 'selectionChanged', source, api })
+  }, [selection, onRowSelected, onSelectionChanged, api])
+
+  const groupingKey = table.state.grouping.join('\0')
+  useEffect(() => {
+    const show = table.state.grouping.length > 0
+    const visible = table.getColumn(AUTO_GROUP_COLUMN_ID)?.getIsVisible() ?? false
+    if (visible === show) return
+    // enableHiding is false, so toggleVisibility ignores this column.
+    table.setColumnVisibility((old) => ({ ...old, [AUTO_GROUP_COLUMN_ID]: show }))
+  }, [groupingKey, table])
+
+  const { pageIndex, pageSize } = table.state.pagination
+
+  function moveColumn(columnId: string, direction: -1 | 1) {
+    const visible = table.getVisibleLeafColumns().map((column) => column.id)
+    const from = visible.indexOf(columnId)
+    const neighborId = visible[from + direction]
+    if (!neighborId) return
+
+    const order = table.getAllLeafColumns().map((column) => column.id)
+    const next = order.filter((id) => id !== columnId)
+    const neighborIndex = next.indexOf(neighborId)
+    next.splice(direction < 0 ? neighborIndex : neighborIndex + 1, 0, columnId)
+    table.setColumnOrder(next)
+  }
+
+  function selectFromClick(event: MouseEvent<HTMLTableRowElement>, row: Row<ShunyaFeatures, TData>) {
+    if (!rowSelection || !row.getCanSelect()) return
+    const ordered = table.getRowsInDisplayOrder()
+    const result = selectionFromRowClick({
+      mode: rowSelection.mode,
+      enableClickSelection: rowSelection.enableClickSelection,
+      enableSelectionWithoutKeys: rowSelection.enableSelectionWithoutKeys,
+      current: table.state.rowSelection,
+      rowId: row.id,
+      orderedIds: ordered.map((item) => item.id),
+      selectableIds: new Set(
+        ordered.filter((item) => item.getCanSelect()).map((item) => item.id),
+      ),
+      anchorId: anchorRef.current,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+    })
+    if (!result) return
+    sourceRef.current = 'rowClicked'
+    anchorRef.current = result.anchorId
+    table.setRowSelection(result.next)
+  }
+
+  return (
+    <div className="st-root">
+      {quickFilter ? <GlobalFilter table={table} /> : null}
+      {columnPanel ? <ColumnVisibility table={table} /> : null}
+      {table.state.grouping.length > 0 ? (
+        <div className="st-toolbar">
+          {table.state.grouping.map((id) => {
+            const column = table.getColumn(id)
+            const header = column?.columnDef.header
+            const label = typeof header === 'string' ? header : id
+            return (
+              <button
+                key={id}
+                type="button"
+                className="st-button"
+                onClick={() => column?.toggleGrouping()}
+              >
+                {label} ×
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+      <div className="st-scroll">
+        <table className="st-table" style={{ width: table.getTotalSize() }}>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const canSort = header.column.getCanSort()
+                  const sorted = header.column.getIsSorted()
+                  const pinned = header.column.getIsPinned()
+
+                  return (
+                    <th
+                      key={header.id}
+                      className={['st-th', pinClass(pinned)].filter(Boolean).join(' ')}
+                      style={{
+                        width: header.getSize(),
+                        ...(pinned === 'start'
+                          ? pinOffset(header.column.getStart('start'))
+                          : pinned === 'end'
+                            ? pinOffset(header.column.getAfter('end'))
+                            : null),
+                      }}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <>
+                          <div className="st-header-top">
+                            <div
+                              onClick={header.column.getToggleSortingHandler()}
+                              className={canSort ? 'st-sort st-sort-active' : 'st-sort'}
+                            >
+                              <table.FlexRender header={header} />
+                              {sortIndicator(sorted)}
+                            </div>
+                            <div className="st-header-icons">
+                              <ColumnFilter column={header.column} />
+                              <ColumnMenu column={header.column} onMove={moveColumn} />
+                            </div>
+                          </div>
+                          {header.column.getCanResize() ? (
+                            <div
+                              onMouseDown={header.getResizeHandler()}
+                              onTouchStart={header.getResizeHandler()}
+                              onClick={(event) => event.stopPropagation()}
+                              className="st-resize"
+                            />
+                          ) : null}
+                        </>
+                      )}
+                    </th>
+                  )
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {[...table.getTopRows(), ...table.getCenterRows(), ...table.getBottomRows()].map(
+              (row) => {
+                const pinned = row.getIsPinned()
+                const selected = row.getIsSelected()
+                const visibleCells = row.getVisibleCells()
+                return (
+                  <tr
+                    key={row.id}
+                    className={pinClass(pinned)}
+                    style={
+                      pinned === 'top' || pinned === 'bottom'
+                        ? pinOffset(row.getPinnedIndex() * PINNED_ROW_HEIGHT)
+                        : undefined
+                    }
+                    onClick={(event) => {
+                      selectFromClick(event, row)
+                      onRowClicked?.({
+                        type: 'rowClicked',
+                        data: rowDataOf(row),
+                        rowIndex: row.index,
+                        event,
+                      })
+                    }}
+                    onDoubleClick={(event) =>
+                      onRowDoubleClicked?.({
+                        type: 'rowDoubleClicked',
+                        data: rowDataOf(row),
+                        rowIndex: row.index,
+                        event,
+                      })
+                    }
+                  >
+                    {visibleCells.map((cell) => {
+                      const columnPinned = cell.column.getIsPinned()
+                      return (
+                        <td
+                          key={cell.id}
+                          onMouseDown={
+                            cellSelection && cell.getCanSelect()
+                              ? cell.getSelectionStartHandler()
+                              : undefined
+                          }
+                          onMouseEnter={
+                            cellSelection && cell.getCanSelect()
+                              ? cell.getSelectionExtendHandler()
+                              : undefined
+                          }
+                          className={[
+                            'st-td',
+                            pinClass(columnPinned),
+                            selected ? 'st-row-selected' : '',
+                            cellSelection && cell.getIsSelected() ? 'st-cell-selected' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{
+                            width: cell.column.getSize(),
+                            ...(columnPinned === 'start'
+                              ? pinOffset(cell.column.getStart('start'))
+                              : columnPinned === 'end'
+                                ? pinOffset(cell.column.getAfter('end'))
+                                : null),
+                          }}
+                        >
+                          <table.FlexRender cell={cell} />
+                        </td>
+                      )
+                    })}
+                  </tr>
+                )
+              },
+            )}
+          </tbody>
+          {table.getAllLeafColumns().some((column) => column.columnDef.footer != null) ? (
+            <tfoot>
+              {table.getFooterGroups().map((footerGroup) => (
+                <tr key={footerGroup.id}>
+                  {footerGroup.headers.map((header) =>
+                    header.isPlaceholder ? null : (
+                      <td key={header.id} colSpan={header.colSpan} className="st-tf">
+                        <table.FlexRender footer={header} />
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+
+      {pagination || cellSelection ? (
+        <div className="st-footer">
+          {pagination ? (
+            <>
+              <button
+                type="button"
+                onClick={() => table.previousPage()}
+                disabled={!table.getCanPreviousPage()}
+                className="st-button"
+              >
+                Prev
+              </button>
+              <span>
+                Page {pageIndex + 1} of {table.getPageCount()}
+              </span>
+              <button
+                type="button"
+                onClick={() => table.nextPage()}
+                disabled={!table.getCanNextPage()}
+                className="st-button"
+              >
+                Next
+              </button>
+              <label className="st-page-size">
+                Rows per page
+                <select
+                  value={pageSize}
+                  onChange={(event) => table.setPageSize(Number(event.target.value))}
+                >
+                  {[2, 5, 10].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : null}
+          {cellSelection ? <span>{table.getSelectedCellCount()} cells selected</span> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function rowsForMode<TData extends RowData>(
+  table: {
+    getRowModel: () => { rows: Row<ShunyaFeatures, TData>[] }
+    getFilteredRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
+    getCoreRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
+  },
+  mode: SelectAllMode,
+) {
+  if (mode === 'currentPage') return table.getRowModel().rows
+  if (mode === 'filtered') return table.getFilteredRowModel().flatRows
+  return table.getCoreRowModel().flatRows
+}

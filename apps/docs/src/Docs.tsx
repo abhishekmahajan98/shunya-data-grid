@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from 'react'
+import { CodeBlock } from './CodeBlock'
+import { Demo } from './demos'
+import { examples, type ExampleId } from './examples'
+
+export function Docs({ id }: { id: ExampleId }) {
+  const example = examples.find((item) => item.id === id) ?? examples[0]
+
+  return (
+    <div className="docs">
+      <aside className="docs-nav" aria-label="Documentation">
+        <PageLinks current={example.id} />
+      </aside>
+      <main className="docs-main">
+        <PageMenu current={example.id} name={example.name} />
+        <h1>{example.title}</h1>
+        <p className="lede">{example.text}</p>
+        <div className="frame grid-theme">
+          <Demo id={example.id} />
+        </div>
+        <CodeBlock code={example.code} />
+      </main>
+    </div>
+  )
+}
+
+function PageLinks({ current, onPick }: { current: ExampleId; onPick?: () => void }) {
+  return (
+    <>
+      {examples.map((item) => (
+        <a
+          key={item.id}
+          href={`#/docs/${item.id}`}
+          aria-current={item.id === current ? 'page' : undefined}
+          onClick={onPick}
+        >
+          {item.name}
+        </a>
+      ))}
+    </>
+  )
+}
+
+function PageMenu({ current, name }: { current: ExampleId; name: string }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onPointer(event: PointerEvent) {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div className={open ? 'menu menu-open' : 'menu'} ref={ref}>
+      <button
+        type="button"
+        className="menu-button"
+        aria-expanded={open}
+        aria-controls="docs-menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {name}
+        <span className="chevron" aria-hidden="true" />
+      </button>
+      <div className="menu-panel" id="docs-menu">
+        <PageLinks current={current} onPick={() => setOpen(false)} />
+      </div>
+    </div>
+  )
+}
