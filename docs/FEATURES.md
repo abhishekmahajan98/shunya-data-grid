@@ -53,7 +53,7 @@ Each row is one incremental step. **Prerequisites** must be done first.
 | --- | --------------------- | ------------------------- | --------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---- | --------- |
 | F01 | **Sorting**           | `rowSortingFeature`       | `createSortedRowModel()`, `sortFns`                                                     | C1, C2        | `sorting` state, `column.getToggleSortingHandler()`, `column.getIsSorted()`, `column.getCanSort()`               | Clickable `<th>`, asc/desc indicator (↑/↓)               | 3    | `done` |
 | F02 | **Column filtering**  | `columnFilteringFeature`  | `createFilteredRowModel()`, `filterFns`                                                 | C1, C2        | `columnFilters` state, `column.setFilterValue()`, `column.getFilterValue()`, `column.getCanFilter()`             | Text `<input>` under filterable headers                  | 4    | `done` |
-| F03 | **Pagination**        | `rowPaginationFeature`    | `createPaginatedRowModel()`                                                             | C1, C2        | `pagination` state (`pageIndex`, `pageSize`), `table.previousPage()`, `table.nextPage()`, `table.getPageCount()` | Prev/Next buttons, page indicator, page size `<select>`  | 5    | `pending` |
+| F03 | **Pagination**        | `rowPaginationFeature`    | `createPaginatedRowModel()`                                                             | C1, C2        | `pagination` state (`pageIndex`, `pageSize`), `table.previousPage()`, `table.nextPage()`, `table.getPageCount()` | Prev/Next buttons, page indicator, page size `<select>`  | 5    | `done` |
 | F04 | **Row selection**     | `rowSelectionFeature`     | — (uses core row model)                                                                 | C1, C2        | `rowSelection` state, `row.getIsSelected()`, `row.toggleSelected()`, `table.getIsAllRowsSelected()`              | Checkbox column (header + per-row)                       | 6    | `pending` |
 | F05 | **Column visibility** | `columnVisibilityFeature` | —                                                                                       | C1, C2        | `columnVisibility` state, `column.getIsVisible()`, `column.toggleVisibility()`                                   | Toolbar checkboxes to show/hide columns                  | 7    | `pending` |
 | F06 | **Global filtering**  | `globalFilteringFeature`  | (uses filtered row model)                                                               | F02           | `globalFilter` state, `table.setGlobalFilter()`, `table.getGlobalFilter()`                                       | Toolbar search `<input>`                                 | 8    | `pending` |
@@ -234,7 +234,7 @@ Use this as a progress tracker:
 - [x] **Step 2** — Core table (C1, C2)
 - [x] **Step 3** — F01 Sorting
 - [x] **Step 4** — F02 Column filtering
-- [ ] **Step 5** — F03 Pagination
+- [x] **Step 5** — F03 Pagination
 - [ ] **Step 6** — F04 Row selection
 - [ ] **Step 7** — F05 Column visibility
 - [ ] **Step 8** — F06 Global filtering
