@@ -3,7 +3,19 @@ export const examples = [
     id: 'start',
     name: 'Getting started',
     title: 'Getting started',
-    text: 'rowData is an array of objects. A column field is a key on each object. The grid inserts its own styles. Sorting, filtering, and resizing are on unless a column turns them off. flex: 1 on defaultColDef lets these columns share the width of the grid. The grids on this site take the theme chosen in the top bar.',
+    install: {
+      text: 'The package is @shunya/table. It needs React 18 or newer.',
+      code: `pnpm add @shunya/table
+npm install @shunya/table`,
+    },
+    text: '',
+    points: [
+      'rowData is an array of objects. field is a key on each object.',
+      'The grid inserts its own styles.',
+      'Sorting, filtering, and resizing are on until a column turns them off.',
+      'flex: 1 on defaultColDef shares the width.',
+      'The grids on this site use the theme in the top bar.',
+    ],
     code: `import { ShunyaTable } from '@shunya/table'
 
 const people = [

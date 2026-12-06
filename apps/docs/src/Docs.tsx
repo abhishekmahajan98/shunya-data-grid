@@ -19,7 +19,14 @@ export function Docs({ id }: { id: ExampleId }) {
       <main className="docs-main" ref={mainRef}>
         <PageMenu current={example.id} name={example.name} />
         <h1>{example.title}</h1>
-        <p className="lede">{example.text}</p>
+        {example.text ? <p className="lede">{example.text}</p> : null}
+        {'install' in example ? (
+          <section className="docs-section">
+            <h2>Install</h2>
+            <p>{example.install.text}</p>
+            <CodeBlock code={example.install.code} language="bash" />
+          </section>
+        ) : null}
         {'sections' in example ? (
           example.sections.map((section, index) => (
             <section key={section.title} className="docs-section">
@@ -31,6 +38,19 @@ export function Docs({ id }: { id: ExampleId }) {
               <CodeBlock code={section.code} language={'language' in section ? section.language : 'tsx'} />
             </section>
           ))
+        ) : 'points' in example ? (
+          <section className="docs-section">
+            <h2>Render a grid</h2>
+            <ul className="docs-points">
+              {example.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <div className="frame grid-theme">
+              <Demo id={example.id} />
+            </div>
+            <CodeBlock code={example.code} />
+          </section>
         ) : (
           <>
             <div className="frame grid-theme">

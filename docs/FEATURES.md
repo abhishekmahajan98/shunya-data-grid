@@ -1,4 +1,4 @@
-# Shunya Table — Feature Set
+# Shunya Grid — Feature Set
 
 North-star document for everything `@shunya/table` will support in v1.
 

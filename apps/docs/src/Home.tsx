@@ -1,10 +1,8 @@
-import { useState } from 'react'
 import { ShunyaTable } from '@shunya/table'
 import { mathematicianColumns, mathematicians } from './data'
 import { useSiteTheme } from './themes'
 
 export function Home({ githubUrl }: { githubUrl: string }) {
-  const [selected, setSelected] = useState(0)
   const { grid } = useSiteTheme()
 
   return (
@@ -18,7 +16,10 @@ export function Home({ githubUrl }: { githubUrl: string }) {
               </span>
               <span className="band-accent">As in $0, forever.</span>
             </h1>
-            <p>A React table. MIT licensed, so make it yours.</p>
+            <p>Shunya Grid is a React data grid. MIT licensed, so make it yours.</p>
+            <div className="install">
+              <code>pnpm add @shunya/table</code>
+            </div>
             <div className="actions">
               <a className="button button-primary" href="#/docs">
                 Read the docs
@@ -39,14 +40,8 @@ export function Home({ githubUrl }: { githubUrl: string }) {
             theme={grid}
             quickFilter
             rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
-            onSelectionChanged={({ api }) => setSelected(api.getSelectedRows().length)}
+            cellSelection
           />
-        </div>
-        <div className="showcase-caption">
-          <p>Sort, search, select, and scroll. This is the real component.</p>
-          <p className="count" aria-live="polite">
-            {selected === 0 ? 'Nothing selected' : `${selected} selected`}
-          </p>
         </div>
       </section>
     </main>

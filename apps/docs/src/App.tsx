@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import logoDark from '../assets/shunya-logo-pack/svg/shunya-grid-dark.svg'
+import logoLight from '../assets/shunya-logo-pack/svg/shunya-grid-light.svg'
 import { Docs } from './Docs'
 import { examples, type ExampleId } from './examples'
 import { Home } from './Home'
@@ -58,7 +60,9 @@ function ThemeSwitch() {
 }
 
 export function App() {
+  const { name } = useSiteTheme()
   const [route, setRoute] = useState(readRoute)
+  const onDark = route.page === 'home' || name !== 'Prakash'
 
   useEffect(() => {
     function onHashChange() {
@@ -73,8 +77,7 @@ export function App() {
     <>
       <header className={route.page === 'home' ? 'top top-dark' : 'top'}>
         <a className="brand" href="#/">
-          <span className="mark" aria-hidden="true" />
-          Shunya Table
+          <img className="wordmark" src={onDark ? logoDark : logoLight} alt="shunya.grid" />
         </a>
         <div className="top-end">
           <nav className="top-links" aria-label="Site">

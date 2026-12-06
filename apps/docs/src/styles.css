@@ -111,16 +111,13 @@ input:focus-visible {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-weight: 600;
   text-decoration: none;
 }
 
-.mark {
-  width: 18px;
-  height: 18px;
-  border: 3px solid var(--accent);
-  border-radius: 50%;
+.wordmark {
+  display: block;
+  height: 32px;
+  width: auto;
 }
 
 .top-end {
@@ -254,10 +251,23 @@ input:focus-visible {
 }
 
 .band-copy p {
-  margin: 20px 0 28px;
+  margin: 20px 0 0;
   color: var(--band-muted);
   font-size: 1.25rem;
   line-height: 1.4;
+}
+
+.install {
+  margin: 18px 0 28px;
+}
+
+.install code {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.35);
+  color: var(--band-fg);
+  font-family: var(--mono);
+  font-size: 0.95rem;
 }
 
 .actions {
@@ -324,6 +334,10 @@ input:focus-visible {
 .showcase-card .st-scroll {
   flex: 1;
   min-height: 0;
+}
+
+.showcase-card .st-footer {
+  display: none;
 }
 
 .segmented {
@@ -538,26 +552,6 @@ input:focus-visible {
   margin-top: -16px;
 }
 
-.showcase-caption {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 16px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.showcase-caption p {
-  margin: 0;
-  max-width: 60ch;
-}
-
-.count {
-  flex: none;
-  color: var(--ink);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Docs. The page stays put. The menu and the article scroll on their own. */
 
@@ -686,6 +680,17 @@ body:has(.docs) .top {
   margin: 0 0 16px;
   max-width: 64ch;
   color: var(--muted);
+}
+
+.docs-points {
+  margin: 0 0 16px;
+  padding-left: 1.2em;
+  max-width: 64ch;
+  color: var(--muted);
+}
+
+.docs-points li + li {
+  margin-top: 6px;
 }
 
 .docs-section .code {
@@ -818,11 +823,6 @@ body:has(.docs) .top {
 /* Responsive */
 
 @media (max-width: 860px) {
-  .showcase-caption {
-    flex-direction: column;
-    gap: 8px;
-  }
-
   .docs {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
