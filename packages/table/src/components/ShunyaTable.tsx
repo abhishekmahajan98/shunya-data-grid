@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import { createColumns, type ColDef, type RowClickedEvent } from '../columnDefs'
+import { createColumns, resolveDataTypes, type ColDef, type RowClickedEvent } from '../columnDefs'
+import type { DataTypeDefinitions } from '../dataTypes'
 import { useShunyaTable } from '../create-shunya-table'
 import type { ShunyaFeatures } from '../features'
 import {
@@ -17,7 +18,7 @@ import {
 } from '../rowSelection'
 import { AUTO_GROUP_COLUMN_ID, createAutoGroupColumn } from './AutoGroupColumn'
 import { ColumnFilter, ColumnMenu } from './ColumnMenu'
-import { themeLight, themeStyle, type Theme } from '../theme'
+import { themePrakash, themeStyle, type Theme } from '../theme'
 import { ColumnVisibility } from './ColumnVisibility'
 import { GlobalFilter } from './GlobalFilter'
 
@@ -25,9 +26,11 @@ export type ShunyaTableProps<TData extends RowData> = {
   rowData: TData[]
   columnDefs: ColDef<TData>[]
   defaultColDef?: Partial<ColDef<TData>>
+  /** Custom data types for `cellDataType`, such as `currency` or `percentage`. */
+  dataTypeDefinitions?: DataTypeDefinitions<TData>
   getRowId?: (params: { data: TData }) => string
   rowSelection?: RowSelectionOptions<TData>
-  /** `themeLight` unless set. Build your own with `createTheme` or `theme.withParams`. */
+  /** `themePrakash` unless set. Build your own with `createTheme` or `theme.withParams`. */
   theme?: Theme
   /** Page controls. Off until set. */
   pagination?: boolean
@@ -73,6 +76,10 @@ function pinOffset(px: number): CSSProperties {
   return { '--st-pin-offset': `${px}px` } as CSSProperties
 }
 
+function numClass(column: { columnDef: object }) {
+  return (column.columnDef as { cellDataType?: string }).cellDataType === 'number' ? 'st-num' : ''
+}
+
 function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
   return row.getIsGrouped() ? undefined : row.original
 }
@@ -85,9 +92,10 @@ export function ShunyaTable<TData extends RowData>({
   rowData,
   columnDefs,
   defaultColDef,
+  dataTypeDefinitions,
   getRowId,
   rowSelection,
-  theme = themeLight,
+  theme = themePrakash,
   pagination = false,
   paginationPageSize = 10,
   quickFilter = false,
@@ -99,9 +107,11 @@ export function ShunyaTable<TData extends RowData>({
   onSelectionChanged,
   onGridReady,
 }: ShunyaTableProps<TData>) {
+  // Joined into a string so new row data only rebuilds columns when a type changes.
+  const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
   const prepared = useMemo(
-    () => createColumns(columnDefs, defaultColDef),
-    [columnDefs, defaultColDef],
+    () => createColumns(columnDefs, defaultColDef, dataTypesKey.split('\0'), dataTypeDefinitions),
+    [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions],
   )
   const columns = useMemo(
     () => [createAutoGroupColumn<TData>(), ...prepared.columns],
@@ -358,7 +368,9 @@ export function ShunyaTable<TData extends RowData>({
                   return (
                     <th
                       key={header.id}
-                      className={['st-th', pinClass(pinned)].filter(Boolean).join(' ')}
+                      className={['st-th', pinClass(pinned), numClass(header.column)]
+                        .filter(Boolean)
+                        .join(' ')}
                       style={{
                         width: header.getSize(),
                         ...(pinned === 'start'
@@ -450,6 +462,7 @@ export function ShunyaTable<TData extends RowData>({
                           className={[
                             'st-td',
                             pinClass(columnPinned),
+                            numClass(cell.column),
                             selected ? 'st-row-selected' : '',
                             cellSelection && cell.getIsSelected() ? 'st-cell-selected' : '',
                           ]
@@ -479,7 +492,11 @@ export function ShunyaTable<TData extends RowData>({
                 <tr key={footerGroup.id}>
                   {footerGroup.headers.map((header) =>
                     header.isPlaceholder ? null : (
-                      <td key={header.id} colSpan={header.colSpan} className="st-tf">
+                      <td
+                        key={header.id}
+                        colSpan={header.colSpan}
+                        className={['st-tf', numClass(header.column)].filter(Boolean).join(' ')}
+                      >
                         <table.FlexRender footer={header} />
                       </td>
                     ),

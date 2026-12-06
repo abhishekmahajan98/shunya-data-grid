@@ -6,7 +6,7 @@ How we build `@shunya/table` incrementally, and how TanStack Table fits in.
 
 ## What we're building
 
-**Shunya Table** is an npm library that wraps [TanStack Table v9](https://tanstack.com/table/latest) with a minimal, opinionated UI on a headless engine we control.
+**Shunya Table** is an npm library that wraps [TanStack Table v9](https://tanstack.com/table/latest) with a minimal, opinionated UI, built on a headless engine we control.
 
 **TanStack Table** is not a table component. It is a **headless engine**: state, logic, and APIs. No HTML, no CSS, no buttons.
 

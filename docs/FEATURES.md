@@ -131,7 +131,7 @@ table.getCanPreviousPage() / table.getCanNextPage()
 
 ### F04 — Row selection
 
-Off until `rowSelection` is set. `mode: 'singleRow' | 'multiRow'`. Click selection uses `enableClickSelection` (default false). The grid highlights the row and exposes `getSelectedRows` / `setNodesSelected`. A checkbox column is the app's, via `cellRenderer` and `node.setSelected`. Stable row ids come from `getRowId`, or `row.id` when that prop is omitted.
+Off until `rowSelection` is set. `mode: 'singleRow' | 'multiRow'`. Click selection is opt-in (`enableClickSelection`, default false). The grid highlights the row and exposes `getSelectedRows` / `setNodesSelected`. A checkbox column is the app's, via `cellRenderer` and `node.setSelected`. Stable row ids come from `getRowId`, or `row.id` when that prop is omitted.
 
 ### F15 — Row expanding
 

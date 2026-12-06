@@ -1,12 +1,12 @@
 import type { ColumnDef, Row, RowData } from '@tanstack/react-table'
 import type { ShunyaFeatures } from '../features'
 
-/** Generated group column id. */
+/** Id of the generated group column. */
 export const AUTO_GROUP_COLUMN_ID = 'st-auto-group'
 
 /**
- * One group column for every grouped field, the default
- * `groupDisplayType: 'singleColumn'`. The grouped source columns are hidden.
+ * One group column for every grouped field (`groupDisplayType: 'singleColumn'`).
+ * The grouped source columns are hidden.
  */
 export function createAutoGroupColumn<TData extends RowData>(): ColumnDef<
   ShunyaFeatures,

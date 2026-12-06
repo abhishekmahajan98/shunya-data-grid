@@ -1,5 +1,14 @@
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import { createElement, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { ColumnDef, RowData } from '@tanstack/react-table'
+import {
+  columnBehavior,
+  inferDataType,
+  toBoolean,
+  type BaseCellDataType,
+  type DataTypeDefinitions,
+  type FilterParams,
+  type FilterType,
+} from './dataTypes'
 import type { ShunyaFeatures } from './features'
 import type { RowNode } from './rowSelection'
 
@@ -15,12 +24,24 @@ export type ColDef<TData> = {
   minWidth?: number
   maxWidth?: number
   sortable?: boolean
-  filter?: boolean
+  /**
+   * `true` picks the filter for the column's data type: text, number, date, or boolean.
+   * A filter name picks that filter whatever the data type. `false` turns filtering off.
+   */
+  filter?: boolean | FilterType
+  /** Conditions, custom conditions, AND / OR, and placeholder for the text, number, or date filter. */
+  filterParams?: FilterParams
   resizable?: boolean
   hide?: boolean
   pinned?: 'left' | 'right' | null
   rowGroup?: boolean
   aggFunc?: 'sum' | 'count'
+  /**
+   * `'text'`, `'number'`, `'boolean'`, `'date'`, `'dateString'`, `'object'`, or a key of
+   * `dataTypeDefinitions`. Inferred from the first non-empty value when unset and the
+   * column has a `field` and no `valueGetter`. `false` turns it off.
+   */
+  cellDataType?: BaseCellDataType | (string & {}) | false
   valueGetter?: (params: { data: TData | undefined }) => unknown
   valueFormatter?: (params: { value: unknown; data: TData | undefined }) => string
   /** Hides the pin / group / hide menu. */
@@ -45,9 +66,29 @@ const builtinDefault = {
   resizable: true,
 } satisfies Partial<ColDef<unknown>>
 
+/** The data type name for each column, keyed by column id. Empty when none applies. */
+export function resolveDataTypes<TData extends RowData>(
+  columnDefs: ColDef<TData>[],
+  defaultColDef: Partial<ColDef<TData>> | undefined,
+  rowData: TData[],
+  definitions: DataTypeDefinitions<TData> | undefined,
+) {
+  return columnDefs.map((raw) => {
+    const def = { ...defaultColDef, ...raw }
+    if (def.cellDataType === false) return ''
+    if (def.cellDataType) return def.cellDataType
+    if (!def.field || def.valueGetter) return ''
+    const field = def.field
+    const sample = rowData.find((row) => row[field] != null)
+    return sample ? inferDataType(sample[field], definitions) : ''
+  })
+}
+
 export function createColumns<TData extends RowData>(
   columnDefs: ColDef<TData>[],
   defaultColDef?: Partial<ColDef<TData>>,
+  dataTypes: string[] = [],
+  definitions?: DataTypeDefinitions<TData>,
 ) {
   const columnVisibility: Record<string, boolean> = {}
   const start: string[] = []
@@ -61,7 +102,7 @@ export function createColumns<TData extends RowData>(
     if (def.pinned === 'left') start.push(id)
     if (def.pinned === 'right') end.push(id)
     if (def.rowGroup) grouping.push(id)
-    return toColumn(def, id)
+    return toColumn(def, id, dataTypes[index] ?? '', definitions)
   })
 
   return {
@@ -75,9 +116,19 @@ export function createColumns<TData extends RowData>(
 function toColumn<TData extends RowData>(
   def: ColDef<TData>,
   id: string,
+  dataType: string,
+  definitions: DataTypeDefinitions<TData> | undefined,
 ): ColumnDef<ShunyaFeatures, TData> {
+  const behavior = columnBehavior(dataType, definitions, def.valueFormatter, def.filter, def.filterParams)
+  const typed = behavior.base ? behavior : undefined
+  const formatter = behavior.formatter
   const column = {
     id,
+    ...(behavior.base ? { cellDataType: behavior.base } : {}),
+    ...(behavior.sortFn ? { sortFn: behavior.sortFn } : {}),
+    ...(behavior.filterFn
+      ? { filterFn: behavior.filterFn, filterType: behavior.filterType, filterParams: def.filterParams }
+      : {}),
     header: def.headerName ?? (def.field == null ? id : String(def.field)),
     enableSorting: def.sortable !== false,
     enableColumnFilter: def.filter !== false,
@@ -103,7 +154,7 @@ function toColumn<TData extends RowData>(
       : def.field
         ? { accessorKey: def.field }
         : {}),
-    ...(def.cellRenderer || def.valueFormatter
+    ...(def.cellRenderer || formatter || typed?.base === 'boolean'
       ? {
           cell: ({
             row,
@@ -136,7 +187,20 @@ function toColumn<TData extends RowData>(
                 },
               })
             }
-            return def.valueFormatter!({ value, data })
+            if (typed?.base === 'boolean' && !formatter) {
+              const checked = toBoolean(value)
+              return checked === null
+                ? null
+                : createElement('input', {
+                    type: 'checkbox',
+                    checked,
+                    readOnly: true,
+                    tabIndex: -1,
+                    className: 'st-bool',
+                    'aria-label': checked ? 'Yes' : 'No',
+                  })
+            }
+            return formatter!({ value, data })
           },
         }
       : {}),

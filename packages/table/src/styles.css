@@ -235,19 +235,72 @@ tbody tr > .st-td.st-row-selected {
 
 .st-filter {
   width: 100%;
+  min-width: 180px;
   box-sizing: border-box;
   padding: 6px 8px;
+}
+
+.st-filter + .st-filter {
+  margin-top: 6px;
+}
+
+.st-filter-join {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0 6px;
+  font-size: 0.85em;
+}
+
+.st-filter-join label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.st-filter-join input {
+  margin: 0;
+  accent-color: var(--_st-accent-color);
+}
+
+.st-filter-option {
+  margin-bottom: 6px;
+  font-size: 0.85em;
+  color: var(--_st-muted-text-color);
+}
+
+.st-filter-option + .st-filter {
+  margin-top: 0;
+}
+
+/* Data types */
+
+.st-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-th.st-num .st-header-top {
+  flex-direction: row-reverse;
+}
+
+.st-bool {
+  margin: 0;
+  pointer-events: none;
+  accent-color: var(--_st-accent-color);
 }
 
 .st-menu {
   position: relative;
 }
 
-.st-menu summary {
+.st-menu-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  list-style: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   width: 24px;
   height: 24px;
@@ -255,16 +308,12 @@ tbody tr > .st-td.st-row-selected {
   color: var(--_st-muted-text-color);
 }
 
-.st-menu summary::-webkit-details-marker {
-  display: none;
-}
-
 .st-icon-on {
   color: var(--_st-accent-color);
 }
 
-.st-menu summary:hover,
-.st-menu[open] summary {
+.st-menu-button:hover,
+.st-menu-open .st-menu-button {
   background: color-mix(in srgb, var(--_st-foreground-color) 8%, transparent);
   color: var(--_st-header-text-color);
 }
@@ -285,13 +334,12 @@ tbody tr > .st-td.st-row-selected {
 }
 
 .st-menu-panel {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 4px);
-  right: 0;
+  position: fixed;
+  inset: auto;
+  margin: 0;
   min-width: 160px;
   padding: 6px;
-  display: flex;
+  display: none;
   flex-direction: column;
   font-weight: 400;
   color: var(--_st-cell-text-color);
@@ -299,6 +347,10 @@ tbody tr > .st-td.st-row-selected {
   border: 1px solid var(--_st-border-color);
   border-radius: var(--_st-border-radius);
   box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--_st-foreground-color) 30%, transparent);
+}
+
+.st-menu-panel:popover-open {
+  display: flex;
 }
 
 .st-menu-panel button {

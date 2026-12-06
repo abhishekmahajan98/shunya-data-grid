@@ -15,10 +15,31 @@ export function Docs({ id }: { id: ExampleId }) {
         <PageMenu current={example.id} name={example.name} />
         <h1>{example.title}</h1>
         <p className="lede">{example.text}</p>
-        <div className="frame grid-theme">
-          <Demo id={example.id} />
-        </div>
-        <CodeBlock code={example.code} />
+        {'sections' in example ? (
+          example.sections.map((section, index) => (
+            <section key={section.title} className="docs-section">
+              <h2>{section.title}</h2>
+              <p>{section.text}</p>
+              <div className="frame grid-theme">
+                <Demo id={example.id} section={index} />
+              </div>
+              <CodeBlock code={section.code} />
+            </section>
+          ))
+        ) : (
+          <>
+            <div className="frame grid-theme">
+              <Demo id={example.id} />
+            </div>
+            <CodeBlock code={example.code} />
+          </>
+        )}
+        {'note' in example ? (
+          <aside className="docs-note">
+            <h2>{example.note.title}</h2>
+            <p>{example.note.text}</p>
+          </aside>
+        ) : null}
       </main>
     </div>
   )

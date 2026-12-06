@@ -14,6 +14,8 @@ export const { useAppTable: useShunyaTable, createAppColumnHelper: createShunyaC
     getRowCanExpand: (row) => row.getIsGrouped(),
     paginateExpandedRows: false,
     globalFilterFn: 'includesString',
+    // First click sorts ascending for every type. TanStack starts non-strings descending.
+    sortDescFirst: false,
     columnResizeMode: 'onChange',
     defaultColumn: { size: 220 },
   })

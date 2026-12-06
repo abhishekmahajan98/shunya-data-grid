@@ -1,5 +1,5 @@
 /**
- * Row selection, minus the built-in checkbox column.
+ * Row selection, without a built-in checkbox column.
  * A project draws its own checkbox from `node.isSelected` / `api.getSelectedRows`.
  */
 

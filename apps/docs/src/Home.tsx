@@ -1,22 +1,23 @@
 import { useState } from 'react'
 import { ShunyaTable } from '@shunya/table'
 import { mathematicianColumns, mathematicians } from './data'
-import { siteDark, siteLight } from './themes'
+import { setSiteMode, useSiteTheme } from './themes'
 
 export function Home({ githubUrl }: { githubUrl: string }) {
   const [selected, setSelected] = useState(0)
-  const [dark, setDark] = useState(false)
+  const { mode, grid } = useSiteTheme()
+  const dark = mode === 'dark'
 
   return (
     <main className="home">
       <section className="band">
         <div className="band-inner">
-          <h1>Sort, filter, group, and pin. One React component.</h1>
-          <div className="band-side">
-            <p>
-              Shunya Table takes column definitions and runs on TanStack
-              Table. The grid below is the real component.
-            </p>
+          <div className="band-copy">
+            <h1>
+              Shunya means zero.
+              <span className="band-accent">As in $0, forever.</span>
+            </h1>
+            <p>The React data grid with every feature and no invoice.</p>
             <div className="actions">
               <a className="button button-primary" href="#/docs">
                 Read the docs
@@ -31,10 +32,10 @@ export function Home({ githubUrl }: { githubUrl: string }) {
 
       <section className="showcase" aria-label="Live grid">
         <div className="segmented segmented-band" role="group" aria-label="Grid theme">
-          <button type="button" aria-pressed={!dark} onClick={() => setDark(false)}>
+          <button type="button" aria-pressed={!dark} onClick={() => setSiteMode('light')}>
             Light
           </button>
-          <button type="button" aria-pressed={dark} onClick={() => setDark(true)}>
+          <button type="button" aria-pressed={dark} onClick={() => setSiteMode('dark')}>
             Dark
           </button>
         </div>
@@ -42,28 +43,19 @@ export function Home({ githubUrl }: { githubUrl: string }) {
           <ShunyaTable
             rowData={mathematicians}
             columnDefs={mathematicianColumns}
-            theme={dark ? siteDark : siteLight}
+            theme={grid}
             quickFilter
             rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
             onSelectionChanged={({ api }) => setSelected(api.getSelectedRows().length)}
           />
         </div>
         <div className="showcase-caption">
-          <p>
-            Click a title to sort. Click a row to select it, and Ctrl-click to add more. Search
-            looks at every column. Name stays put when you scroll sideways.
-          </p>
+          <p>Sort, search, select, and scroll. This is the real component.</p>
           <p className="count" aria-live="polite">
             {selected === 0 ? 'Nothing selected' : `${selected} selected`}
           </p>
         </div>
       </section>
-
-      <footer className="foot">
-        <span>Shunya Table</span>
-        <a href="#/docs">Docs</a>
-        <a href={githubUrl}>GitHub</a>
-      </footer>
     </main>
   )
 }

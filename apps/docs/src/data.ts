@@ -55,6 +55,28 @@ export const mathematicians: Mathematician[] = [
   { id: 'johnson', name: 'Katherine Johnson', field: 'Applied', origin: 'United States', born: 1918, knownFor: 'Orbital calculations for NASA flights' },
 ]
 
+export type Product = {
+  id: string
+  sku: string
+  name: string
+  price: number
+  stock: number
+  margin: number
+  inStock: boolean
+  launched: string
+  featured: 'true' | 'false'
+  owner: { name: string }
+}
+
+export const products: Product[] = [
+  { id: 'p1', sku: '1042', name: 'Desk lamp', price: 49, stock: 120, margin: 0.42, inStock: true, launched: '2024-03-12', featured: 'true', owner: { name: 'Ada' } },
+  { id: 'p2', sku: '0815', name: 'Standing desk', price: 640, stock: 0, margin: 0.31, inStock: false, launched: '2023-11-02', featured: 'false', owner: { name: 'Grace' } },
+  { id: 'p3', sku: '2210', name: 'Monitor arm', price: 129.5, stock: 34, margin: 0.38, inStock: true, launched: '2025-01-20', featured: 'true', owner: { name: 'Katherine' } },
+  { id: 'p4', sku: '1377', name: 'Keyboard', price: 89.99, stock: 58, margin: 0.47, inStock: true, launched: '2024-08-05', featured: 'false', owner: { name: 'Ada' } },
+  { id: 'p5', sku: '0560', name: 'Office chair', price: 410, stock: 0, margin: 0.29, inStock: false, launched: '2022-06-18', featured: 'false', owner: { name: 'Barbara' } },
+  { id: 'p6', sku: '3001', name: 'Cable tray', price: 19, stock: 300, margin: 0.55, inStock: true, launched: '2025-04-30', featured: 'true', owner: { name: 'Grace' } },
+]
+
 export const mathematicianColumns: ColDef<Mathematician>[] = [
   { field: 'name', headerName: 'Name', pinned: 'left', width: 200 },
   { field: 'field', headerName: 'Field', width: 140 },

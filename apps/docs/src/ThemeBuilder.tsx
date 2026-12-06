@@ -3,21 +3,21 @@ import {
   ShunyaTable,
   createTheme,
   loadTheme,
-  themeDark,
-  themeLight,
+  themeRatri,
+  themePrakash,
+  themeBindu,
   type ColorParam,
   type ThemeParams,
 } from '@shunya/table'
 import { CodeBlock } from './CodeBlock'
 import { columns, people } from './data'
-import { siteLight } from './themes'
 
 type Params = Partial<ThemeParams>
 
 const presets: [string, Params][] = [
-  ['Light', themeLight.params],
-  ['Dark', themeDark.params],
-  ['This site', siteLight.params],
+  ['Prakash', themePrakash.params],
+  ['Ratri', themeRatri.params],
+  ['Bindu', themeBindu.params],
 ]
 
 const keyColors: [ColorParam, string, string][] = [
@@ -70,8 +70,8 @@ function fileName(name: string) {
 
 export function ThemeBuilder() {
   const [name, setName] = useState('My theme')
-  const [params, setParams] = useState<Params>({ ...themeLight.params })
-  const [preset, setPreset] = useState('Light')
+  const [params, setParams] = useState<Params>({ ...themePrakash.params })
+  const [preset, setPreset] = useState('Prakash')
   const [error, setError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
 

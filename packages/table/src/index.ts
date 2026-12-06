@@ -8,6 +8,20 @@ export {
 export { ShunyaTable, type ShunyaTableProps } from './components/ShunyaTable'
 export { type ColDef, type RowClickedEvent } from './columnDefs'
 export {
+  type BaseCellDataType,
+  type DataTypeDefinition,
+  type DataTypeDefinitions,
+  type DateFilterModel,
+  type CombinedFilterModel,
+  type FilterOption,
+  type FilterOptionDef,
+  type FilterParams,
+  type JoinOperator,
+  type FilterType,
+  type NumberFilterModel,
+  type TextFilterModel,
+} from './dataTypes'
+export {
   type GridReadyEvent,
   type RowNode,
   type RowSelectedEvent,
@@ -19,8 +33,9 @@ export { createShunyaColumnHelper, useShunyaTable } from './create-shunya-table'
 export {
   createTheme,
   loadTheme,
-  themeDark,
-  themeLight,
+  themeRatri,
+  themePrakash,
+  themeBindu,
   type BorderValue,
   type ColorParam,
   type ColorValue,
