@@ -287,6 +287,21 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     )
   }
 
+  if (id === 'copying') {
+    return (
+      <ShunyaTable
+        key={id}
+        rowData={people}
+        theme={grid}
+        columnDefs={columns}
+        defaultColDef={quiet}
+        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        cellSelection
+        clipboard={{ columnSeparator: ',', rowSeparator: ';' }}
+      />
+    )
+  }
+
   if (id === 'menu') return <MenuDemo key={`${id}:${section}`} section={section} />
 
   if (id === 'alignment') {
@@ -518,7 +533,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 function MenuDemo({ section }: { section: number }) {
   const { grid } = useSiteTheme()
   const [note, setNote] = useState('')
-  const custom = section === 2
+  const custom = section === 1
 
   return (
     <>
@@ -529,8 +544,6 @@ function MenuDemo({ section }: { section: number }) {
         columnDefs={columns}
         defaultColDef={quiet}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
-        cellSelection={section === 1 ? true : undefined}
-        clipboard={section === 1 ? { columnSeparator: ',', rowSeparator: ';' } : undefined}
         contextMenuItems={
           custom
             ? [

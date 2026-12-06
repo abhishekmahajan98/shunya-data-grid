@@ -1024,7 +1024,7 @@ const columnDefs = [
     sections: [
       {
         title: 'A rectangle',
-        text: 'cellSelection is on, so a press and a drag select that rectangle. Shift-click does the same from the cell you pressed first. A click also selects that row. A drag leaves those rows as they are. Right-click and choose Copy cells, or press Ctrl+C (Command+C on a Mac). A tab sits between cells and a new line between rows, unless clipboard sets other separators. Copy cells with headers adds the column names. Those cells flash. Copy row copies the selected rows, and Copy rows with headers adds the names.',
+        text: 'cellSelection is on, so a press and a drag select that rectangle. Shift-click does the same from the cell you pressed first. A click also selects that row. A drag leaves those rows as they are. Right-click and choose Copy cells, or press Ctrl+C (Command+C on a Mac). A tab sits between cells and a new line between rows. Those cells flash. Copy row copies the selected rows.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -1061,32 +1061,11 @@ const columnDefs = [
     ],
   },
   {
-    id: 'menu',
-    name: 'Context menu',
-    title: 'Context menu',
-    text: 'Right-click a cell. The menu is there when the grid selects rows, when it selects cells, or when it selects neither.',
-    sections: [
-      {
-        title: 'Copy cell and Copy row',
-        text: 'Leave contextMenuItems unset and the menu is Copy cell, Copy cell with headers, Copy row, and Copy row with headers. A tab sits between cells and a new line between rows. This grid selects rows. Copy row copies every selected row, and those rows flash, so a right-click on a different row still shows what was copied. When no row is selected, Copy row copies the row under the pointer. Ctrl+C copies the selected rows while the grid is focused, without the header line.',
-        code: `const columnDefs = [
-  { field: 'name', headerName: 'Name' },
-  { field: 'department', headerName: 'Department' },
-  { field: 'role', headerName: 'Role' },
-  { field: 'years', headerName: 'Years' },
-]
-
-<ShunyaTable
-  rowData={people}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
-/>`,
-      },
-      {
-        title: 'Separators and headers',
-        text: 'columnSeparator joins the cells on a row. rowSeparator joins the next row. This grid uses a comma and a semicolon. Select Ada and Grace, then choose Copy rows with headers. The copy is Name,Department,Role,Years;Ada Lovelace,Engineering,Lead,8;Grace Hopper,Engineering,Senior,12. Select the Name and Department cells of Ada and Grace, then choose Copy cells with headers. The copy is Name,Department;Ada Lovelace,Engineering;Grace Hopper,Engineering.',
-        code: `const columnDefs = [
+    id: 'copying',
+    name: 'Copying',
+    title: 'Copying',
+    text: 'columnSeparator joins cells on a row. A tab is the default. rowSeparator joins rows. \'\\n\' is the default. This grid uses a comma and a semicolon.',
+    code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
   { field: 'role', headerName: 'Role' },
@@ -1100,6 +1079,35 @@ const columnDefs = [
   rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
   cellSelection
   clipboard={{ columnSeparator: ',', rowSeparator: ';' }}
+/>
+
+// Copy rows with headers
+// Name,Department,Role,Years;Ada Lovelace,Engineering,Lead,8;Grace Hopper,Engineering,Senior,12
+
+// Copy cells with headers
+// Name,Department;Ada Lovelace,Engineering;Grace Hopper,Engineering`,
+  },
+  {
+    id: 'menu',
+    name: 'Context menu',
+    title: 'Context menu',
+    text: 'Right-click a cell. The menu is there when the grid selects rows, when it selects cells, or when it selects neither.',
+    sections: [
+      {
+        title: 'Copy cell and Copy row',
+        text: 'Leave contextMenuItems unset and the menu is Copy cell, Copy cell with headers, Copy row, and Copy row with headers. This grid selects rows. Copy row copies every selected row, and those rows flash, so a right-click on a different row still shows what was copied. When no row is selected, Copy row copies the row under the pointer. Ctrl+C copies the selected rows while the grid is focused, without the header line.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
 />`,
       },
       {
@@ -1280,7 +1288,7 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'quick-filter', 'pagination', 'selection', 'row-events', 'cells', 'menu', 'grouping', 'totals'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'quick-filter', 'pagination', 'selection', 'row-events', 'cells', 'copying', 'menu', 'grouping', 'totals'] },
   { label: 'Columns', ids: ['width', 'pin-hide', 'alignment', 'column-groups', 'types'] },
   { label: 'Themes', ids: ['themes', 'builder'] },
 ]
