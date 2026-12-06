@@ -424,11 +424,11 @@ function ConditionFilter<TData extends RowData>({
 /** Column actions. Sort stays on the title. Resize stays on the edge. */
 export function ColumnMenu<TData extends RowData>({
   column,
-  table,
+  dataGrid,
   onMove,
 }: {
   column: Column<ShunyaFeatures, TData>
-  table: Table<ShunyaFeatures, TData>
+  dataGrid: Table<ShunyaFeatures, TData>
   onMove: (columnId: string, direction: -1 | 1) => void
 }) {
   const [choosing, setChoosing] = useState(false)
@@ -436,7 +436,7 @@ export function ColumnMenu<TData extends RowData>({
   const canGroup = column.getCanGroup()
   const canHide = column.getCanHide()
   const pinned = column.getIsPinned()
-  const choosable = table.getAllLeafColumns().filter((item) => item.getCanHide() && !item.getIsGrouped())
+  const choosable = dataGrid.getAllLeafColumns().filter((item) => item.getCanHide() && !item.getIsGrouped())
   if (!canPin && !canGroup && !canHide) return null
   const allOn = choosable.every((item) => item.getIsVisible())
   const someOn = choosable.some((item) => item.getIsVisible())

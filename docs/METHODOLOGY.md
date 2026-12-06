@@ -21,7 +21,7 @@ Always ask: *which layer does this change belong to?*
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  Layer 3 — Shunya UI                                    │
-│  <table>, <input>, checkboxes, toolbar, CSS, ShunyaTable│
+│  <table>, <input>, checkboxes, toolbar, CSS, ShunyaDataGrid│
 ├─────────────────────────────────────────────────────────┤
 │  Layer 2 — Shunya config                                  │
 │  features.ts, defaults, getRowId, createTableHook       │
@@ -170,10 +170,10 @@ TanStack's factory for app-wide table setup: shared features, defaults, and opti
 | Step | What appears |
 |------|--------------|
 | 0 | `docs/` only |
-| 1 | `packages/table` scaffold, TypeScript |
-| 2 | `packages/table/dev/` — minimal Vite page for verification |
+| 1 | `packages/data-grid` scaffold, TypeScript |
+| 2 | `packages/data-grid/dev/` — minimal Vite page for verification |
 | 3–16 | `features.ts` grows; UI controls added one at a time |
-| 17 | `create-shunya-table.ts` factory refactor |
+| 17 | `create-shunya-data-grid.ts` factory refactor |
 | 18 | `styles.css` with CSS variables |
 | 19 | `apps/demo/` — full playground |
 

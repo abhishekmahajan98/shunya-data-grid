@@ -24,7 +24,7 @@ import {
   type RowClickedEvent,
 } from '../columnDefs'
 import type { DataTypeDefinitions } from '../dataTypes'
-import { useShunyaTable } from '../create-shunya-table'
+import { useShunyaDataGrid } from '../create-shunya-data-grid'
 import type { ShunyaFeatures } from '../features'
 import {
   changedSelectionIds,
@@ -46,11 +46,11 @@ import { GlobalFilter } from './GlobalFilter'
 
 // shortcut: the bundler inlines the file via ?inline. A published build has to embed this string.
 if (typeof document !== 'undefined') {
-  const current = document.head.querySelector('style[data-shunya-table]')
+  const current = document.head.querySelector('style[data-shunya-data-grid]')
   if (current) current.textContent = baseCss
   else {
     const style = document.createElement('style')
-    style.dataset.shunyaTable = ''
+    style.dataset.shunyaDataGrid = ''
     style.textContent = baseCss
     document.head.insertBefore(style, document.head.firstChild)
   }
@@ -101,7 +101,7 @@ export type CellValueChangedEvent<TData> = {
   rowIndex: number
 }
 
-export type ShunyaTableProps<TData extends RowData> = {
+export type ShunyaDataGridProps<TData extends RowData> = {
   rowData: TData[]
   columnDefs: ColumnInput<TData>[]
   defaultColDef?: Partial<ColDef<TData>>
@@ -240,7 +240,7 @@ function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
 
 function groupTotalPlace<TData extends RowData>(
   row: Row<ShunyaFeatures, TData>,
-  groupTotalRow: ShunyaTableProps<TData>['groupTotalRow'],
+  groupTotalRow: ShunyaDataGridProps<TData>['groupTotalRow'],
 ) {
   if (groupTotalRow == null || !row.getIsGrouped() || !row.getIsExpanded()) return
   if (typeof groupTotalRow === 'function') {
@@ -252,7 +252,7 @@ function groupTotalPlace<TData extends RowData>(
 /** Group totals sit inside the rows we draw. A windowed grid skips them. */
 function withGroupTotals<TData extends RowData>(
   rows: Row<ShunyaFeatures, TData>[],
-  groupTotalRow: ShunyaTableProps<TData>['groupTotalRow'],
+  groupTotalRow: ShunyaDataGridProps<TData>['groupTotalRow'],
 ) {
   if (groupTotalRow == null) return rows.map((row) => ({ key: row.id, row }))
   const out: Array<{ key: string; row: Row<ShunyaFeatures, TData> } | { key: string; total: Row<ShunyaFeatures, TData> }> = []
@@ -275,10 +275,10 @@ function withGroupTotals<TData extends RowData>(
 }
 
 /**
- * The table an app renders. Row selection is off until `rowSelection` is set.
+ * The data grid an app renders. Row selection is off until `rowSelection` is set.
  * The grid highlights selected rows. A project draws its own checkbox from the api.
  */
-export function ShunyaTable<TData extends RowData>({
+export function ShunyaDataGrid<TData extends RowData>({
   rowData,
   columnDefs,
   defaultColDef,
@@ -308,7 +308,7 @@ export function ShunyaTable<TData extends RowData>({
   onRowSelected,
   onSelectionChanged,
   onGridReady,
-}: ShunyaTableProps<TData>) {
+}: ShunyaDataGridProps<TData>) {
   const selectCells = cellSelection === true || typeof cellSelection === 'object'
   const rangeCells = selectCells && (cellSelection === true || cellSelection.range !== false)
   const [menu, setMenu] = useState<OpenMenu<TData> | null>(null)
@@ -327,7 +327,7 @@ export function ShunyaTable<TData extends RowData>({
   )
   const [openGroups, setOpenGroups] = useState(prepared.groupOpen)
 
-  const table = useShunyaTable(
+  const dataGrid = useShunyaDataGrid(
     {
       columns,
       data: rowData,
@@ -359,8 +359,8 @@ export function ShunyaTable<TData extends RowData>({
     (state) => state,
   )
 
-  const tableRef = useRef(table)
-  tableRef.current = table
+  const tableRef = useRef(dataGrid)
+  tableRef.current = dataGrid
   const groupKey = Object.keys(prepared.groupOpen)
     .sort()
     .map((id) => `${id}:${prepared.groupOpen[id] ? 1 : 0}`)
@@ -400,7 +400,7 @@ export function ShunyaTable<TData extends RowData>({
       seenGen.current = writeGen.current
       return
     }
-    const visibility = table.state.columnVisibility
+    const visibility = dataGrid.state.columnVisibility
     for (const rule of prepared.groupRules) {
       const now = visibility[rule.id] !== false
       const ours = wroteVisibility.current[rule.id] !== false
@@ -408,7 +408,7 @@ export function ShunyaTable<TData extends RowData>({
       if (now) userHidden.current.delete(rule.id)
       else userHidden.current.add(rule.id)
     }
-  }, [table.state.columnVisibility, prepared])
+  }, [dataGrid.state.columnVisibility, prepared])
   const rowSelectionRef = useRef(rowSelection)
   rowSelectionRef.current = rowSelection
   const sourceRef = useRef<'rowClicked' | 'api'>('api')
@@ -511,7 +511,7 @@ export function ShunyaTable<TData extends RowData>({
     onGridReady?.({ type: 'gridReady', api })
   }, [api, onGridReady])
 
-  const selection = table.state.rowSelection
+  const selection = dataGrid.state.rowSelection
   useEffect(() => {
     const ids = changedSelectionIds(prevSelection.current, selection)
     const source = sourceRef.current
@@ -557,10 +557,10 @@ export function ShunyaTable<TData extends RowData>({
   }
   const columnSeparator = clipboard?.columnSeparator ?? '\t'
   const rowSeparator = clipboard?.rowSeparator ?? '\n'
-  const groupedHeaders = table.state.grouping.length > 0
+  const groupedHeaders = dataGrid.state.grouping.length > 0
   function copyCells(clickedText: string, clickedId: string, withHeaders: boolean) {
-    const selected = selectCells ? selectedCells(table) : []
-    const cells = selected.length > 0 ? selected : cellById(table, clickedId)
+    const selected = selectCells ? selectedCells(dataGrid) : []
+    const cells = selected.length > 0 ? selected : cellById(dataGrid, clickedId)
     if (cells.length === 0) {
       copyText(clickedText)
       flash([clickedId], [])
@@ -570,8 +570,8 @@ export function ShunyaTable<TData extends RowData>({
     flash(cells.map((cell) => cell.id), [])
   }
   function copyRows(clickedText: string, clickedId: string, withHeaders: boolean) {
-    const selected = rowSelection ? selectedDataRows(table) : []
-    const rows = selected.length > 0 ? selected : rowById(table, clickedId)
+    const selected = rowSelection ? selectedDataRows(dataGrid) : []
+    const rows = selected.length > 0 ? selected : rowById(dataGrid, clickedId)
     if (rows.length === 0) {
       copyText(clickedText)
       flash([], [clickedId])
@@ -585,13 +585,13 @@ export function ShunyaTable<TData extends RowData>({
     if (event.key !== 'c' || !(event.metaKey || event.ctrlKey)) return
     const target = event.target
     if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return
-    if (selectCells && table.getSelectedCellCount() > 0) {
+    if (selectCells && dataGrid.getSelectedCellCount() > 0) {
       event.preventDefault()
       copyCells('', '', false)
       return
     }
     if (!rowSelection) return
-    if (selectedDataRows(table).length === 0) return
+    if (selectedDataRows(dataGrid).length === 0) return
     event.preventDefault()
     copyRows('', '', false)
   }
@@ -646,7 +646,7 @@ export function ShunyaTable<TData extends RowData>({
   useLayoutEffect(() => {
     fitRef.current()
     syncRef.current()
-  }, [flexSignature, table.state.columnSizing, table.state.columnVisibility, table.state.columnPinning, height])
+  }, [flexSignature, dataGrid.state.columnSizing, dataGrid.state.columnVisibility, dataGrid.state.columnPinning, height])
 
   useLayoutEffect(() => {
     const viewport = scrollRef.current
@@ -659,16 +659,16 @@ export function ShunyaTable<TData extends RowData>({
     return () => observer.disconnect()
   }, [])
 
-  const groupingKey = table.state.grouping.join('\0')
+  const groupingKey = dataGrid.state.grouping.join('\0')
   useEffect(() => {
-    const show = table.state.grouping.length > 0
-    const visible = table.getColumn(AUTO_GROUP_COLUMN_ID)?.getIsVisible() ?? false
+    const show = dataGrid.state.grouping.length > 0
+    const visible = dataGrid.getColumn(AUTO_GROUP_COLUMN_ID)?.getIsVisible() ?? false
     if (visible === show) return
     // enableHiding is false, so toggleVisibility ignores this column.
-    table.setColumnVisibility((old) => ({ ...old, [AUTO_GROUP_COLUMN_ID]: show }))
-  }, [groupingKey, table])
+    dataGrid.setColumnVisibility((old) => ({ ...old, [AUTO_GROUP_COLUMN_ID]: show }))
+  }, [groupingKey, dataGrid])
 
-  const { pageIndex, pageSize } = table.state.pagination
+  const { pageIndex, pageSize } = dataGrid.state.pagination
   // A height grid holds every row. The DOM only draws the ones in view.
   const virtual = height != null && !pagination && !suppressRowVirtualization
   useEffect(() => {
@@ -677,8 +677,8 @@ export function ShunyaTable<TData extends RowData>({
     if (tableRef.current.state.pagination.pageSize !== size) tableRef.current.setPageSize(size)
   }, [pagination, height])
 
-  const centerRows = table.getCenterRows()
-  const topCount = table.getTopRows().length
+  const centerRows = dataGrid.getCenterRows()
+  const topCount = dataGrid.getTopRows().length
   const virtualizer = useVirtualizer({
     count: virtual ? centerRows.length : 0,
     enabled: virtual,
@@ -695,26 +695,26 @@ export function ShunyaTable<TData extends RowData>({
   }, [virtual, theme])
 
   function moveColumn(columnId: string, direction: -1 | 1) {
-    const visible = table.getVisibleLeafColumns().map((column) => column.id)
+    const visible = dataGrid.getVisibleLeafColumns().map((column) => column.id)
     const from = visible.indexOf(columnId)
     const neighborId = visible[from + direction]
     if (!neighborId) return
 
-    const order = table.getAllLeafColumns().map((column) => column.id)
+    const order = dataGrid.getAllLeafColumns().map((column) => column.id)
     const next = order.filter((id) => id !== columnId)
     const neighborIndex = next.indexOf(neighborId)
     next.splice(direction < 0 ? neighborIndex : neighborIndex + 1, 0, columnId)
-    table.setColumnOrder(next)
+    dataGrid.setColumnOrder(next)
   }
 
   function selectFromClick(event: MouseEvent<HTMLTableRowElement>, row: Row<ShunyaFeatures, TData>) {
     if (!rowSelection || !row.getCanSelect()) return
-    const ordered = table.getRowsInDisplayOrder()
+    const ordered = dataGrid.getRowsInDisplayOrder()
     const result = selectionFromRowClick({
       mode: rowSelection.mode,
       enableClickSelection: rowSelection.enableClickSelection,
       enableSelectionWithoutKeys: rowSelection.enableSelectionWithoutKeys,
-      current: table.state.rowSelection,
+      current: dataGrid.state.rowSelection,
       rowId: row.id,
       orderedIds: ordered.map((item) => item.id),
       selectableIds: new Set(
@@ -728,10 +728,10 @@ export function ShunyaTable<TData extends RowData>({
     if (!result) return
     sourceRef.current = 'rowClicked'
     anchorRef.current = result.anchorId
-    table.setRowSelection(result.next)
+    dataGrid.setRowSelection(result.next)
   }
 
-  const width = table.getTotalSize()
+  const width = dataGrid.getTotalSize()
   const virtualItems = virtual ? virtualizer.getVirtualItems() : []
   const shownCenter = virtual
     ? virtualItems.flatMap((item) => {
@@ -744,23 +744,23 @@ export function ShunyaTable<TData extends RowData>({
   const padBottom = virtualItems.length
     ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
     : 0
-  const leafCount = table.getVisibleLeafColumns().length
+  const leafCount = dataGrid.getVisibleLeafColumns().length
   // shortcut: group total rows are skipped while rows are windowed.
   const listed = virtual
     ? shownCenter.map((row) => ({ key: row.id, row }))
     : withGroupTotals(shownCenter, groupTotalRow)
-  const leafTotal = table.getPreGroupedRowModel().rows.length
+  const leafTotal = dataGrid.getPreGroupedRowModel().rows.length
   const showGrand = grandTotalRow != null && (alwaysShowGrandTotalRow || leafTotal > 0)
   const grandTop = showGrand && (grandTotalRow === 'top' || grandTotalRow === 'pinnedTop')
   const grandPinned = grandTotalRow === 'pinnedTop' || grandTotalRow === 'pinnedBottom'
   const bodyRows = [
-    ...table.getTopRows().map((row) => ({ key: row.id, row })),
+    ...dataGrid.getTopRows().map((row) => ({ key: row.id, row })),
     ...(padTop > 0 ? [{ key: 'pad-top', pad: padTop }] : []),
     ...(showGrand && grandTotalRow === 'top' ? [{ key: 'grand-total', grand: true as const }] : []),
     ...listed,
     ...(showGrand && grandTotalRow === 'bottom' ? [{ key: 'grand-total', grand: true as const }] : []),
     ...(padBottom > 0 ? [{ key: 'pad-bottom', pad: padBottom }] : []),
-    ...table.getBottomRows().map((row) => ({ key: row.id, row })),
+    ...dataGrid.getBottomRows().map((row) => ({ key: row.id, row })),
   ]
 
   function totalLabel(level: number, value: unknown) {
@@ -768,7 +768,7 @@ export function ShunyaTable<TData extends RowData>({
   }
 
   function totalCells(source: 'grand' | Row<ShunyaFeatures, TData>) {
-    return table.getVisibleLeafColumns().map((column) => {
+    return dataGrid.getVisibleLeafColumns().map((column) => {
       const pinned = column.getIsPinned()
       let text = ''
       if (column.id === AUTO_GROUP_COLUMN_ID) {
@@ -808,7 +808,7 @@ export function ShunyaTable<TData extends RowData>({
 
   const columnCols = (
     <colgroup>
-      {table.getVisibleLeafColumns().map((column) => (
+      {dataGrid.getVisibleLeafColumns().map((column) => (
         <col key={column.id} style={{ width: column.getSize() }} />
       ))}
     </colgroup>
@@ -816,7 +816,7 @@ export function ShunyaTable<TData extends RowData>({
 
   const grandRow = (top: boolean) => (
     <div className="st-foot" ref={footRef}>
-      <table className="st-table" style={{ width }}>
+      <table className="st-data-grid" style={{ width }}>
         {columnCols}
         <tbody>
           <tr className={top ? 'st-grand-total st-grand-total-top' : 'st-grand-total'}>{totalCells('grand')}</tr>
@@ -833,12 +833,12 @@ export function ShunyaTable<TData extends RowData>({
       className={`st-root${height != null ? ' st-fixed' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
-      {quickFilter || columnPanel || table.state.grouping.length > 0 ? (
+      {quickFilter || columnPanel || dataGrid.state.grouping.length > 0 ? (
         <div className="st-bar">
-          {quickFilter ? <GlobalFilter table={table} /> : null}
-          {columnPanel ? <ColumnVisibility table={table} /> : null}
-          {table.state.grouping.map((id) => {
-            const column = table.getColumn(id)
+          {quickFilter ? <GlobalFilter dataGrid={dataGrid} /> : null}
+          {columnPanel ? <ColumnVisibility dataGrid={dataGrid} /> : null}
+          {dataGrid.state.grouping.map((id) => {
+            const column = dataGrid.getColumn(id)
             const header = column?.columnDef.header
             const label = typeof header === 'string' ? header : id
             return (
@@ -855,10 +855,10 @@ export function ShunyaTable<TData extends RowData>({
         </div>
       ) : null}
       <div className="st-head" ref={headRef}>
-        <table className="st-table" style={{ width }}>
+        <table className="st-data-grid" style={{ width }}>
           {columnCols}
           <thead>
-            {table.getHeaderGroups().map((headerGroup) => (
+            {dataGrid.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   if (header.rowSpan === 0) return null
@@ -923,14 +923,14 @@ export function ShunyaTable<TData extends RowData>({
                               onClick={header.column.getToggleSortingHandler()}
                               className={canSort ? 'st-sort st-sort-active' : 'st-sort'}
                             >
-                              {shownHeader(header.column, table.state.grouping.length > 0) ?? (
-                                <table.FlexRender header={header} />
+                              {shownHeader(header.column, dataGrid.state.grouping.length > 0) ?? (
+                                <dataGrid.FlexRender header={header} />
                               )}
                               {sortIndicator(sorted)}
                             </div>
                             <div className="st-header-icons">
                               <ColumnFilter column={header.column} />
-                              <ColumnMenu column={header.column} table={table} onMove={moveColumn} />
+                              <ColumnMenu column={header.column} dataGrid={dataGrid} onMove={moveColumn} />
                             </div>
                           </div>
                           {header.column.getCanResize() ? (
@@ -959,7 +959,7 @@ export function ShunyaTable<TData extends RowData>({
       </div>
       {showGrand && grandPinned && grandTop ? grandRow(true) : null}
       <div className="st-scroll" ref={scrollRef} onScroll={() => syncRef.current()}>
-        <table className="st-table" style={{ width }}>
+        <table className="st-data-grid" style={{ width }}>
           {columnCols}
           <tbody>
             {bodyRows.map((item) => {
@@ -1168,7 +1168,7 @@ export function ShunyaTable<TData extends RowData>({
                               />
                             )
                           ) : (
-                            <table.FlexRender cell={cell} />
+                            <dataGrid.FlexRender cell={cell} />
                           )}
                         </td>
                       )
@@ -1187,19 +1187,19 @@ export function ShunyaTable<TData extends RowData>({
             <>
               <button
                 type="button"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
+                onClick={() => dataGrid.previousPage()}
+                disabled={!dataGrid.getCanPreviousPage()}
                 className="st-button"
               >
                 Prev
               </button>
               <span>
-                Page {pageIndex + 1} of {table.getPageCount()}
+                Page {pageIndex + 1} of {dataGrid.getPageCount()}
               </span>
               <button
                 type="button"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
+                onClick={() => dataGrid.nextPage()}
+                disabled={!dataGrid.getCanNextPage()}
                 className="st-button"
               >
                 Next
@@ -1208,7 +1208,7 @@ export function ShunyaTable<TData extends RowData>({
                 Rows per page
                 <select
                   value={pageSize}
-                  onChange={(event) => table.setPageSize(Number(event.target.value))}
+                  onChange={(event) => dataGrid.setPageSize(Number(event.target.value))}
                 >
                   {[2, 5, 10].map((size) => (
                     <option key={size} value={size}>
@@ -1219,7 +1219,7 @@ export function ShunyaTable<TData extends RowData>({
               </label>
             </>
           ) : null}
-          {selectCells ? <span>{table.getSelectedCellCount()} cells selected</span> : null}
+          {selectCells ? <span>{dataGrid.getSelectedCellCount()} cells selected</span> : null}
         </div>
       ) : null}
       {menu ? (
@@ -1227,8 +1227,8 @@ export function ShunyaTable<TData extends RowData>({
           key={`${menu.x}:${menu.y}:${menu.cell.rowIndex}:${menu.cell.colId}`}
           menu={menu}
           items={contextMenuItems ?? defaultContextMenu}
-          cellCount={selectCells ? table.getSelectedCellCount() : 0}
-          rowCount={rowSelection ? selectedDataRows(table).length : 0}
+          cellCount={selectCells ? dataGrid.getSelectedCellCount() : 0}
+          rowCount={rowSelection ? selectedDataRows(dataGrid).length : 0}
           onClose={() => setMenu(null)}
           onPick={(item) => {
             if (item === 'copyCell') copyCells(menu.cellText, menu.cellId, false)
@@ -1280,14 +1280,14 @@ type CopyableCell = {
 }
 type CopyableRow = { id: string; getIsSelected: () => boolean; getVisibleCells: () => CopyableCell[] }
 
-function selectedCells(table: {
+function selectedCells(dataGrid: {
   getSelectedCellIds: () => string[]
   getFilteredRowModel: () => { flatRows: CopyableRow[] }
 }) {
-  const ids = new Set(table.getSelectedCellIds())
+  const ids = new Set(dataGrid.getSelectedCellIds())
   const cells: CopyableCell[] = []
   if (ids.size === 0) return cells
-  for (const row of table.getFilteredRowModel().flatRows) {
+  for (const row of dataGrid.getFilteredRowModel().flatRows) {
     for (const cell of row.getVisibleCells()) {
       if (ids.has(cell.id)) cells.push(cell)
     }
@@ -1295,8 +1295,8 @@ function selectedCells(table: {
   return cells
 }
 
-function selectedDataRows(table: { getFilteredRowModel: () => { flatRows: CopyableRow[] } }) {
-  return table.getFilteredRowModel().flatRows.filter((row) => row.getIsSelected())
+function selectedDataRows(dataGrid: { getFilteredRowModel: () => { flatRows: CopyableRow[] } }) {
+  return dataGrid.getFilteredRowModel().flatRows.filter((row) => row.getIsSelected())
 }
 
 function displayOf(root: HTMLElement | null, cell: CopyableCell) {
@@ -1307,10 +1307,10 @@ function displayOf(root: HTMLElement | null, cell: CopyableCell) {
 }
 
 function cellById(
-  table: { getFilteredRowModel: () => { flatRows: CopyableRow[] } },
+  dataGrid: { getFilteredRowModel: () => { flatRows: CopyableRow[] } },
   id: string,
 ) {
-  for (const row of table.getFilteredRowModel().flatRows) {
+  for (const row of dataGrid.getFilteredRowModel().flatRows) {
     for (const cell of row.getVisibleCells()) {
       if (cell.id === id) return [cell]
     }
@@ -1319,10 +1319,10 @@ function cellById(
 }
 
 function rowById(
-  table: { getFilteredRowModel: () => { flatRows: CopyableRow[] } },
+  dataGrid: { getFilteredRowModel: () => { flatRows: CopyableRow[] } },
   id: string,
 ) {
-  const row = table.getFilteredRowModel().flatRows.find((item) => item.id === id)
+  const row = dataGrid.getFilteredRowModel().flatRows.find((item) => item.id === id)
   return row ? [row] : []
 }
 
@@ -1444,16 +1444,16 @@ function CellContextMenu<TData extends RowData>({
 }
 
 function rowsForMode<TData extends RowData>(
-  table: {
+  dataGrid: {
     getRowModel: () => { rows: Row<ShunyaFeatures, TData>[] }
     getFilteredRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
     getCoreRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
   },
   mode: SelectAllMode,
 ) {
-  if (mode === 'currentPage') return table.getRowModel().rows
-  if (mode === 'filtered') return table.getFilteredRowModel().flatRows
-  return table.getCoreRowModel().flatRows
+  if (mode === 'currentPage') return dataGrid.getRowModel().rows
+  if (mode === 'filtered') return dataGrid.getFilteredRowModel().flatRows
+  return dataGrid.getCoreRowModel().flatRows
 }
 
 function TextCellEditor({

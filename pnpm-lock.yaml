@@ -12,7 +12,7 @@ importers:
     dependencies:
       '@shunyadev/data-grid':
         specifier: workspace:*
-        version: link:../../packages/table
+        version: link:../../packages/data-grid
       prism-react-renderer:
         specifier: ^2.4.1
         version: 2.4.1(react@19.2.8)
@@ -39,7 +39,7 @@ importers:
         specifier: ^6.3.5
         version: 6.4.3
 
-  packages/table:
+  packages/data-grid:
     dependencies:
       '@tanstack/react-table':
         specifier: ^9.0.0

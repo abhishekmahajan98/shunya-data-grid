@@ -1,4 +1,4 @@
-export { SHUNYA_TABLE_VERSION } from './constants'
+export { SHUNYA_DATA_GRID_VERSION } from './constants'
 export {
   coreFeatures,
   shunyaFeatures,
@@ -6,14 +6,14 @@ export {
   type ShunyaFeatures,
 } from './features'
 export {
-  ShunyaTable,
+  ShunyaDataGrid,
   type CellContext,
   type CellValueChangedEvent,
   type ClipboardOptions,
   type ContextMenuEntry,
   type ContextMenuItem,
-  type ShunyaTableProps,
-} from './components/ShunyaTable'
+  type ShunyaDataGridProps,
+} from './components/ShunyaDataGrid'
 export {
   type AggFunc,
   type AggFuncParams,
@@ -45,7 +45,7 @@ export {
   type SelectionChangedEvent,
   type ShunyaGridApi,
 } from './rowSelection'
-export { createShunyaColumnHelper, useShunyaTable } from './create-shunya-table'
+export { createShunyaColumnHelper, useShunyaDataGrid } from './create-shunya-data-grid'
 export {
   createTheme,
   loadTheme,

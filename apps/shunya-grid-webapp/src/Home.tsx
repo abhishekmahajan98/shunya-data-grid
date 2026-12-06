@@ -1,4 +1,4 @@
-import { ShunyaTable } from '@shunyadev/data-grid'
+import { ShunyaDataGrid } from '@shunyadev/data-grid'
 import { mathematicianColumns, mathematicians } from './data'
 import { useSiteTheme } from './themes'
 
@@ -34,7 +34,7 @@ export function Home({ githubUrl }: { githubUrl: string }) {
 
       <section className="showcase" aria-label="Live grid">
         <div className="showcase-card grid-theme">
-          <ShunyaTable
+          <ShunyaDataGrid
             rowData={mathematicians}
             columnDefs={mathematicianColumns}
             theme={grid}

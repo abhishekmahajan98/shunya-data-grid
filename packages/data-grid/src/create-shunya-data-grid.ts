@@ -5,7 +5,7 @@ import { shunyaFeatures } from './features'
  * One hook and one column helper with every Shunya feature already registered.
  * Callers pass data and columns. They do not pass `features`.
  */
-export const { useAppTable: useShunyaTable, createAppColumnHelper: createShunyaColumnHelper } =
+export const { useAppTable: useShunyaDataGrid, createAppColumnHelper: createShunyaColumnHelper } =
   createTableHook({
       features: shunyaFeatures,
       enableRowSelection: false,

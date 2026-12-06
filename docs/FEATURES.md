@@ -146,7 +146,7 @@ Only a grouped row can expand. Nested child rows are not supported.
 
 | ID  | Name                 | TanStack                                        | Shunya                                                                      | Step | Status    |
 | --- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- | ---- | --------- |
-| R1  | **Factory refactor** | `createTableHook`, `createColumnHelper` binding | `create-shunya-table.ts`, `useShunyaTable`, `createShunyaColumnHelper`      | 17   | `done` |
+| R1  | **Factory refactor** | `createTableHook`, `createColumnHelper` binding | `create-shunya-data-grid.ts`, `useShunyaDataGrid`, `createShunyaColumnHelper`      | 17   | `done` |
 | R2  | **Theming**          | —                                               | `styles.css` with `--st-*` CSS variables, inserted by the grid              | 18   | `done` |
 | R3  | **Demo app**         | —                                               | `apps/demo` Vite app, rich sample data, all features exercised              | 19   | `pending` |
 
@@ -201,13 +201,13 @@ C1, C2 (core)
 ## Public API (target, Step 19)
 
 ```tsx
-import { ShunyaTable, type ColDef } from '@shunyadev/data-grid'
+import { ShunyaDataGrid, type ColDef } from '@shunyadev/data-grid'
 
 const columnDefs: ColDef<Person>[] = [
   { field: 'name', headerName: 'Name' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
@@ -219,7 +219,7 @@ const columnDefs: ColDef<Person>[] = [
 />
 ```
 
-The playground renders `ShunyaTable`. Step 19 still moves that playground to `apps/demo`.
+The playground renders `ShunyaDataGrid`. Step 19 still moves that playground to `apps/demo`.
 
 ---
 
@@ -231,7 +231,7 @@ Use this as a progress tracker:
 
 - [x] **Step 0** — Docs (`FEATURES.md`, `METHODOLOGY.md`)
 - [x] **Step 1** — Package scaffold
-- [x] **Step 2** — Core table (C1, C2)
+- [x] **Step 2** — Core data grid (C1, C2)
 - [x] **Step 3** — F01 Sorting
 - [x] **Step 4** — F02 Column filtering
 - [x] **Step 5** — F03 Pagination

@@ -14,9 +14,9 @@ export function createAutoGroupColumn<TData extends RowData>(): ColumnDef<
 > {
   return {
     id: AUTO_GROUP_COLUMN_ID,
-    header: ({ table }) => {
-      const labels = table.store.state.grouping.map((id) => {
-        const name = table.getColumn(id)?.columnDef.header
+    header: ({ table: dataGrid }) => {
+      const labels = dataGrid.store.state.grouping.map((id) => {
+        const name = dataGrid.getColumn(id)?.columnDef.header
         return typeof name === 'string' ? name : id
       })
       return labels.length ? labels.join(' / ') : 'Group'

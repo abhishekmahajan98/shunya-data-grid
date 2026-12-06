@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import {
-  ShunyaTable,
+  ShunyaDataGrid,
   createTheme,
   loadTheme,
   themeRatri,
@@ -163,7 +163,7 @@ export function ThemeBuilder() {
         </div>
       </div>
 
-      <ShunyaTable
+      <ShunyaDataGrid
         rowData={people}
         columnDefs={[
           { field: 'name', headerName: 'Name', aggFunc: 'count' },

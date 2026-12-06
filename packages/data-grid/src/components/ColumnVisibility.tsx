@@ -10,11 +10,11 @@ export function columnLabel<TData extends RowData>(
 
 /** Lists data columns the user can show or hide. The select column cannot hide. */
 export function ColumnVisibility<TData extends RowData>({
-  table,
+  dataGrid,
 }: {
-  table: Table<ShunyaFeatures, TData>
+  dataGrid: Table<ShunyaFeatures, TData>
 }) {
-  const columns = table
+  const columns = dataGrid
     .getAllLeafColumns()
     .filter((column) => column.getCanHide() && !column.getIsGrouped())
 

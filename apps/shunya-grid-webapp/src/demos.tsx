@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  ShunyaTable,
+  ShunyaDataGrid,
   createTheme,
   themeJamuni,
   themePrakash,
@@ -147,7 +147,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   if (id === 'themes') {
     if (section === 1) {
       return (
-        <ShunyaTable
+        <ShunyaDataGrid
           key={id}
           rowData={people}
           theme={themePrakash.withParams({ accentColor: '#15803d' })}
@@ -158,7 +158,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     }
     if (section === 2) {
       return (
-        <ShunyaTable
+        <ShunyaDataGrid
           key={id}
           rowData={people}
           theme={createTheme({
@@ -178,7 +178,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   const productColumns = productGrids[`${id}:${section}`]
   if (productColumns) {
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={`${id}:${section}`}
         rowData={products}
         theme={grid}
@@ -191,7 +191,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 
   if (id === 'start') {
     return (
-      <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={{ flex: 1 }} />
+      <ShunyaDataGrid key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={{ flex: 1 }} />
     )
   }
 
@@ -199,12 +199,12 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     const columnDefs: ColDef<Person>[] = columns.map((column) =>
       column.field === 'role' ? { ...column, sortable: false } : column,
     )
-    return <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columnDefs} defaultColDef={quiet} />
+    return <ShunyaDataGrid key={id} rowData={people} theme={grid} columnDefs={columnDefs} defaultColDef={quiet} />
   }
 
   if (id === 'quick-filter') {
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={id}
         rowData={people}
         theme={grid}
@@ -226,7 +226,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         knownFor: 'One row of a long list',
       }))
       return (
-        <ShunyaTable
+        <ShunyaDataGrid
           key="every-row"
           rowData={rows}
           theme={grid}
@@ -247,7 +247,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         knownFor: 'One row of a long list',
       }))
       return (
-        <ShunyaTable
+        <ShunyaDataGrid
           key="scroll"
           rowData={rows}
           theme={grid}
@@ -258,7 +258,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
       )
     }
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={id}
         rowData={people} theme={grid}
         columnDefs={columns}
@@ -275,7 +275,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 
   if (id === 'cells') {
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={id}
         rowData={people}
         theme={grid}
@@ -291,7 +291,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 
   if (id === 'copying') {
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={id}
         rowData={people}
         theme={grid}
@@ -328,7 +328,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
             { field: 'years' as const, headerName: 'Years' },
           ]
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={`${id}:${section}`}
         rowData={people}
         theme={grid}
@@ -385,7 +385,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
               },
             ]
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={`${id}:${section}`}
         rowData={people}
         theme={grid}
@@ -418,7 +418,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
               { field: 'years', headerName: 'Years' },
             ]
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={`${id}:${section}`}
         rowData={people}
         theme={grid}
@@ -449,7 +449,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
       ],
     ]
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={`${id}:${section}`}
         rowData={people}
         theme={grid}
@@ -467,7 +467,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
       { field: 'years', headerName: 'Years', aggFunc: 'sum' },
     ]
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={`${id}:${section}`}
         theme={grid}
         columnDefs={columnDefs}
@@ -517,7 +517,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
               { field: 'years', headerName: 'Years', aggFunc: 'sum' },
             ]
     return (
-      <ShunyaTable
+      <ShunyaDataGrid
         key={id}
         rowData={people} theme={grid}
         columnDefs={columnDefs}
@@ -528,7 +528,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   }
 
   return (
-    <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={quiet} />
+    <ShunyaDataGrid key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={quiet} />
   )
 }
 
@@ -566,7 +566,7 @@ function EditingDemo({ section }: { section: number }) {
   return (
     <>
       <p className="status">{note}</p>
-      <ShunyaTable
+      <ShunyaDataGrid
         rowData={rows}
         theme={grid}
         columnDefs={columnDefs}
@@ -590,7 +590,7 @@ function MenuDemo({ section }: { section: number }) {
   return (
     <>
       {custom ? <p className="status">{note || 'Right-click a cell'}</p> : null}
-      <ShunyaTable
+      <ShunyaDataGrid
         rowData={people}
         theme={grid}
         columnDefs={columns}
@@ -618,7 +618,7 @@ function ThemesDemo() {
       <div className="theme-bar">
         <a href="#/docs/builder">Build your own theme</a>
       </div>
-      <ShunyaTable
+      <ShunyaDataGrid
         rowData={people}
         columnDefs={columns}
         theme={themeJamuni}
@@ -687,7 +687,7 @@ function SelectionDemo({ section }: { section: number }) {
           </button>
         </div>
       ) : null}
-      <ShunyaTable
+      <ShunyaDataGrid
         rowData={people}
         theme={grid}
         columnDefs={section === 1 ? [tick, ...columns] : columns}
@@ -712,7 +712,7 @@ function RowEventsDemo({ ids }: { ids: boolean }) {
   return (
     <>
       {ids ? null : <p className="status">{note}</p>}
-      <ShunyaTable
+      <ShunyaDataGrid
         rowData={people}
         theme={grid}
         columnDefs={columns}

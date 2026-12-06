@@ -48,7 +48,7 @@ export type ColDef<TData> = {
    * `sum`, `min`, `max`, `count`, `mean`, `median`, `mode`, `first`, `last`, or `none`.
    * `none` leaves the column alone. A number column is otherwise summed while rows are grouped.
    * A function receives `{ values }`: the cells in the group, or each inner group's result when this group contains groups.
-   * A string that is not a built-in name looks up `aggFuncs` on the table.
+   * A string that is not a built-in name looks up `aggFuncs` on the data grid.
    * The header becomes `sum (Years)`. `headerValueGetter` replaces that.
    */
   aggFunc?:
@@ -87,7 +87,7 @@ export type ColDef<TData> = {
   }) => ReactNode
   /** Double-click opens an editor. `singleClickEdit` opens it on one click. */
   editable?: boolean
-  /** This column opens on one click. Overrides the table's `singleClickEdit`. */
+  /** This column opens on one click. Overrides the data grid's `singleClickEdit`. */
   singleClickEdit?: boolean
   /**
    * Draws the cell while it is being edited. A text or number input is used when this is omitted.

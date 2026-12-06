@@ -14,7 +14,7 @@ npm install @shunyadev/data-grid
 ## Usage
 
 ```tsx
-import { ShunyaTable, type ColDef } from '@shunyadev/data-grid'
+import { ShunyaDataGrid, type ColDef } from '@shunyadev/data-grid'
 
 type Person = { name: string; joined: string; salary: number }
 
@@ -30,7 +30,7 @@ const columnDefs: ColDef<Person>[] = [
 ]
 
 export function PeopleGrid() {
-  return <ShunyaTable rowData={people} columnDefs={columnDefs} />
+  return <ShunyaDataGrid rowData={people} columnDefs={columnDefs} />
 }
 ```
 
@@ -45,7 +45,7 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 `height` is the grid. A number is pixels. A string is a CSS length, such as `'40vh'` or `'calc(100vh - 80px)'`. The header stays put and the rows scroll inside it. Only the rows in view are drawn. Pass `suppressRowVirtualization` to draw every row. Leave `height` off and the grid grows with the rows, up to 1,000. A page taller than `height` scrolls too.
 
 ```tsx
-<ShunyaTable rowData={people} columnDefs={columnDefs} height="40vh" />
+<ShunyaDataGrid rowData={people} columnDefs={columnDefs} height="40vh" />
 ```
 
 ## Copying
@@ -53,7 +53,7 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 The letters in a cell do not highlight. With `cellSelection`, press a cell and drag to another to select that rectangle. Copy cells, or Ctrl+C / Command+C while the grid is focused, copies it with a tab between cells and a new line between rows. Set `clipboard` to change those separators, for example `{ columnSeparator: ',', rowSeparator: ';' }`. The copied cells flash. With row selection, Copy row copies every selected row, and those rows flash. Copy cell with headers and Copy row with headers add a line of column names. A right-click on a different row still copies the selection. When nothing is selected, Copy cell and Copy row copy the cell or row under the pointer. Pass `contextMenuItems` and that list is the whole menu. Include `'copyCell'`, `'copyCellWithHeaders'`, `'copyRow'`, and `'copyRowWithHeaders'` to keep those. A custom action receives the row and cell under the pointer. `cellSelection` and `rowSelection` can both be set, and either one can be left unset. A click selects that cell and that row. A drag across cells leaves the selected rows as they are. `cellSelection={{ range: false }}` selects one cell and does not drag a rectangle. Ctrl+C copies the selected cells when any are selected, and the selected rows otherwise, without the header line.
 
 ```tsx
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   cellSelection
@@ -70,10 +70,10 @@ The letters in a cell do not highlight. With `cellSelection`, press a cell and d
 
 ## Editing
 
-`editable: true` on a column. A double-click opens a text or number input. `singleClickEdit` on the table, or on that column, opens it on one click. Enter writes the value onto the row. Escape restores the old one. `onCellValueChanged` receives the row, the field, and the new value. `cellEditor` draws your own control, such as a dropdown: call `onValueChange`, then `stopEditing`. Editable cells use `editableCellBackgroundColor`.
+`editable: true` on a column. A double-click opens a text or number input. `singleClickEdit` on the data grid, or on that column, opens it on one click. Enter writes the value onto the row. Escape restores the old one. `onCellValueChanged` receives the row, the field, and the new value. `cellEditor` draws your own control, such as a dropdown: call `onValueChange`, then `stopEditing`. Editable cells use `editableCellBackgroundColor`.
 
 ```tsx
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={[{ field: 'role', headerName: 'Role', editable: true }]}
   onCellValueChanged={({ data, field, newValue }) => console.log(data, field, newValue)}

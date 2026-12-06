@@ -22,7 +22,7 @@ npm install @shunyadev/data-grid`,
       'flex: 1 on defaultColDef shares the width.',
       'The grids on this site use the theme in the top bar.',
     ],
-    code: `import { ShunyaTable } from '@shunyadev/data-grid'
+    code: `import { ShunyaDataGrid } from '@shunyadev/data-grid'
 
 const people = [
   { id: '1', name: 'Ada Lovelace', department: 'Engineering', role: 'Lead', years: 8 },
@@ -41,7 +41,7 @@ const columnDefs = [
 
 export function PeopleGrid() {
   return (
-    <ShunyaTable
+    <ShunyaDataGrid
       rowData={people}
       columnDefs={columnDefs}
       defaultColDef={{ flex: 1 }}
@@ -65,7 +65,7 @@ export function PeopleGrid() {
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -87,7 +87,7 @@ export function PeopleGrid() {
   { field: 'inStock', headerName: 'In stock' },    // boolean: any, yes, no
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -110,7 +110,7 @@ export function PeopleGrid() {
 
 // filter: true | false | 'text' | 'number' | 'date' | 'boolean'
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -138,7 +138,7 @@ export function PeopleGrid() {
   { field: 'featured', headerName: 'Featured', cellDataType: 'boolean' },  // 'true' / 'false' strings
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -160,7 +160,7 @@ export function PeopleGrid() {
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -194,7 +194,7 @@ export function PeopleGrid() {
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -223,7 +223,7 @@ export function PeopleGrid() {
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -245,7 +245,7 @@ export function PeopleGrid() {
   { field: 'stock', headerName: 'Stock', cellDataType: false },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -279,7 +279,7 @@ const columnDefs = [
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -308,7 +308,7 @@ const columnDefs = [
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
   dataTypeDefinitions={dataTypeDefinitions}
@@ -329,7 +329,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -352,7 +352,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -380,7 +380,7 @@ const columnDefs = [
   { field: 'knownFor', headerName: 'Known for', flex: 2 },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={rows}
   columnDefs={columnDefs}
   defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -407,7 +407,7 @@ const columnDefs = [
   { field: 'knownFor', headerName: 'Known for', flex: 2 },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={rows}
   columnDefs={columnDefs}
   defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -435,7 +435,7 @@ const columnDefs = [
 
 const [names, setNames] = useState('No rows selected')
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -477,7 +477,7 @@ const [names, setNames] = useState('No rows selected')
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -498,7 +498,7 @@ const [names, setNames] = useState('No rows selected')
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -519,7 +519,7 @@ const [names, setNames] = useState('No rows selected')
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -544,7 +544,7 @@ const [names, setNames] = useState('No rows selected')
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -574,7 +574,7 @@ const apiRef = useRef(null)
   <button type="button" onClick={() => apiRef.current?.deselectAll()}>Clear</button>
 </div>
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
@@ -611,7 +611,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -632,7 +632,7 @@ const apiRef = useRef(null)
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -662,7 +662,7 @@ const apiRef = useRef(null)
   },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -686,7 +686,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -708,7 +708,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -732,7 +732,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years', width: 100 },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ filter: false }}
@@ -748,7 +748,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years', width: 100 },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ filter: false }}
@@ -772,7 +772,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years', pinned: 'right', width: 120 },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ filter: false, resizable: false }}
@@ -788,7 +788,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -805,7 +805,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -829,7 +829,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -845,7 +845,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years', aggFunc: 'sum' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -861,7 +861,7 @@ const apiRef = useRef(null)
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
@@ -869,7 +869,7 @@ const apiRef = useRef(null)
       },
       {
         title: 'Your own function',
-        text: 'Put a function on the table as aggFuncs and name it from the column. Or set aggFunc to the function itself. values is the cells in the group. A group that contains groups passes each inner result. headerValueGetter replaces spread (Years).',
+        text: 'Put a function on the data grid as aggFuncs and name it from the column. Or set aggFunc to the function itself. values is the cells in the group. A group that contains groups passes each inner result. headerValueGetter replaces spread (Years).',
         code: `const spread = ({ values }) => {
   const numbers = values.filter((value) => typeof value === 'number')
   if (numbers.length === 0) return null
@@ -883,7 +883,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years', aggFunc: 'spread', headerValueGetter: () => 'Spread' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   aggFuncs={{ spread }}
@@ -908,7 +908,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years', aggFunc: 'sum' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   grandTotalRow="pinnedBottom"
@@ -925,7 +925,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years', aggFunc: 'sum' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   grandTotalRow="pinnedBottom"
@@ -943,7 +943,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years', aggFunc: 'sum' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   groupTotalRow="bottom"
@@ -960,7 +960,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years', aggFunc: 'sum' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   groupTotalRow="bottom"
@@ -978,7 +978,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years', aggFunc: 'sum' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={[]}
   columnDefs={columnDefs}
   grandTotalRow="pinnedBottom"
@@ -1006,7 +1006,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1024,7 +1024,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1050,7 +1050,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1068,7 +1068,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1094,7 +1094,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={rows}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1105,8 +1105,8 @@ const columnDefs = [
       },
       {
         title: 'One click',
-        text: 'singleClickEdit opens the editor on one click. Set it on the table, or on one column.',
-        code: `<ShunyaTable
+        text: 'singleClickEdit opens the editor on one click. Set it on the data grid, or on one column.',
+        code: `<ShunyaDataGrid
   rowData={rows}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1144,7 +1144,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={rows}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1167,7 +1167,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1198,7 +1198,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1217,7 +1217,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
@@ -1242,7 +1242,7 @@ const columnDefs = [
       {
         title: 'Pick a theme',
         text: 'themeJamuni is jamun purple: plum-black, with a lighter plum accent. themePrakash is the plain light theme, with a plum accent. themeRatri is neutral black, with a light accent. This grid passes themeJamuni. Click rows to see the selection color.',
-        code: `import { ShunyaTable, themeJamuni } from '@shunyadev/data-grid'
+        code: `import { ShunyaDataGrid, themeJamuni } from '@shunyadev/data-grid'
 
 const columnDefs = [
   { field: 'name', headerName: 'Name' },
@@ -1251,7 +1251,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   theme={themeJamuni}
   rowData={people}
   columnDefs={columnDefs}
@@ -1271,7 +1271,7 @@ const columnDefs = [
 
 const green = themePrakash.withParams({ accentColor: '#15803d' })
 
-<ShunyaTable
+<ShunyaDataGrid
   theme={green}
   rowData={people}
   columnDefs={columnDefs}
@@ -1324,7 +1324,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   theme={myTheme}
   rowData={people}
   columnDefs={columnDefs}
@@ -1343,7 +1343,7 @@ const columnDefs = [
     title: 'Theme builder',
     text: 'Name your theme, pick colors, type, and borders, and check the grid as you go. Export saves a .theme.json file. Import loads one you saved so you can keep editing.',
     code: `// A .theme.json file is plain data, so it works in JavaScript, TypeScript, and Node.
-import { ShunyaTable, loadTheme } from '@shunyadev/data-grid'
+import { ShunyaDataGrid, loadTheme } from '@shunyadev/data-grid'
 import myThemeFile from './my-theme.theme.json'
 
 const myTheme = loadTheme(myThemeFile)
@@ -1355,7 +1355,7 @@ const columnDefs = [
   { field: 'years', headerName: 'Years' },
 ]
 
-<ShunyaTable
+<ShunyaDataGrid
   theme={myTheme}
   rowData={people}
   columnDefs={columnDefs}
