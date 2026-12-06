@@ -35,7 +35,7 @@ export {
   loadTheme,
   themeRatri,
   themePrakash,
-  themeBindu,
+  themeJamuni,
   type BorderValue,
   type ColorParam,
   type ColorValue,

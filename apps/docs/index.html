@@ -13,8 +13,9 @@
     />
     <script>
       try {
-        var saved = localStorage.getItem('hero-theme') || localStorage.getItem('site-theme')
-        if (saved === 'dark' || saved === 'Ratri') document.documentElement.dataset.theme = 'dark'
+        var saved = localStorage.getItem('hero-theme')
+        var theme = saved === 'Prakash' || saved === 'Ratri' || saved === 'Jamuni' ? saved : 'Jamuni'
+        document.documentElement.dataset.theme = theme.toLowerCase()
       } catch {}
     </script>
   </head>

@@ -5,7 +5,7 @@ import {
   loadTheme,
   themeRatri,
   themePrakash,
-  themeBindu,
+  themeJamuni,
   type ColorParam,
   type ThemeParams,
 } from '@shunya/table'
@@ -17,7 +17,7 @@ type Params = Partial<ThemeParams>
 const presets: [string, Params][] = [
   ['Prakash', themePrakash.params],
   ['Ratri', themeRatri.params],
-  ['Bindu', themeBindu.params],
+  ['Jamuni', themeJamuni.params],
 ]
 
 const keyColors: [ColorParam, string, string][] = [

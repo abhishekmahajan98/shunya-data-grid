@@ -35,7 +35,7 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 
 ## Themes
 
-Three themes are built in: `themePrakash` ("light", the default), `themeRatri` ("night", dark), and `themeBindu` (the dot: rounder, roomier, with column lines and a tinted header). All three use the same plum accent, so hover, selection, and the selected cell match. Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
+Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
 
 ## Styling the menus
 

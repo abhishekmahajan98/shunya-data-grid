@@ -2,9 +2,7 @@ import { useState } from 'react'
 import {
   ShunyaTable,
   createTheme,
-  themeRatri,
   themePrakash,
-  themeBindu,
   type ColDef,
   type DataTypeDefinitions,
 } from '@shunya/table'
@@ -292,27 +290,18 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   )
 }
 
-const builtInThemes = { Prakash: themePrakash, Ratri: themeRatri, Bindu: themeBindu }
-
 function ThemesDemo() {
-  const [name, setName] = useState<keyof typeof builtInThemes>('Bindu')
+  const { grid } = useSiteTheme()
 
   return (
     <>
       <div className="theme-bar">
-        <div className="segmented" role="group" aria-label="Theme">
-          {(Object.keys(builtInThemes) as (keyof typeof builtInThemes)[]).map((option) => (
-            <button key={option} type="button" aria-pressed={name === option} onClick={() => setName(option)}>
-              {option}
-            </button>
-          ))}
-        </div>
         <a href="#/docs/builder">Build your own theme</a>
       </div>
       <ShunyaTable
         rowData={people}
         columnDefs={columns}
-        theme={builtInThemes[name]}
+        theme={grid}
         defaultColDef={{ flex: 1 }}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
       />

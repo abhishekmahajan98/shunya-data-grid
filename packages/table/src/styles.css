@@ -427,7 +427,7 @@ tbody tr > .st-td.st-row-selected {
 .st-menu-panel .st-filter-options button[aria-selected='true'],
 .st-menu-panel .st-filter-options button[aria-selected='true']:hover {
   background: var(--_st-accent-color);
-  color: #fff;
+  color: var(--_st-background-color);
 }
 
 .st-menu-panel button:disabled {

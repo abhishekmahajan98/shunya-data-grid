@@ -1,48 +1,46 @@
 import { useSyncExternalStore } from 'react'
-import { themeRatri, themeBindu } from '@shunya/table'
+import { themeJamuni, themePrakash, themeRatri, type Theme } from '@shunya/table'
 
 const fontFamily = '"Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif'
 
-export const siteLight = themeBindu.withParams({
-  fontFamily,
-  fontSize: 15,
-  headerFontSize: 13,
-})
+const font = { fontFamily, fontSize: 15, headerFontSize: 13 }
 
-export const siteDark = themeRatri.withParams({
-  backgroundColor: '#1f1524',
-  foregroundColor: '#efe9f1',
-  accentColor: '#c77dd8',
-  rowHoverColor: { ref: 'accentColor', mix: 0.14, onto: 'backgroundColor' },
-  selectedRowBackgroundColor: { ref: 'accentColor', mix: 0.24, onto: 'backgroundColor' },
-  fontFamily,
-  fontSize: 15,
-  headerFontSize: 13,
-  borderRadius: 10,
-})
+export type ThemeName = 'Jamuni' | 'Prakash' | 'Ratri'
 
-export type SiteMode = 'light' | 'dark'
+const grids: Record<ThemeName, Theme> = {
+  Jamuni: themeJamuni.withParams(font),
+  Prakash: themePrakash.withParams(font),
+  Ratri: themeRatri.withParams(font),
+}
 
 // index.html sets data-theme before first paint from the same storage key.
-const storageKey = 'site-theme'
+const storageKey = 'hero-theme'
 const listeners = new Set<() => void>()
-let mode: SiteMode = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 
-export function setSiteMode(next: SiteMode) {
-  mode = next
-  document.documentElement.dataset.theme = next
+function readName(): ThemeName {
+  const saved = localStorage.getItem(storageKey)
+  if (saved === 'Bindu' || saved === 'Jamuni') return 'Jamuni'
+  if (saved === 'Prakash' || saved === 'Ratri') return saved
+  return 'Jamuni'
+}
+
+let name: ThemeName = readName()
+
+export function setTheme(next: ThemeName) {
+  name = next
+  document.documentElement.dataset.theme = next.toLowerCase()
   localStorage.setItem(storageKey, next)
   listeners.forEach((listener) => listener())
 }
 
-/** The site's light or dark mode, and the grid theme that matches it. */
+/** The theme chosen in the top bar, and the grid theme that matches it. */
 export function useSiteTheme() {
   const current = useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    () => mode,
+    () => name,
   )
-  return { mode: current, grid: current === 'dark' ? siteDark : siteLight }
+  return { name: current, grid: grids[current] }
 }

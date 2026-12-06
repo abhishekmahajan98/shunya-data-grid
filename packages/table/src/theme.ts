@@ -126,32 +126,25 @@ export function loadTheme(file: ThemeFile): Theme {
   return createTheme(params as Partial<ThemeParams>)
 }
 
-const plum = '#a347ba'
-
-/** Prakash, "light". The default. Light background, dark text, the plum accent. */
+/** Prakash, "light". The default. White background, dark text, a plum accent. */
 export const themePrakash = createTheme({
-  accentColor: plum,
+  accentColor: '#a347ba',
   browserColorScheme: 'light',
 })
 
-/** Ratri, "night". Dark background, light text, the same plum accent. */
+/** Ratri, "night". The same black as the dark page, light text, a light accent so it sits on the purple ground. */
 export const themeRatri = createTheme({
-  backgroundColor: '#1a1d23',
-  foregroundColor: '#e6e8eb',
-  accentColor: plum,
+  backgroundColor: '#101010',
+  foregroundColor: '#f0f0f0',
+  accentColor: '#e4e4e4',
+  headerBackgroundColor: '#1a1a1a',
   browserColorScheme: 'dark',
 })
 
-/** Bindu, the dot. The same plum accent, drawn as an open grid: rounder, roomier, column lines, a tinted header, and a faint stripe on alternate rows. */
-export const themeBindu = createTheme({
-  backgroundColor: '#ffffff',
-  foregroundColor: '#221a26',
-  accentColor: plum,
-  headerBackgroundColor: { ref: 'accentColor', mix: 0.08, onto: 'backgroundColor' },
-  oddRowBackgroundColor: { ref: 'foregroundColor', mix: 0.035, onto: 'backgroundColor' },
-  headerFontWeight: 700,
-  spacing: 11,
-  borderRadius: 14,
-  columnBorder: true,
-  browserColorScheme: 'light',
+/** Jamuni, jamun purple. Plum-black ground, warm light text, a lighter plum accent. */
+export const themeJamuni = createTheme({
+  backgroundColor: '#1f1524',
+  foregroundColor: '#efe9f1',
+  accentColor: '#c77dd8',
+  browserColorScheme: 'dark',
 })

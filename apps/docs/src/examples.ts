@@ -3,7 +3,7 @@ export const examples = [
     id: 'start',
     name: 'Getting started',
     title: 'Getting started',
-    text: 'Import the styles once, then pass row data and column definitions. Sorting, filtering, and resizing are on unless a column turns them off. flex: 1 on defaultColDef lets these columns share the width of the grid. The grids on this site also take the page theme, so they follow the light and dark switch.',
+    text: 'Import the styles once, then pass row data and column definitions. Sorting, filtering, and resizing are on unless a column turns them off. flex: 1 on defaultColDef lets these columns share the width of the grid. The grids on this site take the theme chosen in the top bar.',
     code: `import { ShunyaTable } from '@shunya/table'
 import '@shunya/table/styles.css'
 
@@ -533,8 +533,8 @@ const [names, setNames] = useState('No rows selected')
     sections: [
       {
         title: 'Pick a theme',
-        text: 'themePrakash is the plain light theme. themeRatri is dark. themeBindu is rounder and roomier, with column lines and a tinted header. All three use the same plum accent, so hover and selection match. The buttons pass one of those three. The page starts on Bindu. Click rows to see the selection color.',
-        code: `import { ShunyaTable, themePrakash, themeRatri, themeBindu } from '@shunya/table'
+        text: 'themeJamuni is jamun purple: plum-black, with a lighter plum accent. themePrakash is the plain light theme, with a plum accent. themeRatri is neutral black, with a light accent. The icons in the top bar pass one of those three, and this grid follows. The page starts on Jamuni. Click rows to see the selection color.',
+        code: `import { ShunyaTable, themeJamuni } from '@shunya/table'
 
 const columnDefs = [
   { field: 'name', headerName: 'Name' },
@@ -544,7 +544,7 @@ const columnDefs = [
 ]
 
 <ShunyaTable
-  theme={themeBindu}
+  theme={themeJamuni}
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1 }}
