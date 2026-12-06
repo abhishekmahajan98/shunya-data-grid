@@ -5,7 +5,13 @@ export {
   type CoreFeatures,
   type ShunyaFeatures,
 } from './features'
-export { ShunyaTable, type ShunyaTableProps } from './components/ShunyaTable'
+export {
+  ShunyaTable,
+  type CellContext,
+  type ContextMenuEntry,
+  type ContextMenuItem,
+  type ShunyaTableProps,
+} from './components/ShunyaTable'
 export { type ColDef, type RowClickedEvent } from './columnDefs'
 export {
   type BaseCellDataType,

@@ -47,6 +47,23 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 <ShunyaTable rowData={people} columnDefs={columnDefs} compact />
 ```
 
+## Copying
+
+Cell text cannot be highlighted. Right-click a cell for Copy cell and Copy row. Pass `contextMenuItems` and that list is the whole menu. Include `'copyCell'` and `'copyRow'` to keep those. A custom action receives the row and cell under the pointer. `cellSelection` is ignored when `rowSelection` is set, so a grid selects rows or cells.
+
+```tsx
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  cellSelection
+  contextMenuItems={[
+    'copyCell',
+    'copyRow',
+    { name: 'Log name', action: ({ data }) => console.log(data?.name) },
+  ]}
+/>
+```
+
 ## Themes
 
 Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.

@@ -1,5 +1,5 @@
 /// <reference path="../css.d.ts" />
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import baseCss from '../styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
 import {
@@ -42,6 +42,27 @@ if (typeof document !== 'undefined') {
   }
 }
 
+/** The row and cell under the pointer when the menu opened. */
+export type CellContext<TData extends RowData> = {
+  /** Absent on a group row. */
+  data: TData | undefined
+  rowIndex: number
+  /** Column id. The field name, unless the column sets `colId`. */
+  colId: string
+  value: unknown
+}
+
+/** A row in the right-click menu. `action` receives the cell under the pointer. */
+export type ContextMenuItem<TData extends RowData> = {
+  name: string
+  action: (cell: CellContext<TData>) => void
+}
+
+/** `'copyCell'` and `'copyRow'` are the built-in rows. A custom row is the other shape. */
+export type ContextMenuEntry<TData extends RowData> = 'copyCell' | 'copyRow' | ContextMenuItem<TData>
+
+const defaultContextMenu = ['copyCell', 'copyRow'] as const
+
 export type ShunyaTableProps<TData extends RowData> = {
   rowData: TData[]
   columnDefs: ColDef<TData>[]
@@ -63,8 +84,13 @@ export type ShunyaTableProps<TData extends RowData> = {
   quickFilter?: boolean
   /** Checkbox list for showing and hiding columns. */
   columnPanel?: boolean
-  /** Click and shift-click to select cells. */
+  /** Click and shift-click to select cells. Ignored when `rowSelection` is set. */
   cellSelection?: boolean
+  /**
+   * The right-click menu. Omit it for Copy cell and Copy row.
+   * Pass a list and that list is the whole menu: include `'copyCell'` and `'copyRow'` to keep those.
+   */
+  contextMenuItems?: readonly ContextMenuEntry<TData>[]
   onRowClicked?: (event: RowClickedEvent<TData>) => void
   onRowDoubleClicked?: (event: RowClickedEvent<TData>) => void
   onRowSelected?: (event: RowSelectedEvent<TData>) => void
@@ -127,12 +153,16 @@ export function ShunyaTable<TData extends RowData>({
   quickFilter = false,
   columnPanel = false,
   cellSelection = false,
+  contextMenuItems,
   onRowClicked,
   onRowDoubleClicked,
   onRowSelected,
   onSelectionChanged,
   onGridReady,
 }: ShunyaTableProps<TData>) {
+  // A grid selects rows or cells. Row selection wins when both are set.
+  const selectCells = cellSelection && rowSelection == null
+  const [menu, setMenu] = useState<OpenMenu<TData> | null>(null)
   // Joined into a string so new row data only rebuilds columns when a type changes.
   const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
   const prepared = useMemo(
@@ -549,21 +579,42 @@ export function ShunyaTable<TData extends RowData>({
                         <td
                           key={cell.id}
                           onMouseDown={
-                            cellSelection && cell.getCanSelect()
-                              ? cell.getSelectionStartHandler()
+                            selectCells && cell.getCanSelect()
+                              ? (event) => {
+                                  if (event.button !== 0) return
+                                  cell.getSelectionStartHandler()(event)
+                                }
                               : undefined
                           }
                           onMouseEnter={
-                            cellSelection && cell.getCanSelect()
+                            selectCells && cell.getCanSelect()
                               ? cell.getSelectionExtendHandler()
                               : undefined
                           }
+                          onContextMenu={(event) => {
+                            event.preventDefault()
+                            const entries = contextMenuItems ?? defaultContextMenu
+                            if (entries.length === 0) return
+                            const value = cell.getValue()
+                            setMenu({
+                              x: event.clientX,
+                              y: event.clientY,
+                              cell: {
+                                data: rowDataOf(row),
+                                rowIndex: row.index,
+                                colId: cell.column.id,
+                                value,
+                              },
+                              cellText: textOf(value),
+                              rowText: visibleCells.map((item) => textOf(item.getValue())).join('\t'),
+                            })
+                          }}
                           className={[
                             'st-td',
                             pinClass(columnPinned),
                             numClass(cell.column),
                             selected ? 'st-row-selected' : '',
-                            cellSelection && cell.getIsSelected() ? 'st-cell-selected' : '',
+                            selectCells && cell.getIsSelected() ? 'st-cell-selected' : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -607,7 +658,7 @@ export function ShunyaTable<TData extends RowData>({
         </table>
       </div>
 
-      {pagination || cellSelection ? (
+      {pagination || selectCells ? (
         <div className="st-footer">
           {pagination ? (
             <>
@@ -645,9 +696,125 @@ export function ShunyaTable<TData extends RowData>({
               </label>
             </>
           ) : null}
-          {cellSelection ? <span>{table.getSelectedCellCount()} cells selected</span> : null}
+          {selectCells ? <span>{table.getSelectedCellCount()} cells selected</span> : null}
         </div>
       ) : null}
+      {menu ? (
+        <CellContextMenu
+          key={`${menu.x}:${menu.y}:${menu.cell.rowIndex}:${menu.cell.colId}`}
+          menu={menu}
+          items={contextMenuItems ?? defaultContextMenu}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+type OpenMenu<TData extends RowData> = {
+  x: number
+  y: number
+  cell: CellContext<TData>
+  cellText: string
+  rowText: string
+}
+
+function textOf(value: unknown) {
+  if (value == null) return ''
+  if (value instanceof Date) return value.toISOString().slice(0, 10)
+  return String(value)
+}
+
+function menuItemName<TData extends RowData>(item: ContextMenuEntry<TData>) {
+  if (item === 'copyCell') return 'Copy cell'
+  if (item === 'copyRow') return 'Copy row'
+  return item.name
+}
+
+function runMenuItem<TData extends RowData>(item: ContextMenuEntry<TData>, menu: OpenMenu<TData>) {
+  if (item === 'copyCell') copyText(menu.cellText)
+  else if (item === 'copyRow') copyText(menu.rowText)
+  else item.action(menu.cell)
+}
+
+// shortcut: clipboard.writeText needs a secure context. Add a fallback when http pages have to copy.
+function copyText(text: string) {
+  const clipboard = navigator.clipboard
+  if (!clipboard) return
+  void clipboard.writeText(text).catch(() => {})
+}
+
+function CellContextMenu<TData extends RowData>({
+  menu,
+  items,
+  onClose,
+}: {
+  menu: OpenMenu<TData>
+  items: readonly ContextMenuEntry<TData>[]
+  onClose: () => void
+}) {
+  const panel = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el) return
+    el.showPopover()
+    const pad = 4
+    el.style.left = `${Math.min(Math.max(pad, menu.x), window.innerWidth - el.offsetWidth - pad)}px`
+    el.style.top = `${Math.min(Math.max(pad, menu.y), window.innerHeight - el.offsetHeight - pad)}px`
+    // A Mac two-finger tap sends a click just after contextmenu, on this menu.
+    el.style.pointerEvents = 'none'
+    const onToggle = (event: Event) => {
+      if ((event as ToggleEvent).newState === 'closed') onCloseRef.current()
+    }
+    el.addEventListener('toggle', onToggle)
+    let stop = false
+    // Two turns: that click can be queued behind the first timer.
+    const wait = window.setTimeout(() => {
+      window.setTimeout(() => {
+        if (stop) return
+        el.style.pointerEvents = ''
+        el.querySelector('button')?.focus()
+      }, 0)
+    }, 0)
+    const onPointerDown = (event: PointerEvent) => {
+      if (el.style.pointerEvents === 'none') return
+      if (el.contains(event.target as Node)) return
+      el.hidePopover()
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') el.hidePopover()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      stop = true
+      window.clearTimeout(wait)
+      el.removeEventListener('toggle', onToggle)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  function choose(run: () => void) {
+    run()
+    panel.current?.hidePopover()
+  }
+
+  return (
+    <div ref={panel} popover="manual" className="st-menu-panel" role="menu" aria-label="Cell">
+      {items.map((item, index) => (
+        <button
+          key={`${menuItemName(item)}:${index}`}
+          type="button"
+          role="menuitem"
+          onClick={() => choose(() => runMenuItem(item, menu))}
+        >
+          {menuItemName(item)}
+        </button>
+      ))}
     </div>
   )
 }

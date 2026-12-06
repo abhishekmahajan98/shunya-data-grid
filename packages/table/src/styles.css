@@ -176,6 +176,7 @@
 .st-td {
   position: relative;
   background: var(--_st-background-color);
+  user-select: none;
 }
 
 tbody tr:nth-child(even) > .st-td {
@@ -198,6 +199,7 @@ tbody tr > .st-td.st-row-selected {
   font-weight: var(--_st-header-font-weight);
   background: var(--_st-header-background-color);
   border-bottom: 0;
+  user-select: none;
 }
 
 /* Pinning */

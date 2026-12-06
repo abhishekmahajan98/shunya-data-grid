@@ -241,6 +241,21 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 
   if (id === 'selection') return <SelectionDemo key={id} checkbox={section === 1} />
 
+  if (id === 'cells') {
+    return (
+      <ShunyaTable
+        key={id}
+        rowData={people}
+        theme={grid}
+        columnDefs={columns}
+        defaultColDef={quiet}
+        cellSelection
+      />
+    )
+  }
+
+  if (id === 'menu') return <MenuDemo key={id} custom={section === 1} />
+
   if (id === 'columns') {
     const columnDefs: ColDef<Person>[][] = [
       [
@@ -300,7 +315,34 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   }
 
   return (
-    <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={quiet} cellSelection />
+    <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={quiet} />
+  )
+}
+
+function MenuDemo({ custom }: { custom: boolean }) {
+  const { grid } = useSiteTheme()
+  const [note, setNote] = useState('')
+
+  return (
+    <>
+      {custom ? <p className="status">{note || 'Right-click a cell'}</p> : null}
+      <ShunyaTable
+        rowData={people}
+        theme={grid}
+        columnDefs={columns}
+        defaultColDef={quiet}
+        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        contextMenuItems={
+          custom
+            ? [
+                'copyCell',
+                'copyRow',
+                { name: 'Show name', action: ({ data }) => setNote(data?.name ?? '') },
+              ]
+            : undefined
+        }
+      />
+    </>
   )
 }
 

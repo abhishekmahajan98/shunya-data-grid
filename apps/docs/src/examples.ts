@@ -366,7 +366,7 @@ const columnDefs = [
     id: 'selection',
     name: 'Selecting rows',
     title: 'Selecting rows',
-    text: 'Turn on row selection with a click. Add a checkbox column when you want one.',
+    text: 'Turn on row selection with a click. Add a checkbox column when you want one. Cell selection stays off while this is on.',
     sections: [
       {
         title: 'Click a row',
@@ -536,7 +536,7 @@ const [names, setNames] = useState('No rows selected')
     id: 'cells',
     name: 'Selecting cells',
     title: 'Selecting cells',
-    text: 'Click a cell, then shift-click another to select the range.',
+    text: 'Click a cell, then shift-click another to select the range. This stays off while row selection is on. Cell text cannot be highlighted.',
     code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -550,6 +550,55 @@ const [names, setNames] = useState('No rows selected')
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
   cellSelection
 />`,
+  },
+  {
+    id: 'menu',
+    name: 'Context menu',
+    title: 'Context menu',
+    text: 'Right-click a cell. The menu is there when the grid selects rows, when it selects cells, or when it selects neither.',
+    sections: [
+      {
+        title: 'Copy cell and Copy row',
+        text: 'Leave contextMenuItems unset and the menu is Copy cell and Copy row. This grid selects rows.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+/>`,
+      },
+      {
+        title: 'Your own menu',
+        text: 'Pass contextMenuItems and that list is the whole menu. Include \'copyCell\' and \'copyRow\' to keep those. A custom action receives the row and cell under the pointer, and it can do whatever you write.',
+        code: `const [note, setNote] = useState('')
+
+const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  contextMenuItems={[
+    'copyCell',
+    'copyRow',
+    { name: 'Show name', action: ({ data }) => setNote(data?.name ?? '') },
+  ]}
+/>`,
+      },
+    ],
   },
   {
     id: 'themes',
@@ -695,7 +744,7 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'compact', 'selection', 'grouping'] },
-  { label: 'Columns', ids: ['columns', 'types', 'cells'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'compact', 'selection', 'cells', 'menu', 'grouping'] },
+  { label: 'Columns', ids: ['columns', 'types'] },
   { label: 'Themes', ids: ['themes', 'builder'] },
 ]
