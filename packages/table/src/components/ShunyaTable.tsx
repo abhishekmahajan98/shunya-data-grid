@@ -1,4 +1,6 @@
+/// <reference path="../css.d.ts" />
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
+import baseCss from '../styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
 import {
   createColumns,
@@ -28,6 +30,18 @@ import { themePrakash, themeStyle, type Theme } from '../theme'
 import { ColumnVisibility } from './ColumnVisibility'
 import { GlobalFilter } from './GlobalFilter'
 
+// shortcut: the bundler inlines the file via ?inline. A published build has to embed this string.
+if (typeof document !== 'undefined') {
+  const current = document.head.querySelector('style[data-shunya-table]')
+  if (current) current.textContent = baseCss
+  else {
+    const style = document.createElement('style')
+    style.dataset.shunyaTable = ''
+    style.textContent = baseCss
+    document.head.insertBefore(style, document.head.firstChild)
+  }
+}
+
 export type ShunyaTableProps<TData extends RowData> = {
   rowData: TData[]
   columnDefs: ColDef<TData>[]
@@ -43,6 +57,8 @@ export type ShunyaTableProps<TData extends RowData> = {
   paginationPageSize?: number
   /** Height of the grid. A number is pixels. A string is a CSS length, such as '40vh'. The header stays put and the rows scroll. Omit it and the grid grows with the rows. */
   height?: number | string
+  /** Tighter rows, header, and menus. Text and icons stay the same size. */
+  compact?: boolean
   /** Search box above the grid. */
   quickFilter?: boolean
   /** Checkbox list for showing and hiding columns. */
@@ -107,6 +123,7 @@ export function ShunyaTable<TData extends RowData>({
   pagination = false,
   paginationPageSize = 10,
   height,
+  compact = false,
   quickFilter = false,
   columnPanel = false,
   cellSelection = false,
@@ -403,7 +420,7 @@ export function ShunyaTable<TData extends RowData>({
 
   return (
     <div
-      className={height != null ? 'st-root st-fixed' : 'st-root'}
+      className={`st-root${height != null ? ' st-fixed' : ''}${compact ? ' st-compact' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
       {quickFilter || columnPanel || table.state.grouping.length > 0 ? (

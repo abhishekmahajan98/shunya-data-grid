@@ -237,6 +237,17 @@ input:focus-visible {
   line-height: 1;
 }
 
+.band-line {
+  display: block;
+  line-height: 1.2;
+}
+
+.band-devanagari {
+  font-family: "Tiro Devanagari Sanskrit", serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .band-accent {
   display: block;
   color: var(--band-accent);

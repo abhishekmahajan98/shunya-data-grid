@@ -1,6 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@shunya/table/styles.css'
 import './styles.css'
 import { App } from './App'
 

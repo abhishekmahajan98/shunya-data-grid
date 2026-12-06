@@ -13,7 +13,9 @@ export function Home({ githubUrl }: { githubUrl: string }) {
         <div className="band-inner">
           <div className="band-copy">
             <h1>
-              Shunya means zero.
+              <span className="band-line">
+                Shunya (<span className="band-devanagari" lang="sa">शून्य</span>) means zero.
+              </span>
               <span className="band-accent">As in $0, forever.</span>
             </h1>
             <p>A React table. MIT licensed, so make it yours.</p>

@@ -43,6 +43,10 @@
   border-radius: var(--_st-border-radius);
 }
 
+.st-root.st-compact {
+  --_st-spacing: var(--st-spacing, calc(var(--st-theme-spacing, 8px) * 0.5));
+}
+
 /* Toolbar and footer */
 
 .st-bar,
@@ -109,11 +113,11 @@
 .st-page-size {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(var(--_st-spacing) * 0.75);
 }
 
 .st-page-size select {
-  padding: 4px 8px;
+  padding: calc(var(--_st-spacing) * 0.5) var(--_st-spacing);
 }
 
 /* Table */
@@ -237,7 +241,7 @@ tbody tr > .st-td.st-row-selected {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--_st-spacing);
 }
 
 .st-sort {
@@ -259,19 +263,19 @@ tbody tr > .st-td.st-row-selected {
   width: 100%;
   min-width: 180px;
   box-sizing: border-box;
-  padding: 6px 8px;
+  padding: calc(var(--_st-spacing) * 0.75) var(--_st-spacing);
 }
 
 .st-filter + .st-filter,
 .st-filter-select + .st-filter {
-  margin-top: 6px;
+  margin-top: calc(var(--_st-spacing) * 0.75);
 }
 
 .st-menu-panel .st-filter-select > button.st-filter {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--_st-spacing);
   width: 100%;
   cursor: pointer;
   text-align: left;
@@ -289,8 +293,8 @@ tbody tr > .st-td.st-row-selected {
 .st-filter-options {
   display: flex;
   flex-direction: column;
-  margin-top: 4px;
-  padding: 4px;
+  margin-top: calc(var(--_st-spacing) * 0.5);
+  padding: calc(var(--_st-spacing) * 0.5);
   border: 1px solid var(--_st-border-color);
   border-radius: calc(var(--_st-border-radius) * 0.75);
   background: var(--_st-background-color);
@@ -302,15 +306,15 @@ tbody tr > .st-td.st-row-selected {
 
 .st-filter-join {
   display: flex;
-  gap: 12px;
-  margin: 8px 0 6px;
+  gap: calc(var(--_st-spacing) * 1.5);
+  margin: var(--_st-spacing) 0 calc(var(--_st-spacing) * 0.75);
   font-size: 0.85em;
 }
 
 .st-filter-join label {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--_st-spacing) * 0.5);
   cursor: pointer;
 }
 
@@ -320,7 +324,7 @@ tbody tr > .st-td.st-row-selected {
 }
 
 .st-filter-option {
-  margin-bottom: 6px;
+  margin-bottom: calc(var(--_st-spacing) * 0.75);
   font-size: 0.85em;
   color: var(--_st-muted-text-color);
 }
@@ -358,8 +362,8 @@ tbody tr > .st-td.st-row-selected {
   border: 0;
   background: transparent;
   cursor: pointer;
-  width: 24px;
-  height: 24px;
+  width: max(16px, calc(var(--_st-spacing) * 3));
+  height: max(16px, calc(var(--_st-spacing) * 3));
   border-radius: calc(var(--_st-border-radius) * 0.5);
   color: var(--_st-muted-text-color);
 }
@@ -394,7 +398,7 @@ tbody tr > .st-td.st-row-selected {
   inset: auto;
   margin: 0;
   min-width: 160px;
-  padding: 6px;
+  padding: calc(var(--_st-spacing) * 0.75);
   display: none;
   flex-direction: column;
   font-weight: 400;
@@ -410,7 +414,7 @@ tbody tr > .st-td.st-row-selected {
 }
 
 .st-menu-panel button {
-  padding: 6px 8px;
+  padding: calc(var(--_st-spacing) * 0.75) var(--_st-spacing);
   border: 0;
   background: transparent;
   color: inherit;
@@ -445,8 +449,8 @@ tbody tr > .st-td.st-row-selected {
 .st-menu-columns label {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: var(--_st-spacing);
+  padding: calc(var(--_st-spacing) * 0.75) var(--_st-spacing);
   cursor: pointer;
   border-radius: calc(var(--_st-border-radius) * 0.5);
 }
@@ -475,13 +479,13 @@ tbody tr > .st-td.st-row-selected {
 .st-select {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(var(--_st-spacing) * 0.75);
 }
 
 .st-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(var(--_st-spacing) * 0.75);
 }
 
 .st-expand {

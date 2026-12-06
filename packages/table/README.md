@@ -1,12 +1,18 @@
 # @shunya/table
 
-A React data grid on TanStack Table. Pass row data and column definitions; sorting, filtering, and resizing are on unless a column turns them off.
+A React table on TanStack Table. `rowData` is an array of objects, and each column `field` is a key on those objects. The grid inserts its own styles. Sorting, filtering, and resizing are on unless a column turns them off.
 
 ## Usage
 
 ```tsx
 import { ShunyaTable, type ColDef } from '@shunya/table'
-import '@shunya/table/styles.css'
+
+type Person = { name: string; joined: string; salary: number }
+
+const people = [
+  { name: 'Ada Lovelace', joined: '1843-01-01', salary: 120000 },
+  { name: 'Grace Hopper', joined: '1952-01-01', salary: 140000 },
+]
 
 const columnDefs: ColDef<Person>[] = [
   { field: 'name' },
@@ -31,6 +37,14 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 
 ```tsx
 <ShunyaTable rowData={people} columnDefs={columnDefs} height="40vh" />
+```
+
+## Compact
+
+`compact` tightens the padding and margins in the rows, the header, and the menus. Text and icons stay the same size.
+
+```tsx
+<ShunyaTable rowData={people} columnDefs={columnDefs} compact />
 ```
 
 ## Themes

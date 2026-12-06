@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   ShunyaTable,
   createTheme,
+  themeJamuni,
   themePrakash,
   type ColDef,
   type DataTypeDefinitions,
@@ -200,6 +201,19 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     return <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columnDefs} defaultColDef={quiet} />
   }
 
+  if (id === 'compact') {
+    return (
+      <ShunyaTable
+        key={id}
+        compact
+        rowData={people}
+        theme={grid}
+        columnDefs={columns}
+        defaultColDef={{ flex: 1 }}
+      />
+    )
+  }
+
   if (id === 'pagination') {
     if (section === 1) {
       return (
@@ -291,8 +305,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 }
 
 function ThemesDemo() {
-  const { grid } = useSiteTheme()
-
   return (
     <>
       <div className="theme-bar">
@@ -301,7 +313,7 @@ function ThemesDemo() {
       <ShunyaTable
         rowData={people}
         columnDefs={columns}
-        theme={grid}
+        theme={themeJamuni}
         defaultColDef={{ flex: 1 }}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
       />

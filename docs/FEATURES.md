@@ -147,7 +147,7 @@ Only a grouped row can expand. Nested child rows are not supported.
 | ID  | Name                 | TanStack                                        | Shunya                                                                      | Step | Status    |
 | --- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- | ---- | --------- |
 | R1  | **Factory refactor** | `createTableHook`, `createColumnHelper` binding | `create-shunya-table.ts`, `useShunyaTable`, `createShunyaColumnHelper`      | 17   | `done` |
-| R2  | **Theming**          | —                                               | `styles.css` with `--st-`* CSS variables, export `@shunya/table/styles.css` | 18   | `done` |
+| R2  | **Theming**          | —                                               | `styles.css` with `--st-*` CSS variables, inserted by the grid              | 18   | `done` |
 | R3  | **Demo app**         | —                                               | `apps/demo` Vite app, rich sample data, all features exercised              | 19   | `pending` |
 
 
@@ -202,7 +202,6 @@ C1, C2 (core)
 
 ```tsx
 import { ShunyaTable, type ColDef } from '@shunya/table'
-import '@shunya/table/styles.css'
 
 const columnDefs: ColDef<Person>[] = [
   { field: 'name', headerName: 'Name' },

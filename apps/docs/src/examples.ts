@@ -3,9 +3,16 @@ export const examples = [
     id: 'start',
     name: 'Getting started',
     title: 'Getting started',
-    text: 'Import the styles once, then pass row data and column definitions. Sorting, filtering, and resizing are on unless a column turns them off. flex: 1 on defaultColDef lets these columns share the width of the grid. The grids on this site take the theme chosen in the top bar.',
+    text: 'rowData is an array of objects. A column field is a key on each object. The grid inserts its own styles. Sorting, filtering, and resizing are on unless a column turns them off. flex: 1 on defaultColDef lets these columns share the width of the grid. The grids on this site take the theme chosen in the top bar.',
     code: `import { ShunyaTable } from '@shunya/table'
-import '@shunya/table/styles.css'
+
+const people = [
+  { id: '1', name: 'Ada Lovelace', department: 'Engineering', role: 'Lead', years: 8 },
+  { id: '2', name: 'Grace Hopper', department: 'Engineering', role: 'Senior', years: 12 },
+  { id: '3', name: 'Katherine Johnson', department: 'Research', role: 'Analyst', years: 6 },
+  { id: '4', name: 'Margaret Hamilton', department: 'Engineering', role: 'Director', years: 10 },
+  { id: '5', name: 'Barbara Liskov', department: 'Research', role: 'Principal', years: 9 },
+]
 
 const columnDefs = [
   { field: 'name', headerName: 'Name' },
@@ -337,6 +344,25 @@ const columnDefs = [
     ],
   },
   {
+    id: 'compact',
+    name: 'Compact',
+    title: 'Compact',
+    text: 'compact tightens the padding and margins in the rows, the header, and the menus. Text and icons stay the same size. Leave it off for the normal density. This grid takes the theme from the top bar.',
+    code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  compact
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1 }}
+/>`,
+  },
+  {
     id: 'selection',
     name: 'Selecting rows',
     title: 'Selecting rows',
@@ -533,7 +559,7 @@ const [names, setNames] = useState('No rows selected')
     sections: [
       {
         title: 'Pick a theme',
-        text: 'themeJamuni is jamun purple: plum-black, with a lighter plum accent. themePrakash is the plain light theme, with a plum accent. themeRatri is neutral black, with a light accent. The icons in the top bar pass one of those three, and this grid follows. The page starts on Jamuni. Click rows to see the selection color.',
+        text: 'themeJamuni is jamun purple: plum-black, with a lighter plum accent. themePrakash is the plain light theme, with a plum accent. themeRatri is neutral black, with a light accent. This grid passes themeJamuni. Click rows to see the selection color.',
         code: `import { ShunyaTable, themeJamuni } from '@shunya/table'
 
 const columnDefs = [
@@ -669,7 +695,7 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'selection', 'grouping'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'compact', 'selection', 'grouping'] },
   { label: 'Columns', ids: ['columns', 'types', 'cells'] },
   { label: 'Themes', ids: ['themes', 'builder'] },
 ]
