@@ -13,7 +13,8 @@
     />
     <script>
       try {
-        if (localStorage.getItem('site-theme') === 'dark') document.documentElement.dataset.theme = 'dark'
+        var saved = localStorage.getItem('hero-theme') || localStorage.getItem('site-theme')
+        if (saved === 'dark' || saved === 'Ratri') document.documentElement.dataset.theme = 'dark'
       } catch {}
     </script>
   </head>

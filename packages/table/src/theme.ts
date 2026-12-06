@@ -126,24 +126,32 @@ export function loadTheme(file: ThemeFile): Theme {
   return createTheme(params as Partial<ThemeParams>)
 }
 
-/** Prakash, "light". The default: light background, dark text, blue accent. */
-export const themePrakash = createTheme({ browserColorScheme: 'light' })
+const plum = '#a347ba'
 
-/** Ratri, "night". Dark background, light text, blue accent. */
+/** Prakash, "light". The default. Light background, dark text, the plum accent. */
+export const themePrakash = createTheme({
+  accentColor: plum,
+  browserColorScheme: 'light',
+})
+
+/** Ratri, "night". Dark background, light text, the same plum accent. */
 export const themeRatri = createTheme({
   backgroundColor: '#1a1d23',
   foregroundColor: '#e6e8eb',
-  accentColor: '#4f9cff',
+  accentColor: plum,
   browserColorScheme: 'dark',
 })
 
-/** Bindu, the dot that was the first written zero. White background, plum accent and row hover, rounder corners. */
+/** Bindu, the dot. The same plum accent, drawn as an open grid: rounder, roomier, column lines, a tinted header, and a faint stripe on alternate rows. */
 export const themeBindu = createTheme({
   backgroundColor: '#ffffff',
   foregroundColor: '#221a26',
-  accentColor: '#a347ba',
-  rowHoverColor: { ref: 'accentColor', mix: 0.1, onto: 'backgroundColor' },
-  selectedRowBackgroundColor: { ref: 'accentColor', mix: 0.18, onto: 'backgroundColor' },
-  borderRadius: 10,
+  accentColor: plum,
+  headerBackgroundColor: { ref: 'accentColor', mix: 0.08, onto: 'backgroundColor' },
+  oddRowBackgroundColor: { ref: 'foregroundColor', mix: 0.035, onto: 'backgroundColor' },
+  headerFontWeight: 700,
+  spacing: 11,
+  borderRadius: 14,
+  columnBorder: true,
   browserColorScheme: 'light',
 })

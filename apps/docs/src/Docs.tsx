@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { CodeBlock } from './CodeBlock'
 import { Demo } from './demos'
-import { examples, type ExampleId } from './examples'
+import { docGroups, examples, type ExampleId } from './examples'
 
 export function Docs({ id }: { id: ExampleId }) {
   const example = examples.find((item) => item.id === id) ?? examples[0]
+  const mainRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0)
+  }, [id])
 
   return (
     <div className="docs">
       <aside className="docs-nav" aria-label="Documentation">
         <PageLinks current={example.id} />
       </aside>
-      <main className="docs-main">
+      <main className="docs-main" ref={mainRef}>
         <PageMenu current={example.id} name={example.name} />
         <h1>{example.title}</h1>
         <p className="lede">{example.text}</p>
@@ -23,7 +28,7 @@ export function Docs({ id }: { id: ExampleId }) {
               <div className="frame grid-theme">
                 <Demo id={example.id} section={index} />
               </div>
-              <CodeBlock code={section.code} />
+              <CodeBlock code={section.code} language={'language' in section ? section.language : 'tsx'} />
             </section>
           ))
         ) : (
@@ -48,15 +53,24 @@ export function Docs({ id }: { id: ExampleId }) {
 function PageLinks({ current, onPick }: { current: ExampleId; onPick?: () => void }) {
   return (
     <>
-      {examples.map((item) => (
-        <a
-          key={item.id}
-          href={`#/docs/${item.id}`}
-          aria-current={item.id === current ? 'page' : undefined}
-          onClick={onPick}
-        >
-          {item.name}
-        </a>
+      {docGroups.map((group) => (
+        <div key={group.label} className="nav-group">
+          <p className="nav-label">{group.label}</p>
+          {group.ids.map((id) => {
+            const item = examples.find((example) => example.id === id)
+            if (!item) return null
+            return (
+              <a
+                key={item.id}
+                href={`#/docs/${item.id}`}
+                aria-current={item.id === current ? 'page' : undefined}
+                onClick={onPick}
+              >
+                {item.name}
+              </a>
+            )
+          })}
+        </div>
       ))}
     </>
   )

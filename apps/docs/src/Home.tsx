@@ -1,12 +1,30 @@
-import { useState } from 'react'
-import { ShunyaTable } from '@shunya/table'
+import { useEffect, useState } from 'react'
+import { ShunyaTable, themeBindu, themePrakash, themeRatri } from '@shunya/table'
 import { mathematicianColumns, mathematicians } from './data'
-import { setSiteMode, useSiteTheme } from './themes'
+import { setSiteMode } from './themes'
+
+const builtIn = { Prakash: themePrakash, Ratri: themeRatri, Bindu: themeBindu }
+type BuiltInName = keyof typeof builtIn
+const themeKey = 'hero-theme'
+
+function readTheme(): BuiltInName {
+  const saved = localStorage.getItem(themeKey) ?? localStorage.getItem('site-theme')
+  if (saved === 'Prakash' || saved === 'Ratri' || saved === 'Bindu') return saved
+  return saved === 'dark' ? 'Ratri' : 'Bindu'
+}
 
 export function Home({ githubUrl }: { githubUrl: string }) {
   const [selected, setSelected] = useState(0)
-  const { mode, grid } = useSiteTheme()
-  const dark = mode === 'dark'
+  const [name, setName] = useState<BuiltInName>(readTheme)
+
+  useEffect(() => {
+    setSiteMode(name === 'Ratri' ? 'dark' : 'light')
+  }, [name])
+
+  function pick(next: BuiltInName) {
+    localStorage.setItem(themeKey, next)
+    setName(next)
+  }
 
   return (
     <main className="home">
@@ -32,18 +50,17 @@ export function Home({ githubUrl }: { githubUrl: string }) {
 
       <section className="showcase" aria-label="Live grid">
         <div className="segmented segmented-band" role="group" aria-label="Grid theme">
-          <button type="button" aria-pressed={!dark} onClick={() => setSiteMode('light')}>
-            Light
-          </button>
-          <button type="button" aria-pressed={dark} onClick={() => setSiteMode('dark')}>
-            Dark
-          </button>
+          {(Object.keys(builtIn) as BuiltInName[]).map((option) => (
+            <button key={option} type="button" aria-pressed={name === option} onClick={() => pick(option)}>
+              {option}
+            </button>
+          ))}
         </div>
         <div className="showcase-card grid-theme">
           <ShunyaTable
             rowData={mathematicians}
             columnDefs={mathematicianColumns}
-            theme={grid}
+            theme={builtIn[name]}
             quickFilter
             rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
             onSelectionChanged={({ api }) => setSelected(api.getSelectedRows().length)}

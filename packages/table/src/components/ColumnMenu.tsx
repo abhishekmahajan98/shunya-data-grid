@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import type { Column, RowData } from '@tanstack/react-table'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import type { Column, RowData, Table } from '@tanstack/react-table'
 import {
   optionInputs,
   type DateFilterModel,
@@ -10,6 +10,7 @@ import {
   type TextFilterModel,
 } from '../dataTypes'
 import type { ShunyaFeatures } from '../features'
+import { columnLabel } from './ColumnVisibility'
 
 function closeMenu(event: MouseEvent<HTMLButtonElement>) {
   event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
@@ -44,15 +45,19 @@ function Popup({
   className,
   icon,
   children,
+  onOpenChange,
 }: {
   label: string
   className?: string
   icon: ReactNode
   children: ReactNode
+  onOpenChange?: (open: boolean) => void
 }) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const onOpenChangeRef = useRef(onOpenChange)
+  onOpenChangeRef.current = onOpenChange
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -67,6 +72,7 @@ function Popup({
     const onToggle = (event: Event) => {
       const isOpen = (event as globalThis.ToggleEvent).newState === 'open'
       setOpen(isOpen)
+      onOpenChangeRef.current?.(isOpen)
       if (!isOpen) return stopFollowing()
       follow()
       window.addEventListener('scroll', follow, { capture: true, passive: true })
@@ -78,6 +84,11 @@ function Popup({
       stopFollowing()
     }
   }, [id])
+
+  useLayoutEffect(() => {
+    if (!open || !button.current || !panel.current) return
+    place(panel.current, button.current)
+  }, [open, children])
 
   return (
     <div className={open ? 'st-menu st-menu-open' : 'st-menu'}>
@@ -108,6 +119,61 @@ function FilterIcon() {
         strokeLinejoin="round"
       />
     </svg>
+  )
+}
+
+/** Condition picker. A native select paints its choice in the system blue, so this list uses the accent. */
+function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: [string, string][]
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const current = options.find(([option]) => option === value)?.[1] ?? value
+  return (
+    <div
+      className="st-filter-select"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+    >
+      <button
+        type="button"
+        className="st-filter"
+        aria-label={label}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => setOpen((next) => !next)}
+      >
+        {current}
+        <span className="st-chevron st-chevron-open" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="st-filter-options" role="listbox" aria-label={label}>
+          {options.map(([option, text]) => (
+            <button
+              key={option}
+              type="button"
+              role="option"
+              aria-selected={option === value}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                onChange(option)
+                setOpen(false)
+              }}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -202,18 +268,16 @@ export function ColumnFilter<TData extends RowData>({
   return (
     <Popup label={label} className={column.getIsFiltered() ? 'st-icon-on' : undefined} icon={<FilterIcon />}>
         {type === 'boolean' ? (
-          <select
-            className="st-filter"
-            aria-label={label}
+          <FilterSelect
+            label={label}
             value={String(column.getFilterValue() ?? '')}
-            onChange={(event) =>
-              column.setFilterValue(event.target.value === '' ? undefined : event.target.value === 'true')
-            }
-          >
-            <option value="">Any</option>
-            <option value="true">Yes</option>
-            <option value="false">No</option>
-          </select>
+            options={[
+              ['', 'Any'],
+              ['true', 'Yes'],
+              ['false', 'No'],
+            ]}
+            onChange={(value) => column.setFilterValue(value === '' ? undefined : value === 'true')}
+          />
         ) : (
           <ConditionFilter
             column={column}
@@ -321,18 +385,12 @@ function ConditionFilter<TData extends RowData>({
               </div>
             ) : null}
             {options.length > 1 ? (
-              <select
-                className="st-filter"
-                aria-label={`${label} condition${suffix}`}
+              <FilterSelect
+                label={`${label} condition${suffix}`}
                 value={condition.type}
-                onChange={(event) => update(index, { type: event.target.value })}
-              >
-                {options.map(([value, text]) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
+                options={options}
+                onChange={(type) => update(index, { type })}
+              />
             ) : (
               <div className="st-filter-option">{name}</div>
             )}
@@ -366,20 +424,29 @@ function ConditionFilter<TData extends RowData>({
 /** Column actions. Sort stays on the title. Resize stays on the edge. */
 export function ColumnMenu<TData extends RowData>({
   column,
+  table,
   onMove,
 }: {
   column: Column<ShunyaFeatures, TData>
+  table: Table<ShunyaFeatures, TData>
   onMove: (columnId: string, direction: -1 | 1) => void
 }) {
+  const [choosing, setChoosing] = useState(false)
   const canPin = column.getCanPin()
   const canGroup = column.getCanGroup()
   const canHide = column.getCanHide()
   const pinned = column.getIsPinned()
+  const choosable = table.getAllLeafColumns().filter((item) => item.getCanHide() && !item.getIsGrouped())
   if (!canPin && !canGroup && !canHide) return null
+  const allOn = choosable.every((item) => item.getIsVisible())
+  const someOn = choosable.some((item) => item.getIsVisible())
 
   return (
     <Popup
       label={`${column.id} column menu`}
+      onOpenChange={(open) => {
+        if (!open) setChoosing(false)
+      }}
       icon={
         <span className="st-kebab" aria-hidden="true">
           <span />
@@ -388,6 +455,37 @@ export function ColumnMenu<TData extends RowData>({
         </span>
       }
     >
+        {choosing ? (
+          <div className="st-menu-columns">
+            <button type="button" onClick={() => setChoosing(false)}>
+              Back
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={allOn}
+                ref={(input) => {
+                  if (input) input.indeterminate = !allOn && someOn
+                }}
+                onChange={() => {
+                  for (const item of choosable) item.toggleVisibility(!allOn)
+                }}
+              />
+              Select all
+            </label>
+            {choosable.map((item) => (
+              <label key={item.id}>
+                <input
+                  type="checkbox"
+                  checked={item.getIsVisible()}
+                  onChange={item.getToggleVisibilityHandler()}
+                />
+                {columnLabel(item)}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <>
         {canPin ? (
           <>
             <button
@@ -463,6 +561,13 @@ export function ColumnMenu<TData extends RowData>({
             Hide
           </button>
         ) : null}
+        {choosable.length > 0 ? (
+          <button type="button" onClick={() => setChoosing(true)}>
+            Choose columns
+          </button>
+        ) : null}
+          </>
+        )}
     </Popup>
   )
 }

@@ -1,13 +1,23 @@
 import { useState } from 'react'
 import {
   ShunyaTable,
+  createTheme,
   themeRatri,
   themePrakash,
   themeBindu,
   type ColDef,
   type DataTypeDefinitions,
 } from '@shunya/table'
-import { columns, people, products, quiet, type Person, type Product } from './data'
+import {
+  columns,
+  mathematicians,
+  people,
+  products,
+  quiet,
+  type Mathematician,
+  type Person,
+  type Product,
+} from './data'
 import type { ExampleId } from './examples'
 import { ThemeBuilder } from './ThemeBuilder'
 import { useSiteTheme } from './themes'
@@ -47,6 +57,12 @@ const productGrids: Record<string, ColDef<Product>[]> = {
       filterParams: { filterPlaceholder: ({ filterOption }) => `${filterOption}…` },
     },
     { field: 'price', headerName: 'Price', filterParams: { defaultJoinOperator: 'OR' } },
+  ],
+  'filter:4': [
+    {
+      field: 'name',
+      headerName: 'Name',
+    },
     {
       field: 'stock',
       headerName: 'Stock',
@@ -70,18 +86,18 @@ const productGrids: Record<string, ColDef<Product>[]> = {
     },
   ],
   'types:0': [
-    { field: 'name', headerName: 'Name', width: 150 },
-    { field: 'price', headerName: 'Price', width: 120 },
-    { field: 'inStock', headerName: 'In stock', width: 130 },
-    { field: 'launched', headerName: 'Launched', width: 150 },
-    { field: 'owner', headerName: 'Owner', valueFormatter: ownerName, width: 130 },
+    { field: 'name', headerName: 'Name' },
+    { field: 'price', headerName: 'Price' },
+    { field: 'inStock', headerName: 'In stock' },
+    { field: 'launched', headerName: 'Launched' },
+    { field: 'owner', headerName: 'Owner', valueFormatter: ownerName },
   ],
   'types:1': [
-    { field: 'sku', headerName: 'SKU', cellDataType: 'text', width: 100 },
-    { field: 'name', headerName: 'Name', cellDataType: 'text', width: 150 },
-    { colId: 'value', headerName: 'Stock value', valueGetter: stockValue, cellDataType: 'number', width: 150 },
-    { field: 'launched', headerName: 'Launched', cellDataType: 'dateString', width: 140 },
-    { field: 'stock', headerName: 'Stock', cellDataType: false, width: 140 },
+    { field: 'sku', headerName: 'SKU', cellDataType: 'text' },
+    { field: 'name', headerName: 'Name', cellDataType: 'text' },
+    { colId: 'value', headerName: 'Stock value', valueGetter: stockValue, cellDataType: 'number' },
+    { field: 'launched', headerName: 'Launched', cellDataType: 'dateString' },
+    { field: 'stock', headerName: 'Stock', cellDataType: false },
   ],
   'types:2': [
     { field: 'name', headerName: 'Name' },
@@ -111,6 +127,14 @@ const productGrids: Record<string, ColDef<Product>[]> = {
   ],
 }
 
+const scrollColumns: ColDef<Mathematician>[] = [
+  { field: 'name', headerName: 'Name', flex: 1 },
+  { field: 'field', headerName: 'Field', flex: 1 },
+  { field: 'origin', headerName: 'Origin', flex: 1 },
+  { field: 'born', headerName: 'Born', width: 90 },
+  { field: 'knownFor', headerName: 'Known for', flex: 2 },
+]
+
 const currencyTypes: DataTypeDefinitions<Product> = {
   currency: {
     baseDataType: 'number',
@@ -120,7 +144,35 @@ const currencyTypes: DataTypeDefinitions<Product> = {
 
 export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   const { grid } = useSiteTheme()
-  if (id === 'themes') return <ThemesDemo key={id} />
+  if (id === 'themes') {
+    if (section === 1) {
+      return (
+        <ShunyaTable
+          key={id}
+          rowData={people}
+          theme={themePrakash.withParams({ accentColor: '#15803d' })}
+          columnDefs={columns}
+          defaultColDef={{ flex: 1 }}
+        />
+      )
+    }
+    if (section === 2) {
+      return (
+        <ShunyaTable
+          key={id}
+          rowData={people}
+          theme={createTheme({
+            backgroundColor: '#fffaf3',
+            foregroundColor: '#3f2a1d',
+            accentColor: '#c2410c',
+          })}
+          columnDefs={columns}
+          defaultColDef={{ flex: 1 }}
+        />
+      )
+    }
+    return <ThemesDemo key={id} />
+  }
   if (id === 'builder') return <ThemeBuilder key={id} />
 
   const productColumns = productGrids[`${id}:${section}`]
@@ -132,14 +184,14 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         theme={grid}
         columnDefs={productColumns}
         dataTypeDefinitions={currencyTypes}
-        defaultColDef={{ resizable: false, suppressHeaderMenuButton: true, width: 170 }}
+        defaultColDef={{ resizable: false, suppressHeaderMenuButton: true, flex: 1 }}
       />
     )
   }
 
   if (id === 'start') {
     return (
-      <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={{ width: 155 }} />
+      <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={{ flex: 1 }} />
     )
   }
 
@@ -151,6 +203,18 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   }
 
   if (id === 'pagination') {
+    if (section === 1) {
+      return (
+        <ShunyaTable
+          key="scroll"
+          rowData={mathematicians}
+          theme={grid}
+          columnDefs={scrollColumns}
+          defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}
+          height="40vh"
+        />
+      )
+    }
     return (
       <ShunyaTable
         key={id}
@@ -163,35 +227,62 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     )
   }
 
-  if (id === 'selection') return <SelectionDemo key={id} />
+  if (id === 'selection') return <SelectionDemo key={id} checkbox={section === 1} />
 
   if (id === 'columns') {
+    const columnDefs: ColDef<Person>[][] = [
+      [
+        { field: 'name', headerName: 'Name', flex: 1, minWidth: 160 },
+        { field: 'department', headerName: 'Department', width: 180 },
+        { field: 'role', headerName: 'Role', width: 160, maxWidth: 200 },
+        { field: 'years', headerName: 'Years', width: 100 },
+      ],
+      [
+        { field: 'name', headerName: 'Name', width: 180 },
+        { field: 'department', headerName: 'Department', flex: 1 },
+        { field: 'role', headerName: 'Role', flex: 2 },
+        { field: 'years', headerName: 'Years', width: 100 },
+      ],
+      [
+        { field: 'name', headerName: 'Name', pinned: 'left' },
+        { field: 'department', headerName: 'Department' },
+        { field: 'role', headerName: 'Role' },
+        { field: 'years', headerName: 'Years' },
+      ],
+    ]
     return (
       <ShunyaTable
-        key={id}
-        rowData={people} theme={grid}
-        columnDefs={columns.map((column) =>
-          column.field === 'name' ? { ...column, pinned: 'left' } : column,
-        )}
-        defaultColDef={{ filter: false, width: 150 }}
-        columnPanel
+        key={`${id}:${section}`}
+        rowData={people}
+        theme={grid}
+        columnDefs={columnDefs[section] ?? columnDefs[0]!}
+        defaultColDef={{ filter: false }}
+        columnPanel={section === 2}
       />
     )
   }
 
   if (id === 'grouping') {
-    const columnDefs: ColDef<Person>[] = [
-      { field: 'name', headerName: 'Name', aggFunc: 'count' },
-      { field: 'department', headerName: 'Department', rowGroup: true },
-      { field: 'role', headerName: 'Role' },
-      { field: 'years', headerName: 'Years', aggFunc: 'sum' },
-    ]
+    const columnDefs: ColDef<Person>[] =
+      section === 0
+        ? [
+            { field: 'name', headerName: 'Name' },
+            { field: 'department', headerName: 'Department', rowGroup: true },
+            { field: 'role', headerName: 'Role' },
+            { field: 'years', headerName: 'Years' },
+          ]
+        : [
+            { field: 'name', headerName: 'Name', aggFunc: 'count' },
+            { field: 'department', headerName: 'Department', rowGroup: true },
+            { field: 'role', headerName: 'Role' },
+            { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+          ]
     return (
       <ShunyaTable
         key={id}
         rowData={people} theme={grid}
         columnDefs={columnDefs}
-        defaultColDef={{ filter: false, resizable: false, width: 140 }}
+        defaultColDef={{ filter: false, resizable: false, flex: 1 }}
       />
     )
   }
@@ -222,21 +313,21 @@ function ThemesDemo() {
         rowData={people}
         columnDefs={columns}
         theme={builtInThemes[name]}
-        defaultColDef={{ width: 155 }}
+        defaultColDef={{ flex: 1 }}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
       />
     </>
   )
 }
 
-function SelectionDemo() {
+function SelectionDemo({ checkbox }: { checkbox: boolean }) {
   const { grid } = useSiteTheme()
   const [names, setNames] = useState('No rows selected')
-  const columnDefs: ColDef<Person>[] = [
-    {
+  const tick: ColDef<Person> = {
       colId: 'tick',
       headerName: '',
       width: 48,
+      flex: 0,
       sortable: false,
       filter: false,
       resizable: false,
@@ -252,9 +343,8 @@ function SelectionDemo() {
           onChange={() => node.setSelected(!node.isSelected())}
         />
       ),
-    },
-    ...columns,
-  ]
+    }
+  const columnDefs = checkbox ? [tick, ...columns] : columns
 
   return (
     <>

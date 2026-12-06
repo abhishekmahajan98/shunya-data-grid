@@ -23,6 +23,13 @@ export type ColDef<TData> = {
   width?: number
   minWidth?: number
   maxWidth?: number
+  /**
+   * Share of the free width in the grid. Columns with `flex` divide the space
+   * left after the others, in proportion to these numbers, and stay inside
+   * `minWidth` and `maxWidth`. `width` is ignored while `flex` is set.
+   * Dragging the column edge turns flex off and keeps the dragged width.
+   */
+  flex?: number
   sortable?: boolean
   /**
    * `true` picks the filter for the column's data type: text, number, date, or boolean.
@@ -94,6 +101,7 @@ export function createColumns<TData extends RowData>(
   const start: string[] = []
   const end: string[] = []
   const grouping: string[] = []
+  const flex: Record<string, number> = {}
 
   const columns = columnDefs.map((raw, index) => {
     const def = { ...builtinDefault, ...defaultColDef, ...raw }
@@ -102,6 +110,7 @@ export function createColumns<TData extends RowData>(
     if (def.pinned === 'left') start.push(id)
     if (def.pinned === 'right') end.push(id)
     if (def.rowGroup) grouping.push(id)
+    if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
     return toColumn(def, id, dataTypes[index] ?? '', definitions)
   })
 
@@ -110,6 +119,7 @@ export function createColumns<TData extends RowData>(
     columnVisibility,
     columnPinning: { start, end },
     grouping,
+    flex,
   }
 }
 
@@ -137,7 +147,7 @@ function toColumn<TData extends RowData>(
     ...(def.suppressHeaderMenuButton
       ? { enablePinning: false, enableGrouping: false, enableHiding: false }
       : {}),
-    ...(def.width == null ? {} : { size: def.width }),
+    ...(def.flex != null && def.flex > 0 ? {} : def.width == null ? {} : { size: def.width }),
     ...(def.minWidth == null ? {} : { minSize: def.minWidth }),
     ...(def.maxWidth == null ? {} : { maxSize: def.maxWidth }),
     ...(def.aggFunc
@@ -207,4 +217,71 @@ function toColumn<TData extends RowData>(
   }
 
   return column as ColumnDef<ShunyaFeatures, TData>
+}
+
+export type SizedColumn = {
+  id: string
+  /** Missing or 0 keeps `size`. */
+  flex?: number
+  size: number
+  min: number
+  max: number
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
+/**
+ * Pixel widths that fill `gridWidth`. Fixed columns keep their size.
+ * Flex columns share what is left, then any column outside its min or max
+ * is fixed there and the rest is shared again. Returns null when nothing flexes.
+ */
+export function shareColumnWidths(columns: SizedColumn[], gridWidth: number) {
+  const flexible = columns.filter((column) => (column.flex ?? 0) > 0)
+  if (gridWidth <= 0 || flexible.length === 0) return null
+
+  const widths: Record<string, number> = {}
+  let space = gridWidth
+  for (const column of columns) {
+    if ((column.flex ?? 0) > 0) continue
+    const size = clamp(column.size, column.min, column.max)
+    widths[column.id] = size
+    space -= size
+  }
+
+  let open = flexible
+  for (let pass = 0; pass <= flexible.length && open.length > 0; pass++) {
+    if (space <= 0) {
+      for (const column of open) widths[column.id] = column.min
+      break
+    }
+    const flexSum = open.reduce((sum, column) => sum + (column.flex ?? 0), 0)
+    const stay: SizedColumn[] = []
+    let taken = 0
+    for (const column of open) {
+      const raw = (space * (column.flex ?? 0)) / flexSum
+      if (raw < column.min) {
+        widths[column.id] = column.min
+        taken += column.min
+      } else if (raw > column.max) {
+        widths[column.id] = column.max
+        taken += column.max
+      } else stay.push(column)
+    }
+    if (stay.length === open.length) {
+      let left = space
+      stay.forEach((column, index) => {
+        const width = index === stay.length - 1 ? left : (space * (column.flex ?? 0)) / flexSum
+        const size = clamp(width, column.min, column.max)
+        widths[column.id] = size
+        left -= size
+      })
+      break
+    }
+    space -= taken
+    open = stay
+  }
+
+  return widths
 }

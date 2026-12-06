@@ -23,12 +23,12 @@ export const columns: ColDef<Person>[] = [
   { field: 'years', headerName: 'Years' },
 ]
 
-/** Keeps a feature page to that feature. Omitted from the snippets on purpose. */
+/** Shared column defaults for the feature pages. The snippets include these values. */
 export const quiet: Partial<ColDef<Person>> = {
   filter: false,
   resizable: false,
   suppressHeaderMenuButton: true,
-  width: 150,
+  flex: 1,
 }
 
 export type Mathematician = {
@@ -82,5 +82,5 @@ export const mathematicianColumns: ColDef<Mathematician>[] = [
   { field: 'field', headerName: 'Field', width: 140 },
   { field: 'origin', headerName: 'Origin', width: 130 },
   { field: 'born', headerName: 'Born', width: 110 },
-  { field: 'knownFor', headerName: 'Known for', width: 310 },
+  { field: 'knownFor', headerName: 'Known for', flex: 1, minWidth: 220 },
 ]

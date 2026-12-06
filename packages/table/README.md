@@ -21,9 +21,21 @@ export function PeopleGrid() {
 
 Each column's data type is read from its first non-empty value, or set with `cellDataType`. The type picks the filter: text, number, date, or boolean. The docs app in `apps/docs` has a page and a live grid for each feature.
 
+## Column width
+
+The grid takes the width of its container. A column uses `width`, or 220px when that is unset. `minWidth` and `maxWidth` bound it. Set `flex` to share the space left over: a column with `flex: 2` gets twice the spare width of one with `flex: 1`. `width` is ignored on a flex column. Dragging a column's edge turns flex off for that column.
+
+## Height
+
+`height` is the grid. A number is pixels. A string is a CSS length, such as `'40vh'` or `'calc(100vh - 80px)'`. The header stays put and the rows scroll inside it. Leave it off and the grid grows with the rows. With pagination off, every row is in the grid, so this is how a long list scrolls. A page taller than `height` scrolls too.
+
+```tsx
+<ShunyaTable rowData={people} columnDefs={columnDefs} height="40vh" />
+```
+
 ## Themes
 
-Three themes are built in: `themePrakash` ("light", the default), `themeRatri` ("night", dark), and `themeBindu` (the dot that was the first written zero: white, with a plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
+Three themes are built in: `themePrakash` ("light", the default), `themeRatri` ("night", dark), and `themeBindu` (the dot: rounder, roomier, with column lines and a tinted header). All three use the same plum accent, so hover, selection, and the selected cell match. Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
 
 ## Styling the menus
 

@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import { createColumns, resolveDataTypes, type ColDef, type RowClickedEvent } from '../columnDefs'
+import {
+  createColumns,
+  resolveDataTypes,
+  shareColumnWidths,
+  type ColDef,
+  type RowClickedEvent,
+} from '../columnDefs'
 import type { DataTypeDefinitions } from '../dataTypes'
 import { useShunyaTable } from '../create-shunya-table'
 import type { ShunyaFeatures } from '../features'
@@ -35,6 +41,8 @@ export type ShunyaTableProps<TData extends RowData> = {
   /** Page controls. Off until set. */
   pagination?: boolean
   paginationPageSize?: number
+  /** Height of the grid. A number is pixels. A string is a CSS length, such as '40vh'. The header stays put and the rows scroll. Omit it and the grid grows with the rows. */
+  height?: number | string
   /** Search box above the grid. */
   quickFilter?: boolean
   /** Checkbox list for showing and hiding columns. */
@@ -98,6 +106,7 @@ export function ShunyaTable<TData extends RowData>({
   theme = themePrakash,
   pagination = false,
   paginationPageSize = 10,
+  height,
   quickFilter = false,
   columnPanel = false,
   cellSelection = false,
@@ -284,6 +293,64 @@ export function ShunyaTable<TData extends RowData>({
     onSelectionChanged?.({ type: 'selectionChanged', source, api })
   }, [selection, onRowSelected, onSelectionChanged, api])
 
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLDivElement>(null)
+  const syncRef = useRef(() => {})
+  syncRef.current = () => {
+    const body = scrollRef.current
+    const head = headRef.current
+    if (!body || !head) return
+    head.scrollLeft = body.scrollLeft
+    head.style.paddingRight = `${body.offsetWidth - body.clientWidth}px`
+  }
+  // A dragged column leaves this set of flex shares and keeps the width it was given.
+  const flexOff = useRef(new Set<string>())
+  const flexSignature = Object.entries(prepared.flex)
+    .map(([id, flex]) => `${id}:${flex}`)
+    .join('|')
+  const flexSignatureRef = useRef(flexSignature)
+  if (flexSignatureRef.current !== flexSignature) {
+    flexSignatureRef.current = flexSignature
+    flexOff.current = new Set()
+  }
+
+  const fitRef = useRef(() => {})
+  fitRef.current = () => {
+    const viewport = scrollRef.current
+    if (!viewport) return
+    const current = tableRef.current
+    const visible = current.getVisibleLeafColumns()
+    const shared = shareColumnWidths(
+      visible.map((column) => ({
+        id: column.id,
+        flex: flexOff.current.has(column.id) ? undefined : prepared.flex[column.id],
+        size: column.getSize(),
+        min: column.columnDef.minSize ?? 20,
+        max: column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER,
+      })),
+      viewport.clientWidth,
+    )
+    if (!shared) return
+    if (visible.every((column) => shared[column.id] === column.getSize())) return
+    current.setColumnSizing((old) => ({ ...old, ...shared }))
+  }
+
+  useLayoutEffect(() => {
+    fitRef.current()
+    syncRef.current()
+  }, [flexSignature, table.state.columnSizing, table.state.columnVisibility, table.state.columnPinning, height])
+
+  useLayoutEffect(() => {
+    const viewport = scrollRef.current
+    if (!viewport || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      fitRef.current()
+      syncRef.current()
+    })
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [])
+
   const groupingKey = table.state.grouping.join('\0')
   useEffect(() => {
     const show = table.state.grouping.length > 0
@@ -332,8 +399,13 @@ export function ShunyaTable<TData extends RowData>({
     table.setRowSelection(result.next)
   }
 
+  const width = table.getTotalSize()
+
   return (
-    <div className="st-root" style={themeStyle(theme)}>
+    <div
+      className={height != null ? 'st-root st-fixed' : 'st-root'}
+      style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
+    >
       {quickFilter || columnPanel || table.state.grouping.length > 0 ? (
         <div className="st-bar">
           {quickFilter ? <GlobalFilter table={table} /> : null}
@@ -355,8 +427,8 @@ export function ShunyaTable<TData extends RowData>({
           })}
         </div>
       ) : null}
-      <div className="st-scroll">
-        <table className="st-table" style={{ width: table.getTotalSize() }}>
+      <div className="st-head" ref={headRef}>
+        <table className="st-table" style={{ width }}>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
@@ -392,13 +464,19 @@ export function ShunyaTable<TData extends RowData>({
                             </div>
                             <div className="st-header-icons">
                               <ColumnFilter column={header.column} />
-                              <ColumnMenu column={header.column} onMove={moveColumn} />
+                              <ColumnMenu column={header.column} table={table} onMove={moveColumn} />
                             </div>
                           </div>
                           {header.column.getCanResize() ? (
                             <div
-                              onMouseDown={header.getResizeHandler()}
-                              onTouchStart={header.getResizeHandler()}
+                              onMouseDown={(event) => {
+                                flexOff.current.add(header.column.id)
+                                header.getResizeHandler()(event)
+                              }}
+                              onTouchStart={(event) => {
+                                flexOff.current.add(header.column.id)
+                                header.getResizeHandler()(event)
+                              }}
                               onClick={(event) => event.stopPropagation()}
                               className="st-resize"
                             />
@@ -411,6 +489,10 @@ export function ShunyaTable<TData extends RowData>({
               </tr>
             ))}
           </thead>
+        </table>
+      </div>
+      <div className="st-scroll" ref={scrollRef} onScroll={() => syncRef.current()}>
+        <table className="st-table" style={{ width }}>
           <tbody>
             {[...table.getTopRows(), ...table.getCenterRows(), ...table.getBottomRows()].map(
               (row) => {

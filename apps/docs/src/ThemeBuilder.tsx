@@ -158,7 +158,7 @@ export function ThemeBuilder() {
         columnDefs={columns}
         theme={createTheme(params)}
         quickFilter
-        defaultColDef={{ width: 155 }}
+        defaultColDef={{ flex: 1 }}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
       />
 
