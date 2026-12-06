@@ -2,11 +2,16 @@ import { useState } from 'react'
 import { ShunyaTable, type ColDef } from '@shunya/table'
 import { columns, people, quiet, type Person } from './data'
 import type { ExampleId } from './examples'
+import { ThemeBuilder } from './ThemeBuilder'
+import { siteDark, siteLight } from './themes'
 
 export function Demo({ id }: { id: ExampleId }) {
+  if (id === 'themes') return <ThemesDemo key={id} />
+  if (id === 'builder') return <ThemeBuilder key={id} />
+
   if (id === 'start') {
     return (
-      <ShunyaTable key={id} rowData={people} columnDefs={columns} defaultColDef={{ width: 155 }} />
+      <ShunyaTable key={id} rowData={people} theme={siteLight} columnDefs={columns} defaultColDef={{ width: 155 }} />
     )
   }
 
@@ -14,14 +19,14 @@ export function Demo({ id }: { id: ExampleId }) {
     const columnDefs: ColDef<Person>[] = columns.map((column) =>
       column.field === 'role' ? { ...column, sortable: false } : column,
     )
-    return <ShunyaTable key={id} rowData={people} columnDefs={columnDefs} defaultColDef={quiet} />
+    return <ShunyaTable key={id} rowData={people} theme={siteLight} columnDefs={columnDefs} defaultColDef={quiet} />
   }
 
   if (id === 'filter') {
     return (
       <ShunyaTable
         key={id}
-        rowData={people}
+        rowData={people} theme={siteLight}
         columnDefs={columns}
         defaultColDef={{ resizable: false, suppressHeaderMenuButton: true, width: 150 }}
       />
@@ -32,7 +37,7 @@ export function Demo({ id }: { id: ExampleId }) {
     return (
       <ShunyaTable
         key={id}
-        rowData={people}
+        rowData={people} theme={siteLight}
         columnDefs={columns}
         defaultColDef={quiet}
         pagination
@@ -47,7 +52,7 @@ export function Demo({ id }: { id: ExampleId }) {
     return (
       <ShunyaTable
         key={id}
-        rowData={people}
+        rowData={people} theme={siteLight}
         columnDefs={columns.map((column) =>
           column.field === 'name' ? { ...column, pinned: 'left' } : column,
         )}
@@ -67,7 +72,7 @@ export function Demo({ id }: { id: ExampleId }) {
     return (
       <ShunyaTable
         key={id}
-        rowData={people}
+        rowData={people} theme={siteLight}
         columnDefs={columnDefs}
         defaultColDef={{ filter: false, resizable: false, width: 140 }}
       />
@@ -75,7 +80,34 @@ export function Demo({ id }: { id: ExampleId }) {
   }
 
   return (
-    <ShunyaTable key={id} rowData={people} columnDefs={columns} defaultColDef={quiet} cellSelection />
+    <ShunyaTable key={id} rowData={people} theme={siteLight} columnDefs={columns} defaultColDef={quiet} cellSelection />
+  )
+}
+
+function ThemesDemo() {
+  const [dark, setDark] = useState(false)
+
+  return (
+    <>
+      <div className="theme-bar">
+        <div className="segmented" role="group" aria-label="Theme">
+          <button type="button" aria-pressed={!dark} onClick={() => setDark(false)}>
+            Light
+          </button>
+          <button type="button" aria-pressed={dark} onClick={() => setDark(true)}>
+            Dark
+          </button>
+        </div>
+        <a href="#/docs/builder">Build your own theme</a>
+      </div>
+      <ShunyaTable
+        rowData={people}
+        columnDefs={columns}
+        theme={dark ? siteDark : siteLight}
+        defaultColDef={{ width: 155 }}
+        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+      />
+    </>
   )
 }
 
@@ -109,7 +141,7 @@ function SelectionDemo() {
     <>
       <p className="status">{names}</p>
       <ShunyaTable
-        rowData={people}
+        rowData={people} theme={siteLight}
         columnDefs={columnDefs}
         defaultColDef={quiet}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}

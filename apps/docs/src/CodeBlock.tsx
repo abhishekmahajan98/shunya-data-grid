@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Highlight, themes } from 'prism-react-renderer'
 
-export function CodeBlock({ code }: { code: string }) {
+export function CodeBlock({ code, language = 'tsx' }: { code: string; language?: string }) {
   const [copied, setCopied] = useState(false)
   const source = code.trim()
 
   return (
     <figure className="code">
       <figcaption className="code-bar">
-        <span>tsx</span>
+        <span>{language}</span>
         <button
           type="button"
           onClick={() => {
@@ -30,7 +30,7 @@ export function CodeBlock({ code }: { code: string }) {
           {copied ? 'Copied' : 'Copy'}
         </button>
       </figcaption>
-      <Highlight theme={themes.oneDark} code={source} language="tsx">
+      <Highlight theme={themes.oneDark} code={source} language={language}>
         {({ style, tokens, getLineProps, getTokenProps }) => (
           <pre
             className="code-pre"

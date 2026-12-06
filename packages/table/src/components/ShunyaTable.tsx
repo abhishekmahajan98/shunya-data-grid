@@ -17,6 +17,7 @@ import {
 } from '../rowSelection'
 import { AUTO_GROUP_COLUMN_ID, createAutoGroupColumn } from './AutoGroupColumn'
 import { ColumnFilter, ColumnMenu } from './ColumnMenu'
+import { themeLight, themeStyle, type Theme } from '../theme'
 import { ColumnVisibility } from './ColumnVisibility'
 import { GlobalFilter } from './GlobalFilter'
 
@@ -26,6 +27,8 @@ export type ShunyaTableProps<TData extends RowData> = {
   defaultColDef?: Partial<ColDef<TData>>
   getRowId?: (params: { data: TData }) => string
   rowSelection?: RowSelectionOptions<TData>
+  /** `themeLight` unless set. Build your own with `createTheme` or `theme.withParams`. */
+  theme?: Theme
   /** Page controls. Off until set. */
   pagination?: boolean
   paginationPageSize?: number
@@ -84,6 +87,7 @@ export function ShunyaTable<TData extends RowData>({
   defaultColDef,
   getRowId,
   rowSelection,
+  theme = themeLight,
   pagination = false,
   paginationPageSize = 10,
   quickFilter = false,
@@ -319,11 +323,11 @@ export function ShunyaTable<TData extends RowData>({
   }
 
   return (
-    <div className="st-root">
-      {quickFilter ? <GlobalFilter table={table} /> : null}
-      {columnPanel ? <ColumnVisibility table={table} /> : null}
-      {table.state.grouping.length > 0 ? (
-        <div className="st-toolbar">
+    <div className="st-root" style={themeStyle(theme)}>
+      {quickFilter || columnPanel || table.state.grouping.length > 0 ? (
+        <div className="st-bar">
+          {quickFilter ? <GlobalFilter table={table} /> : null}
+          {columnPanel ? <ColumnVisibility table={table} /> : null}
           {table.state.grouping.map((id) => {
             const column = table.getColumn(id)
             const header = column?.columnDef.header

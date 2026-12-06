@@ -131,6 +131,74 @@ const columnDefs = [
   cellSelection
 />`,
   },
+  {
+    id: 'themes',
+    name: 'Themes',
+    title: 'Themes',
+    text: 'Pass a theme to the grid. Use a built-in one, adjust it with withParams, or build your own from three colors. The Theme builder page makes one for you and saves it as a file. Click rows to see the selection color.',
+    code: `import { ShunyaTable, createTheme, themeDark, themeLight } from '@shunya/table'
+
+// Built-in themes. themeLight is the default.
+<ShunyaTable theme={themeDark} rowData={rows} columnDefs={columnDefs} />
+
+// Adjust a built-in theme.
+const darkGreen = themeDark.withParams({ accentColor: '#22c55e' })
+
+// Your own theme. The three colors are enough: every other color is mixed
+// from them. The commented lines show each default. Uncomment to change one.
+export const myTheme = createTheme({
+  backgroundColor: '#ffffff',
+  foregroundColor: '#181d1f',
+  accentColor: '#2563eb',
+
+  // borderColor: { ref: 'foregroundColor', mix: 0.15, onto: 'backgroundColor' },
+  // headerBackgroundColor: { ref: 'foregroundColor', mix: 0.03, onto: 'backgroundColor' },
+  // headerTextColor: { ref: 'foregroundColor' },
+  // cellTextColor: { ref: 'foregroundColor' },
+  // mutedTextColor: { ref: 'foregroundColor', mix: 0.62, onto: 'backgroundColor' },
+  // oddRowBackgroundColor: { ref: 'backgroundColor' },
+  // rowHoverColor: { ref: 'accentColor', mix: 0.07, onto: 'backgroundColor' },
+  // selectedRowBackgroundColor: { ref: 'accentColor', mix: 0.16, onto: 'backgroundColor' },
+  // selectedCellBackgroundColor: { ref: 'accentColor', mix: 0.28, onto: 'backgroundColor' },
+  // fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+  // fontSize: 14,
+  // headerFontSize: 14,
+  // headerFontWeight: 600,
+  // spacing: 8,
+  // borderRadius: 8,
+  // wrapperBorder: true,
+  // rowBorder: true,
+  // columnBorder: false,
+  // browserColorScheme: 'light', // inferred from a hex backgroundColor
+})`,
+  },
+  {
+    id: 'builder',
+    name: 'Theme builder',
+    title: 'Theme builder',
+    text: 'Name your theme, pick colors, type, and borders, and check the grid as you go. Export saves a .theme.json file. Import loads one you saved so you can keep editing.',
+    code: `// A .theme.json file is plain data, so it works in JavaScript, TypeScript, and Node.
+import { ShunyaTable, loadTheme } from '@shunya/table'
+import myThemeFile from './my-theme.theme.json'
+
+const myTheme = loadTheme(myThemeFile)
+
+<ShunyaTable theme={myTheme} rowData={rows} columnDefs={columnDefs} />
+
+// A loaded theme takes withParams like any other.
+const compact = myTheme.withParams({ spacing: 5 })
+
+// TypeScript: turn on "resolveJsonModule" (Vite and Next.js set it already).
+// Node without a bundler:
+//   import myThemeFile from './my-theme.theme.json' with { type: 'json' }
+// Or load it at runtime:
+//   const myTheme = loadTheme(await (await fetch('/themes/my-theme.theme.json')).json())
+
+// Your CSS beats the theme, whether the file sets a param or leaves it out.
+// Set --st-<param-in-kebab-case> on the grid or any ancestor:
+//   body { --st-font-family: var(--app-font); }
+//   .orders .st-root { --st-accent-color: #e11d48; }`,
+  },
 ] as const
 
 export type ExampleId = (typeof examples)[number]['id']

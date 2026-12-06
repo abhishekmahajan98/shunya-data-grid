@@ -16,3 +16,16 @@ export {
   type ShunyaGridApi,
 } from './rowSelection'
 export { createShunyaColumnHelper, useShunyaTable } from './create-shunya-table'
+export {
+  createTheme,
+  loadTheme,
+  themeDark,
+  themeLight,
+  type BorderValue,
+  type ColorParam,
+  type ColorValue,
+  type LengthValue,
+  type Theme,
+  type ThemeFile,
+  type ThemeParams,
+} from './theme'

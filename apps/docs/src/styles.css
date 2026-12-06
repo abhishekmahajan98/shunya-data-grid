@@ -148,9 +148,13 @@ input:focus-visible {
   align-items: center;
   min-height: 44px;
   padding: 0 18px;
+  border: 0;
   border-radius: 6px;
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .button-primary {
@@ -177,12 +181,233 @@ input:focus-visible {
   padding: 0 var(--gutter);
 }
 
-.showcase-card {
-  padding: 20px;
+.showcase-card .st-root {
+  box-shadow: 0 24px 48px -24px rgb(16 39 58 / 0.45);
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: var(--surface);
+}
+
+.segmented button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.segmented-band {
+  display: flex;
+  width: fit-content;
+  margin-left: auto;
+  border-color: var(--band-line);
+  background: transparent;
+  color: var(--band-fg);
+}
+
+.segmented button:not([aria-pressed='true']):hover {
+  background: var(--accent-wash);
+}
+
+.segmented-band button:not([aria-pressed='true']):hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.button-line {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.button-line:hover {
+  border-color: var(--muted);
+}
+
+.theme-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.theme-bar .segmented {
+  margin: 0;
+}
+
+/* Theme builder */
+
+.builder {
+  display: grid;
+  gap: 20px;
+}
+
+.builder-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px 24px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field input[type='text'] {
+  width: min(280px, 100%);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 15px var(--sans);
+}
+
+.field .segmented {
+  margin: 0;
+}
+
+.builder-groups {
+  columns: 2 300px;
+  column-gap: 16px;
+}
+
+.builder fieldset {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  break-inside: avoid;
+  margin: 0 0 16px;
+  padding: 12px 16px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 24px 48px -24px rgb(16 39 58 / 0.35);
+  background: var(--surface);
+}
+
+.builder legend {
+  padding: 0 6px;
+  margin-left: -6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.builder .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.row-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.builder input[type='color'] {
+  width: 40px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.builder input[type='range'] {
+  width: 96px;
+  accent-color: var(--accent);
+}
+
+.builder input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.builder select {
+  min-height: 32px;
+  max-width: 170px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.builder output {
+  min-width: 2.2em;
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+}
+
+.auto,
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hint {
+  margin: 6px 0 0;
+}
+
+.builder .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  cursor: pointer;
+}
+
+.builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.builder-actions .error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.builder .code {
+  margin: 0;
+}
+
+.builder-groups + .builder-actions {
+  margin-top: -16px;
 }
 
 .showcase-caption {
@@ -278,11 +503,8 @@ input:focus-visible {
   font-size: 1.125rem;
 }
 
-.frame {
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.frame .code {
+  margin-top: 16px;
 }
 
 .status {
@@ -378,57 +600,24 @@ input:focus-visible {
   overflow: auto;
 }
 
-/* Grid theme, set through the grid's public CSS variables */
+/* Layout tweaks for the docs grids. Colors and type come from the theme in themes.ts. */
 
-.grid-theme {
-  --st-font: var(--sans);
-  --st-font-size: 15px;
-  --st-font-size-small: 13px;
-  --st-border: 1px solid var(--line);
-  --st-radius: 6px;
-  --st-header-bg: #f6f8fa;
-  --st-cell-bg: var(--surface);
-  --st-row-selected-bg: var(--accent-wash);
-  --st-cell-selected-bg: #e3eef8;
-  --st-muted: var(--muted);
-  --st-text: var(--ink);
-  --st-cell-padding: 11px 14px;
+.grid-theme .st-root,
+.frame .st-root {
   --st-scroll-max-height: none;
 }
 
-.grid-theme .st-table {
+.grid-theme .st-table,
+.frame .st-table {
   min-width: 100%;
 }
 
-.grid-theme .st-th,
 .grid-theme .st-td,
-.grid-theme .st-tf {
-  border-width: 0 0 1px;
-}
-
-.grid-theme .st-th {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  border-bottom-color: #cfd6de;
-}
-
-.grid-theme .st-td {
+.frame .st-td {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
-}
-
-.grid-theme tbody tr:hover .st-td:not(.st-row-selected) {
-  background: #f8fafb;
-}
-
-.grid-theme .st-search {
-  width: min(320px, 100%);
-  min-height: 40px;
-  padding: 0 12px;
-  font-family: var(--sans);
 }
 
 /* Responsive */
@@ -445,10 +634,6 @@ input:focus-visible {
 
   .showcase {
     margin-top: -120px;
-  }
-
-  .showcase-card {
-    padding: 12px;
   }
 
   .showcase-caption {
@@ -469,9 +654,6 @@ input:focus-visible {
     display: block;
   }
 
-  .frame {
-    padding: 12px;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { ShunyaTable } from '@shunya/table'
 import { mathematicianColumns, mathematicians } from './data'
+import { siteDark, siteLight } from './themes'
 
 export function Home({ githubUrl }: { githubUrl: string }) {
   const [selected, setSelected] = useState(0)
+  const [dark, setDark] = useState(false)
 
   return (
     <main className="home">
@@ -28,10 +30,19 @@ export function Home({ githubUrl }: { githubUrl: string }) {
       </section>
 
       <section className="showcase" aria-label="Live grid">
+        <div className="segmented segmented-band" role="group" aria-label="Grid theme">
+          <button type="button" aria-pressed={!dark} onClick={() => setDark(false)}>
+            Light
+          </button>
+          <button type="button" aria-pressed={dark} onClick={() => setDark(true)}>
+            Dark
+          </button>
+        </div>
         <div className="showcase-card grid-theme">
           <ShunyaTable
             rowData={mathematicians}
             columnDefs={mathematicianColumns}
+            theme={dark ? siteDark : siteLight}
             quickFilter
             rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
             onSelectionChanged={({ api }) => setSelected(api.getSelectedRows().length)}
