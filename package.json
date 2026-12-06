@@ -4,7 +4,7 @@
   "license": "MIT",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev": "pnpm --filter @shunya/docs dev",
+    "dev": "pnpm --filter @shunya/grid-webapp dev",
     "typecheck": "pnpm -r typecheck"
   },
   "engines": {

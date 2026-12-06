@@ -682,6 +682,14 @@ body:has(.docs) .top {
   color: var(--muted);
 }
 
+.license-key {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+
 .docs-points {
   margin: 0 0 16px;
   padding-left: 1.2em;

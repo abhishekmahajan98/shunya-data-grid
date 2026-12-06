@@ -8,6 +8,12 @@ export const examples = [
       code: `pnpm add @shunya/table
 npm install @shunya/table`,
     },
+    license: {
+      hook: 'This is where a paid grid would stop you and ask for a license key.',
+      text: 'It is the MIT License. There is no key, and there never will be.',
+      link: 'Generate license key (click just for the funsies)',
+      href: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    },
     text: '',
     points: [
       'rowData is an array of objects. field is a key on each object.',

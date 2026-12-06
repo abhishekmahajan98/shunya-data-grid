@@ -34,7 +34,7 @@ export function PeopleGrid() {
 }
 ```
 
-Each column's data type is read from its first non-empty value, or set with `cellDataType`. The type picks the filter: text, number, date, or boolean. The docs app in `apps/docs` has a page and a live grid for each feature.
+Each column's data type is read from its first non-empty value, or set with `cellDataType`. The type picks the filter: text, number, date, or boolean. The Shunya Grid web app in `apps/shunya-grid-webapp` has a page and a live grid for each feature.
 
 ## Column width
 

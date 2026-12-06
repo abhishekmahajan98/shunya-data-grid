@@ -27,6 +27,18 @@ export function Docs({ id }: { id: ExampleId }) {
             <CodeBlock code={example.install.code} language="bash" />
           </section>
         ) : null}
+        {'license' in example ? (
+          <section className="docs-section">
+            <h2>License key (there isn’t one)</h2>
+            <p>{example.license.hook}</p>
+            <p>{example.license.text}</p>
+            <p>
+              <a className="license-key" href={example.license.href} target="_blank" rel="noreferrer">
+                {example.license.link}
+              </a>
+            </p>
+          </section>
+        ) : null}
         {'sections' in example ? (
           example.sections.map((section, index) => (
             <section key={section.title} className="docs-section">

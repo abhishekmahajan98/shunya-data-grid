@@ -8,7 +8,7 @@ importers:
 
   .: {}
 
-  apps/docs:
+  apps/shunya-grid-webapp:
     dependencies:
       '@shunya/table':
         specifier: workspace:*
