@@ -325,8 +325,17 @@ const columnDefs = [
       },
       {
         title: 'Scroll the rows',
-        text: 'With pagination off, every row stays in the grid. height is the grid. A number is pixels, and a string is a length such as 40vh. The header stays put and the rows scroll. Leave height off and the grid grows with the rows, which is what the other examples do.',
-        code: `const columnDefs = [
+        text: 'height is the grid. A number is pixels, and a string is a length such as 40vh. The header stays put. Only the rows in view are drawn, so this list of 400 stays light. suppressRowVirtualization draws every row instead. Leave height off and the grid grows with the rows.',
+        code: `const rows = Array.from({ length: 400 }, (_, index) => ({
+  id: String(index),
+  name: \`Row \${index + 1}\`,
+  field: 'Arithmetic',
+  origin: 'India',
+  born: index + 1,
+  knownFor: 'One row of a long list',
+}))
+
+const columnDefs = [
   { field: 'name', headerName: 'Name', flex: 1 },
   { field: 'field', headerName: 'Field', flex: 1 },
   { field: 'origin', headerName: 'Origin', flex: 1 },
@@ -335,7 +344,7 @@ const columnDefs = [
 ]
 
 <ShunyaTable
-  rowData={mathematicians}
+  rowData={rows}
   columnDefs={columnDefs}
   defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}
   height="40vh"
@@ -536,7 +545,7 @@ const [names, setNames] = useState('No rows selected')
     id: 'cells',
     name: 'Selecting cells',
     title: 'Selecting cells',
-    text: 'Click a cell, then shift-click another to select the range. This stays off while row selection is on. Cell text cannot be highlighted.',
+    text: 'Click a cell, then shift-click another to select the range. This stays off while row selection is on. You can still highlight the letters in a cell and copy them.',
     code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },

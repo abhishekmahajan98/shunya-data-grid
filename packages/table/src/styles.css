@@ -23,6 +23,7 @@
   --_st-header-font-size: var(--st-header-font-size, var(--st-theme-header-font-size, 14px));
   --_st-header-font-weight: var(--st-header-font-weight, var(--st-theme-header-font-weight, 600));
   --_st-spacing: var(--st-spacing, var(--st-theme-spacing, 8px));
+  --_st-row-height: calc(var(--_st-spacing) * 2.5 + var(--_st-font-size) * 1.25 + 1px);
   --_st-border-radius: var(--st-border-radius, var(--st-theme-border-radius, 8px));
   --_st-wrapper-border: var(--st-wrapper-border, var(--st-theme-wrapper-border, 1px solid var(--_st-border-color)));
   --_st-row-border: var(--st-row-border, var(--st-theme-row-border, 1px solid var(--_st-border-color)));
@@ -176,7 +177,20 @@
 .st-td {
   position: relative;
   background: var(--_st-background-color);
-  user-select: none;
+}
+
+/* shortcut: virtual rows are one line. Measure real heights when a cell must wrap. */
+.st-virtual .st-td {
+  height: var(--_st-row-height);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.st-pad td {
+  padding: 0;
+  border: 0;
+  line-height: 0;
 }
 
 tbody tr:nth-child(even) > .st-td {
@@ -199,7 +213,6 @@ tbody tr > .st-td.st-row-selected {
   font-weight: var(--_st-header-font-weight);
   background: var(--_st-header-background-color);
   border-bottom: 0;
-  user-select: none;
 }
 
 /* Pinning */

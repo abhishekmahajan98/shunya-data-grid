@@ -216,10 +216,18 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 
   if (id === 'pagination') {
     if (section === 1) {
+      const rows: Mathematician[] = Array.from({ length: 400 }, (_, index) => ({
+        id: String(index),
+        name: `Row ${index + 1}`,
+        field: 'Arithmetic',
+        origin: 'India',
+        born: index + 1,
+        knownFor: 'One row of a long list',
+      }))
       return (
         <ShunyaTable
           key="scroll"
-          rowData={mathematicians}
+          rowData={rows}
           theme={grid}
           columnDefs={scrollColumns}
           defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}

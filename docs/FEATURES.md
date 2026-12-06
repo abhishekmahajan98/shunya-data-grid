@@ -162,7 +162,7 @@ Not in the step plan. May revisit later.
 
 | ID  | Feature                          | Why out of scope             | Alternative                                               |
 | --- | -------------------------------- | ---------------------------- | --------------------------------------------------------- |
-| X1  | **Virtualization**               | Separate TanStack package    | `@tanstack/react-virtual` paired manually                 |
+| X1  | **Column virtualization**        | Rows are windowed when `height` is set | Columns still all render |
 | X2  | **Server-side processing**       | Adds fetch/query complexity  | `manualSorting`, `manualFiltering`, etc. + TanStack Query |
 | X3  | **Cell editors**                 | Not a TanStack stock feature | Custom cell components + local edit state                 |
 | X4  | **CSV / Excel export**           | Application concern          | Consumer implements or separate util                      |

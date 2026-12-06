@@ -33,7 +33,7 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 
 ## Height
 
-`height` is the grid. A number is pixels. A string is a CSS length, such as `'40vh'` or `'calc(100vh - 80px)'`. The header stays put and the rows scroll inside it. Leave it off and the grid grows with the rows. With pagination off, every row is in the grid, so this is how a long list scrolls. A page taller than `height` scrolls too.
+`height` is the grid. A number is pixels. A string is a CSS length, such as `'40vh'` or `'calc(100vh - 80px)'`. The header stays put and the rows scroll inside it. Only the rows in view are drawn. Pass `suppressRowVirtualization` to draw every row. Leave `height` off and the grid grows with the rows, up to 1,000. A page taller than `height` scrolls too.
 
 ```tsx
 <ShunyaTable rowData={people} columnDefs={columnDefs} height="40vh" />
@@ -49,7 +49,7 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 
 ## Copying
 
-Cell text cannot be highlighted. Right-click a cell for Copy cell and Copy row. Pass `contextMenuItems` and that list is the whole menu. Include `'copyCell'` and `'copyRow'` to keep those. A custom action receives the row and cell under the pointer. `cellSelection` is ignored when `rowSelection` is set, so a grid selects rows or cells.
+Highlight the letters in a cell and copy them as usual. Right-click a cell for Copy cell and Copy row, which copy the text the cell shows. Pass `contextMenuItems` and that list is the whole menu. Include `'copyCell'` and `'copyRow'` to keep those. A custom action receives the row and cell under the pointer. `cellSelection` is ignored when `rowSelection` is set, so a grid selects rows or cells.
 
 ```tsx
 <ShunyaTable

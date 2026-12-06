@@ -1,5 +1,6 @@
 /// <reference path="../css.d.ts" />
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
 import {
@@ -78,6 +79,8 @@ export type ShunyaTableProps<TData extends RowData> = {
   paginationPageSize?: number
   /** Height of the grid. A number is pixels. A string is a CSS length, such as '40vh'. The header stays put and the rows scroll. Omit it and the grid grows with the rows. */
   height?: number | string
+  /** Draw every row. A grid with `height` otherwise draws only the rows in view. */
+  suppressRowVirtualization?: boolean
   /** Tighter rows, header, and menus. Text and icons stay the same size. */
   compact?: boolean
   /** Search box above the grid. */
@@ -149,6 +152,7 @@ export function ShunyaTable<TData extends RowData>({
   pagination = false,
   paginationPageSize = 10,
   height,
+  suppressRowVirtualization = false,
   compact = false,
   quickFilter = false,
   columnPanel = false,
@@ -191,7 +195,7 @@ export function ShunyaTable<TData extends RowData>({
       initialState: {
         pagination: {
           pageIndex: 0,
-          pageSize: pagination ? paginationPageSize : 1000,
+          pageSize: pagination ? paginationPageSize : height != null ? 1_000_000 : 1000,
         },
         columnVisibility: {
           ...prepared.columnVisibility,
@@ -340,8 +344,10 @@ export function ShunyaTable<TData extends RowData>({
     onSelectionChanged?.({ type: 'selectionChanged', source, api })
   }, [selection, onRowSelected, onSelectionChanged, api])
 
+  const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
+  const [rowPx, setRowPx] = useState(42)
   const syncRef = useRef(() => {})
   syncRef.current = () => {
     const body = scrollRef.current
@@ -408,6 +414,30 @@ export function ShunyaTable<TData extends RowData>({
   }, [groupingKey, table])
 
   const { pageIndex, pageSize } = table.state.pagination
+  // A height grid holds every row. The DOM only draws the ones in view.
+  const virtual = height != null && !pagination && !suppressRowVirtualization
+  useEffect(() => {
+    if (pagination) return
+    const size = height != null ? 1_000_000 : 1000
+    if (tableRef.current.state.pagination.pageSize !== size) tableRef.current.setPageSize(size)
+  }, [pagination, height])
+
+  const centerRows = table.getCenterRows()
+  const topCount = table.getTopRows().length
+  const virtualizer = useVirtualizer({
+    count: virtual ? centerRows.length : 0,
+    enabled: virtual,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => rowPx,
+    overscan: 8,
+    scrollMargin: topCount * rowPx,
+  })
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!virtual || !root) return
+    const next = parseFloat(getComputedStyle(root).getPropertyValue('--_st-row-height'))
+    if (next > 0) setRowPx((old) => (old === next ? old : next))
+  }, [virtual, compact, theme])
 
   function moveColumn(columnId: string, direction: -1 | 1) {
     const visible = table.getVisibleLeafColumns().map((column) => column.id)
@@ -447,10 +477,31 @@ export function ShunyaTable<TData extends RowData>({
   }
 
   const width = table.getTotalSize()
+  const virtualItems = virtual ? virtualizer.getVirtualItems() : []
+  const shownCenter = virtual
+    ? virtualItems.flatMap((item) => {
+        const row = centerRows[item.index]
+        return row ? [row] : []
+      })
+    : centerRows
+  const margin = topCount * rowPx
+  const padTop = virtualItems.length ? virtualItems[0]!.start - margin : 0
+  const padBottom = virtualItems.length
+    ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
+    : 0
+  const leafCount = table.getVisibleLeafColumns().length
+  const bodyRows = [
+    ...table.getTopRows().map((row) => ({ key: row.id, row })),
+    ...(padTop > 0 ? [{ key: 'pad-top', pad: padTop }] : []),
+    ...shownCenter.map((row) => ({ key: row.id, row })),
+    ...(padBottom > 0 ? [{ key: 'pad-bottom', pad: padBottom }] : []),
+    ...table.getBottomRows().map((row) => ({ key: row.id, row })),
+  ]
 
   return (
     <div
-      className={`st-root${height != null ? ' st-fixed' : ''}${compact ? ' st-compact' : ''}`}
+      ref={rootRef}
+      className={`st-root${height != null ? ' st-fixed' : ''}${compact ? ' st-compact' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
       {quickFilter || columnPanel || table.state.grouping.length > 0 ? (
@@ -541,14 +592,21 @@ export function ShunyaTable<TData extends RowData>({
       <div className="st-scroll" ref={scrollRef} onScroll={() => syncRef.current()}>
         <table className="st-table" style={{ width }}>
           <tbody>
-            {[...table.getTopRows(), ...table.getCenterRows(), ...table.getBottomRows()].map(
-              (row) => {
-                const pinned = row.getIsPinned()
+            {bodyRows.map((item) => {
+              if ('pad' in item) {
+                return (
+                  <tr key={item.key} className="st-pad" aria-hidden="true">
+                    <td colSpan={leafCount} style={{ height: item.pad }} />
+                  </tr>
+                )
+              }
+              const row = item.row
+              const pinned = row.getIsPinned()
                 const selected = row.getIsSelected()
                 const visibleCells = row.getVisibleCells()
                 return (
                   <tr
-                    key={row.id}
+                    key={item.key}
                     className={pinClass(pinned)}
                     style={
                       pinned === 'top' || pinned === 'bottom'
@@ -596,6 +654,7 @@ export function ShunyaTable<TData extends RowData>({
                             const entries = contextMenuItems ?? defaultContextMenu
                             if (entries.length === 0) return
                             const value = cell.getValue()
+                            const rowEl = event.currentTarget.parentElement
                             setMenu({
                               x: event.clientX,
                               y: event.clientY,
@@ -605,8 +664,15 @@ export function ShunyaTable<TData extends RowData>({
                                 colId: cell.column.id,
                                 value,
                               },
-                              cellText: textOf(value),
-                              rowText: visibleCells.map((item) => textOf(item.getValue())).join('\t'),
+                              cellText: shownText(event.currentTarget, value),
+                              rowText: visibleCells
+                                .map((item, index) => {
+                                  const el = rowEl?.children[index]
+                                  return el instanceof HTMLElement
+                                    ? shownText(el, item.getValue())
+                                    : textOf(item.getValue())
+                                })
+                                .join('\t'),
                             })
                           }}
                           className={[
@@ -633,8 +699,7 @@ export function ShunyaTable<TData extends RowData>({
                     })}
                   </tr>
                 )
-              },
-            )}
+            })}
           </tbody>
           {table.getAllLeafColumns().some((column) => column.columnDef.footer != null) ? (
             <tfoot>
@@ -723,6 +788,11 @@ function textOf(value: unknown) {
   if (value == null) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   return String(value)
+}
+
+function shownText(el: HTMLElement, value: unknown) {
+  const text = el.innerText.trim()
+  return text || textOf(value)
 }
 
 function menuItemName<TData extends RowData>(item: ContextMenuEntry<TData>) {
