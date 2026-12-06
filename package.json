@@ -1,10 +1,10 @@
 {
-  "name": "shunya_table",
+  "name": "shunya-data-grid",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
-    "dev": "pnpm --filter @shunya/grid-webapp dev",
+    "dev": "pnpm --filter @shunyadev/grid-webapp dev",
     "typecheck": "pnpm -r typecheck"
   },
   "engines": {

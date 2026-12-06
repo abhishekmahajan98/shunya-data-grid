@@ -6,7 +6,7 @@ import { examples, type ExampleId } from './examples'
 import { Home } from './Home'
 import { setTheme, useSiteTheme, type ThemeName } from './themes'
 
-const GITHUB_URL = 'https://github.com/abhishekmahajan98/shunya_table'
+const GITHUB_URL = 'https://github.com/abhishekmahajan98/shunya-data-grid'
 
 function readRoute(): { page: 'home' } | { page: 'docs'; id: ExampleId } {
   const [section, id] = window.location.hash.replace(/^#\/?/, '').split('/')
