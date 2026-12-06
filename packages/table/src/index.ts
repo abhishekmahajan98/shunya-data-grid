@@ -8,6 +8,7 @@ export {
 export {
   ShunyaTable,
   type CellContext,
+  type CellValueChangedEvent,
   type ClipboardOptions,
   type ContextMenuEntry,
   type ContextMenuItem,
@@ -16,6 +17,7 @@ export {
 export {
   type AggFunc,
   type AggFuncParams,
+  type CellEditorParams,
   type ColDef,
   type ColGroupDef,
   type ColumnInput,

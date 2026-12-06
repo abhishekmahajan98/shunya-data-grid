@@ -85,6 +85,15 @@ export type ColDef<TData> = {
     data: TData | undefined
     node: RowNode<TData>
   }) => ReactNode
+  /** Double-click opens an editor. `singleClickEdit` opens it on one click. */
+  editable?: boolean
+  /** This column opens on one click. Overrides the table's `singleClickEdit`. */
+  singleClickEdit?: boolean
+  /**
+   * Draws the cell while it is being edited. A text or number input is used when this is omitted.
+   * `onValueChange` keeps the draft. `stopEditing` writes it onto the row. `stopEditing(true)` restores the old value.
+   */
+  cellEditor?: (params: CellEditorParams<TData>) => ReactNode
   /**
    * Stays on screen while its column group is collapsed.
    * The other columns in that group appear when the group opens.
@@ -106,6 +115,15 @@ export type ColGroupDef<TData> = {
 }
 
 export type ColumnInput<TData> = ColDef<TData> | ColGroupDef<TData>
+
+/** Props for the component shown while a cell is edited. */
+export type CellEditorParams<TData> = {
+  value: unknown
+  data: TData | undefined
+  onValueChange: (value: unknown) => void
+  /** Writes the draft onto the row. Pass `true` to restore the old value. */
+  stopEditing: (cancel?: boolean) => void
+}
 
 export function isColumnGroup<TData>(def: ColumnInput<TData>): def is ColGroupDef<TData> {
   return Array.isArray((def as ColGroupDef<TData>).children)
@@ -285,9 +303,20 @@ function toColumn<TData extends RowData>(
       ? { filterFn: behavior.filterFn, filterType: behavior.filterType, filterParams: def.filterParams }
       : {}),
     header: columnHeader(def, id),
-    ...(def.headerAlign || def.cellAlign
-      ? { meta: { headerAlign: def.headerAlign, cellAlign: def.cellAlign } }
-      : {}),
+    meta: {
+      ...(def.headerAlign || def.cellAlign
+        ? { headerAlign: def.headerAlign, cellAlign: def.cellAlign }
+        : {}),
+      ...(def.editable
+        ? {
+            editable: true,
+            field: def.field,
+            number: typed?.base === 'number',
+            singleClickEdit: def.singleClickEdit,
+            cellEditor: def.cellEditor,
+          }
+        : {}),
+    },
     enableSorting: def.sortable !== false,
     enableColumnFilter: def.filter !== false,
     enableGlobalFilter: def.filter !== false,

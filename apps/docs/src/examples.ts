@@ -1061,6 +1061,83 @@ const columnDefs = [
     ],
   },
   {
+    id: 'editing',
+    name: 'Editing',
+    title: 'Editing',
+    text: 'editable opens an editor on that column. Those cells are tinted. Enter keeps the value and writes it on the row. Escape puts the old value back. onCellValueChanged reports the row, the field, and the new value.',
+    sections: [
+      {
+        title: 'Double-click',
+        text: 'Double-click Role, type, and press Enter. The line under the grid is the change.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role', editable: true },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={rows}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  onCellValueChanged={({ data, field, newValue }) => {
+    setRows((current) => current.map((row) => (row.id === data?.id ? { ...row, [field!]: newValue } : row)))
+  }}
+/>`,
+      },
+      {
+        title: 'One click',
+        text: 'singleClickEdit opens the editor on one click. Set it on the table, or on one column.',
+        code: `<ShunyaTable
+  rowData={rows}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  singleClickEdit
+  onCellValueChanged={({ data, field, newValue }) => {
+    setRows((current) => current.map((row) => (row.id === data?.id ? { ...row, [field!]: newValue } : row)))
+  }}
+/>`,
+      },
+      {
+        title: 'Your own editor',
+        text: 'cellEditor draws the open cell. This one is a dropdown. onValueChange keeps the choice. stopEditing writes it onto the row.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  {
+    field: 'department',
+    headerName: 'Department',
+    editable: true,
+    cellEditor: ({ value, onValueChange, stopEditing }) => (
+      <select
+        autoFocus
+        aria-label="Department"
+        value={String(value ?? '')}
+        onChange={(event) => {
+          onValueChange(event.target.value)
+          stopEditing()
+        }}
+      >
+        <option value="Engineering">Engineering</option>
+        <option value="Research">Research</option>
+      </select>
+    ),
+  },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={rows}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  onCellValueChanged={({ data, field, newValue }) => {
+    setRows((current) => current.map((row) => (row.id === data?.id ? { ...row, [field!]: newValue } : row)))
+  }}
+/>`,
+      },
+    ],
+  },
+  {
     id: 'copying',
     name: 'Copying',
     title: 'Copying',
@@ -1204,6 +1281,7 @@ export const myTheme = createTheme({
   // selectedRowBackgroundColor: { ref: 'accentColor', mix: 0.16, onto: 'backgroundColor' },
   // selectedCellBackgroundColor: { ref: 'accentColor', mix: 0.28, onto: 'backgroundColor' },
   // copiedBackgroundColor: { ref: 'accentColor', mix: 0.4 },
+  // editableCellBackgroundColor mixes #c4a574 onto the background at 28%
   // fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
   // fontSize: 14,
   // fontWeight: 400,
@@ -1288,7 +1366,9 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'quick-filter', 'pagination', 'selection', 'row-events', 'cells', 'copying', 'menu', 'grouping', 'totals'] },
-  { label: 'Columns', ids: ['width', 'pin-hide', 'alignment', 'column-groups', 'types'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'quick-filter', 'pagination', 'grouping', 'totals', 'row-events'] },
+  { label: 'Selection', ids: ['selection', 'cells', 'copying', 'menu'] },
+  { label: 'Editing', ids: ['editing'] },
+  { label: 'Columns', ids: ['types', 'width', 'alignment', 'pin-hide', 'column-groups'] },
   { label: 'Themes', ids: ['themes', 'builder'] },
 ]

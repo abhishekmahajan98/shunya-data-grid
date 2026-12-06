@@ -59,9 +59,21 @@ The letters in a cell do not highlight. With `cellSelection`, press a cell and d
 />
 ```
 
+## Editing
+
+`editable: true` on a column. A double-click opens a text or number input. `singleClickEdit` on the table, or on that column, opens it on one click. Enter writes the value onto the row. Escape restores the old one. `onCellValueChanged` receives the row, the field, and the new value. `cellEditor` draws your own control, such as a dropdown: call `onValueChange`, then `stopEditing`. Editable cells use `editableCellBackgroundColor`.
+
+```tsx
+<ShunyaTable
+  rowData={people}
+  columnDefs={[{ field: 'role', headerName: 'Role', editable: true }]}
+  onCellValueChanged={({ data, field, newValue }) => console.log(data, field, newValue)}
+/>
+```
+
 ## Themes
 
-Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. `spacing` sets the menus and the default padding. `headerSpacing` is the header. `cellSpacing` is the body and the total rows. Each follows `spacing` when unset. `selectedRowBackgroundColor`, `selectedCellBackgroundColor`, and `copiedBackgroundColor` are the selected row, the selected cell, and the copy flash. Each is mixed from the accent until you set it. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
+Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. `spacing` sets the menus and the default padding. `headerSpacing` is the header. `cellSpacing` is the body and the total rows. Each follows `spacing` when unset. `selectedRowBackgroundColor`, `selectedCellBackgroundColor`, and `copiedBackgroundColor` are the selected row, the selected cell, and the copy flash. Each is mixed from the accent until you set it. `editableCellBackgroundColor` is a muted gold wash on the background, so an editable column stands out. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
 
 ## Styling the menus
 

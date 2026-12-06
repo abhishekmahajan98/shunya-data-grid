@@ -27,7 +27,7 @@ const keyColors: [ColorParam, string, string][] = [
 ]
 
 // The last value is the key color the picker shows while the color is mixed automatically.
-const derivedColors: [ColorParam, string, ColorParam][] = [
+const derivedColors: [ColorParam, string, ColorParam, string?][] = [
   ['borderColor', 'Borders', 'foregroundColor'],
   ['headerBackgroundColor', 'Header background', 'backgroundColor'],
   ['headerTextColor', 'Header text', 'foregroundColor'],
@@ -40,6 +40,7 @@ const derivedColors: [ColorParam, string, ColorParam][] = [
   ['selectedRowBackgroundColor', 'Selected row', 'accentColor'],
   ['selectedCellBackgroundColor', 'Selected cell', 'accentColor'],
   ['copiedBackgroundColor', 'Copy flash', 'accentColor'],
+  ['editableCellBackgroundColor', 'Editable cell', 'backgroundColor', '#c4a574'],
 ]
 
 const fonts: [string, string][] = [
@@ -167,7 +168,7 @@ export function ThemeBuilder() {
         columnDefs={[
           { field: 'name', headerName: 'Name', aggFunc: 'count' },
           { field: 'department', headerName: 'Department', rowGroup: true },
-          { field: 'role', headerName: 'Role' },
+          { field: 'role', headerName: 'Role', editable: true },
           { field: 'years', headerName: 'Years', aggFunc: 'sum' },
         ]}
         grandTotalRow="pinnedBottom"
@@ -203,7 +204,7 @@ export function ThemeBuilder() {
 
         <fieldset>
           <legend>Colors</legend>
-          {derivedColors.map(([key, label, from]) =>
+          {derivedColors.map(([key, label, from, swatch]) =>
             row(
               key,
               label,
@@ -211,7 +212,7 @@ export function ThemeBuilder() {
                 type="color"
                 aria-label={label}
                 value={hexOr(
-                  params[key] ?? params[from],
+                  params[key] ?? swatch ?? params[from],
                   keyColors.find(([name]) => name === from)![2],
                 )}
                 onChange={(event) => set(key, event.target.value)}

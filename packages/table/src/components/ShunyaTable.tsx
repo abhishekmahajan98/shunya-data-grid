@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../styles.css?inline'
@@ -17,6 +18,7 @@ import {
   resolveDataTypes,
   shareColumnWidths,
   type AggFunc,
+  type CellEditorParams,
   type ColDef,
   type ColumnInput,
   type RowClickedEvent,
@@ -88,6 +90,17 @@ export type ClipboardOptions = {
   rowSeparator?: string
 }
 
+/** Fired after an edit is kept. The row object already has the new value when `field` is set. */
+export type CellValueChangedEvent<TData> = {
+  type: 'cellValueChanged'
+  data: TData | undefined
+  field: string | undefined
+  colId: string
+  oldValue: unknown
+  newValue: unknown
+  rowIndex: number
+}
+
 export type ShunyaTableProps<TData extends RowData> = {
   rowData: TData[]
   columnDefs: ColumnInput<TData>[]
@@ -142,6 +155,10 @@ export type ShunyaTableProps<TData extends RowData> = {
   contextMenuItems?: readonly ContextMenuEntry<TData>[]
   /** Separators for a copied selection. */
   clipboard?: ClipboardOptions
+  /** One click opens an editor. A double-click opens it until this is set. A column's `singleClickEdit` wins. */
+  singleClickEdit?: boolean
+  /** Fired when an edit is kept. */
+  onCellValueChanged?: (event: CellValueChangedEvent<TData>) => void
   onRowClicked?: (event: RowClickedEvent<TData>) => void
   onRowDoubleClicked?: (event: RowClickedEvent<TData>) => void
   onRowSelected?: (event: RowSelectedEvent<TData>) => void
@@ -197,6 +214,24 @@ function numClass(column: { columnDef: object }) {
 function alignClass(column: { columnDef: object }, which: 'headerAlign' | 'cellAlign') {
   const align = (column.columnDef as { meta?: { headerAlign?: string; cellAlign?: string } }).meta?.[which]
   return align === 'left' || align === 'center' || align === 'right' ? `st-align-${align}` : ''
+}
+
+type EditMeta<TData> = {
+  editable?: boolean
+  field?: string
+  number?: boolean
+  singleClickEdit?: boolean
+  cellEditor?: (params: CellEditorParams<TData>) => ReactNode
+}
+
+function columnEdit<TData>(column: { columnDef: object }) {
+  return (column.columnDef as { meta?: EditMeta<TData> }).meta ?? {}
+}
+
+function readNumber(text: string) {
+  if (text.trim() === '') return null
+  const value = Number(text)
+  return Number.isFinite(value) ? value : text
 }
 
 function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
@@ -266,6 +301,8 @@ export function ShunyaTable<TData extends RowData>({
   cellSelection = false,
   contextMenuItems,
   clipboard,
+  singleClickEdit = false,
+  onCellValueChanged,
   onRowClicked,
   onRowDoubleClicked,
   onRowSelected,
@@ -275,6 +312,7 @@ export function ShunyaTable<TData extends RowData>({
   const selectCells = cellSelection === true || typeof cellSelection === 'object'
   const rangeCells = selectCells && (cellSelection === true || cellSelection.range !== false)
   const [menu, setMenu] = useState<OpenMenu<TData> | null>(null)
+  const [editing, setEditing] = useState<{ rowId: string; colId: string } | null>(null)
   const [copied, setCopied] = useState<{ cells: ReadonlySet<string>; rows: ReadonlySet<string> } | null>(null)
   const flashTimer = useRef(0)
   // Joined into a string so new row data only rebuilds columns when a type changes.
@@ -993,11 +1031,36 @@ export function ShunyaTable<TData extends RowData>({
                   >
                     {visibleCells.map((cell) => {
                       const columnPinned = cell.column.getIsPinned()
+                      const editInfo = columnEdit<TData>(cell.column)
+                      const canEdit = editInfo.editable === true && !row.getIsGrouped()
+                      const editingThis = editing?.rowId === row.id && editing.colId === cell.column.id
+                      const opensOnClick = editInfo.singleClickEdit ?? singleClickEdit
                       const hideAgg =
                         !groupSuppressBlankHeader &&
                         row.getIsGrouped() &&
                         groupTotalPlace(row, groupTotalRow) != null &&
                         cell.column.id !== AUTO_GROUP_COLUMN_ID
+                      function keepEdit(next: unknown) {
+                        const data = rowDataOf(row)
+                        const oldValue = cell.getValue()
+                        if (!Object.is(oldValue, next) && data && editInfo.field) {
+                          ;(data as Record<string, unknown>)[editInfo.field] = next
+                        }
+                        setEditing(null)
+                        if (Object.is(oldValue, next)) return
+                        onCellValueChanged?.({
+                          type: 'cellValueChanged',
+                          data,
+                          field: editInfo.field,
+                          colId: cell.column.id,
+                          oldValue,
+                          newValue: next,
+                          rowIndex: row.index,
+                        })
+                      }
+                      function pressedControl(target: EventTarget | null) {
+                        return target instanceof Element && Boolean(target.closest('input, textarea, button, select, a'))
+                      }
                       return (
                         <td
                           key={cell.id}
@@ -1030,6 +1093,14 @@ export function ShunyaTable<TData extends RowData>({
                                 }
                               : undefined
                           }
+                          onClick={(event) => {
+                            if (!canEdit || !opensOnClick || pressedControl(event.target)) return
+                            setEditing({ rowId: row.id, colId: cell.column.id })
+                          }}
+                          onDoubleClick={(event) => {
+                            if (!canEdit || opensOnClick || pressedControl(event.target)) return
+                            setEditing({ rowId: row.id, colId: cell.column.id })
+                          }}
                           onContextMenu={(event) => {
                             event.preventDefault()
                             const entries = contextMenuItems ?? defaultContextMenu
@@ -1066,6 +1137,7 @@ export function ShunyaTable<TData extends RowData>({
                             selected ? 'st-row-selected' : '',
                             selectCells && cell.getIsSelected() ? 'st-cell-selected' : '',
                             copied?.cells.has(cell.id) ? 'st-copied' : '',
+                            canEdit ? 'st-editable' : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -1078,7 +1150,26 @@ export function ShunyaTable<TData extends RowData>({
                                 : null),
                           }}
                         >
-                          {hideAgg ? null : <table.FlexRender cell={cell} />}
+                          {hideAgg ? null : editingThis ? (
+                            editInfo.cellEditor ? (
+                              <CustomCellEditor
+                                editor={editInfo.cellEditor}
+                                value={cell.getValue()}
+                                data={rowDataOf(row)}
+                                onCommit={keepEdit}
+                                onCancel={() => setEditing(null)}
+                              />
+                            ) : (
+                              <TextCellEditor
+                                value={cell.getValue()}
+                                number={editInfo.number === true}
+                                onCommit={keepEdit}
+                                onCancel={() => setEditing(null)}
+                              />
+                            )
+                          ) : (
+                            <table.FlexRender cell={cell} />
+                          )}
                         </td>
                       )
                     })}
@@ -1363,4 +1454,95 @@ function rowsForMode<TData extends RowData>(
   if (mode === 'currentPage') return table.getRowModel().rows
   if (mode === 'filtered') return table.getFilteredRowModel().flatRows
   return table.getCoreRowModel().flatRows
+}
+
+function TextCellEditor({
+  value,
+  number,
+  onCommit,
+  onCancel,
+}: {
+  value: unknown
+  number: boolean
+  onCommit: (value: unknown) => void
+  onCancel: () => void
+}) {
+  const cancel = useRef(false)
+  return (
+    <input
+      className="st-edit"
+      type={number ? 'number' : 'text'}
+      aria-label="Edit cell"
+      autoFocus
+      defaultValue={value == null ? '' : String(value)}
+      onMouseDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onBlur={(event) => {
+        if (cancel.current) return
+        onCommit(number ? readNumber(event.target.value) : event.target.value)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          cancel.current = true
+          onCancel()
+          return
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          event.currentTarget.blur()
+        }
+      }}
+    />
+  )
+}
+
+function CustomCellEditor<TData>({
+  editor,
+  value,
+  data,
+  onCommit,
+  onCancel,
+}: {
+  editor: (params: CellEditorParams<TData>) => ReactNode
+  value: unknown
+  data: TData | undefined
+  onCommit: (value: unknown) => void
+  onCancel: () => void
+}) {
+  const draft = useRef(value)
+  const cancel = useRef(false)
+  const [, setDraft] = useState(value)
+  return (
+    <div
+      className="st-editor"
+      onMouseDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onBlur={(event) => {
+        if (cancel.current) return
+        if (event.currentTarget.contains(event.relatedTarget as Node)) return
+        // shortcut: a popup rendered outside this cell blurs the editor and commits. Keep the popup inside the cell, or call stopEditing from the control.
+        onCommit(draft.current)
+      }}
+    >
+      {editor({
+        value: draft.current,
+        data,
+        onValueChange: (next) => {
+          draft.current = next
+          setDraft(next)
+        },
+        stopEditing: (cancelled) => {
+          if (cancelled) {
+            cancel.current = true
+            onCancel()
+            return
+          }
+          onCommit(draft.current)
+        },
+      })}
+    </div>
+  )
 }

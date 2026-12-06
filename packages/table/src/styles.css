@@ -22,6 +22,7 @@
   --_st-selected-row-background-color: var(--st-selected-row-background-color, var(--st-theme-selected-row-background-color, color-mix(in srgb, var(--_st-accent-color) 16%, var(--_st-background-color))));
   --_st-selected-cell-background-color: var(--st-selected-cell-background-color, var(--st-theme-selected-cell-background-color, color-mix(in srgb, var(--_st-accent-color) 28%, var(--_st-background-color))));
   --_st-copied-background-color: var(--st-copied-background-color, var(--st-theme-copied-background-color, color-mix(in srgb, var(--_st-accent-color) 40%, transparent)));
+  --_st-editable-cell-background-color: var(--st-editable-cell-background-color, var(--st-theme-editable-cell-background-color, color-mix(in srgb, #c4a574 28%, var(--_st-background-color))));
   --_st-font-family: var(--st-font-family, var(--st-theme-font-family, system-ui, -apple-system, "Segoe UI", sans-serif));
   --_st-font-size: var(--st-font-size, var(--st-theme-font-size, 14px));
   --_st-font-weight: var(--st-font-weight, var(--st-theme-font-weight, 400));
@@ -218,6 +219,27 @@ tbody tr:nth-child(even) > .st-td {
 
 tbody tr:hover > .st-td {
   background: var(--_st-row-hover-color);
+}
+
+tbody tr > .st-td.st-editable {
+  background: var(--_st-editable-cell-background-color);
+}
+
+.st-edit,
+.st-editor,
+.st-editor select {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.st-edit {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
 }
 
 tbody tr > .st-td.st-row-selected {

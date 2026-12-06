@@ -287,6 +287,8 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     )
   }
 
+  if (id === 'editing') return <EditingDemo key={`${id}:${section}`} section={section} />
+
   if (id === 'copying') {
     return (
       <ShunyaTable
@@ -527,6 +529,56 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
 
   return (
     <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columns} defaultColDef={quiet} />
+  )
+}
+
+function EditingDemo({ section }: { section: number }) {
+  const { grid } = useSiteTheme()
+  const [rows, setRows] = useState(() => people.map((row) => ({ ...row })))
+  const [note, setNote] = useState('Nothing edited')
+  const custom = section === 2
+  const columnDefs: ColDef<(typeof people)[number]>[] = [
+    { field: 'name', headerName: 'Name' },
+    custom
+      ? {
+          field: 'department',
+          headerName: 'Department',
+          editable: true,
+          cellEditor: ({ value, onValueChange, stopEditing }) => (
+            <select
+              autoFocus
+              aria-label="Department"
+              value={String(value ?? '')}
+              onChange={(event) => {
+                onValueChange(event.target.value)
+                stopEditing()
+              }}
+            >
+              <option value="Engineering">Engineering</option>
+              <option value="Research">Research</option>
+            </select>
+          ),
+        }
+      : { field: 'department', headerName: 'Department' },
+    { field: 'role', headerName: 'Role', editable: !custom },
+    { field: 'years', headerName: 'Years' },
+  ]
+  return (
+    <>
+      <p className="status">{note}</p>
+      <ShunyaTable
+        rowData={rows}
+        theme={grid}
+        columnDefs={columnDefs}
+        defaultColDef={quiet}
+        singleClickEdit={section === 1}
+        onCellValueChanged={({ data, field, newValue }) => {
+          if (!data || !field) return
+          setRows((current) => current.map((row) => (row.id === data.id ? { ...row, [field]: newValue } : row)))
+          setNote(`${data.name}: ${field} is ${String(newValue)}`)
+        }}
+      />
+    </>
   )
 }
 
