@@ -10,7 +10,7 @@ importers:
 
   apps/shunya-grid-webapp:
     dependencies:
-      '@shunya/table':
+      '@shunya/data-grid':
         specifier: workspace:*
         version: link:../../packages/table
       prism-react-renderer:

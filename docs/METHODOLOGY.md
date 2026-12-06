@@ -1,6 +1,6 @@
 # Shunya Grid — Methodology
 
-How we build `@shunya/table` incrementally, and how TanStack Table fits in.
+How we build `@shunya/data-grid` incrementally, and how TanStack Table fits in.
 
 ---
 

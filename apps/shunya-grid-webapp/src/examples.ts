@@ -4,9 +4,9 @@ export const examples = [
     name: 'Getting started',
     title: 'Getting started',
     install: {
-      text: 'The package is @shunya/table. It needs React 18 or newer.',
-      code: `pnpm add @shunya/table
-npm install @shunya/table`,
+      text: 'The package is @shunya/data-grid. It needs React 18 or newer.',
+      code: `pnpm add @shunya/data-grid
+npm install @shunya/data-grid`,
     },
     license: {
       hook: 'This is where a paid grid would stop you and ask for a license key.',
@@ -22,7 +22,7 @@ npm install @shunya/table`,
       'flex: 1 on defaultColDef shares the width.',
       'The grids on this site use the theme in the top bar.',
     ],
-    code: `import { ShunyaTable } from '@shunya/table'
+    code: `import { ShunyaTable } from '@shunya/data-grid'
 
 const people = [
   { id: '1', name: 'Ada Lovelace', department: 'Engineering', role: 'Lead', years: 8 },
@@ -1242,7 +1242,7 @@ const columnDefs = [
       {
         title: 'Pick a theme',
         text: 'themeJamuni is jamun purple: plum-black, with a lighter plum accent. themePrakash is the plain light theme, with a plum accent. themeRatri is neutral black, with a light accent. This grid passes themeJamuni. Click rows to see the selection color.',
-        code: `import { ShunyaTable, themeJamuni } from '@shunya/table'
+        code: `import { ShunyaTable, themeJamuni } from '@shunya/data-grid'
 
 const columnDefs = [
   { field: 'name', headerName: 'Name' },
@@ -1281,7 +1281,7 @@ const green = themePrakash.withParams({ accentColor: '#15803d' })
       {
         title: 'Three colors',
         text: 'backgroundColor, foregroundColor, and accentColor are enough. Every other color is mixed from them. The commented lines are the defaults.',
-        code: `import { createTheme } from '@shunya/table'
+        code: `import { createTheme } from '@shunya/data-grid'
 
 // The three colors are enough. The commented lines are each default.
 export const myTheme = createTheme({
@@ -1343,7 +1343,7 @@ const columnDefs = [
     title: 'Theme builder',
     text: 'Name your theme, pick colors, type, and borders, and check the grid as you go. Export saves a .theme.json file. Import loads one you saved so you can keep editing.',
     code: `// A .theme.json file is plain data, so it works in JavaScript, TypeScript, and Node.
-import { ShunyaTable, loadTheme } from '@shunya/table'
+import { ShunyaTable, loadTheme } from '@shunya/data-grid'
 import myThemeFile from './my-theme.theme.json'
 
 const myTheme = loadTheme(myThemeFile)

@@ -8,7 +8,7 @@ import {
   themeJamuni,
   type ColorParam,
   type ThemeParams,
-} from '@shunya/table'
+} from '@shunya/data-grid'
 import { CodeBlock } from './CodeBlock'
 import { people } from './data'
 

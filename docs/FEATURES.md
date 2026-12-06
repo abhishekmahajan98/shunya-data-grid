@@ -1,6 +1,6 @@
 # Shunya Grid — Feature Set
 
-North-star document for everything `@shunya/table` will support in v1.
+North-star document for everything `@shunya/data-grid` will support in v1.
 
 **Status key:** `pending` | `in-progress` | `done`
 
@@ -201,7 +201,7 @@ C1, C2 (core)
 ## Public API (target, Step 19)
 
 ```tsx
-import { ShunyaTable, type ColDef } from '@shunya/table'
+import { ShunyaTable, type ColDef } from '@shunya/data-grid'
 
 const columnDefs: ColDef<Person>[] = [
   { field: 'name', headerName: 'Name' },
