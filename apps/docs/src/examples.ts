@@ -353,25 +353,6 @@ const columnDefs = [
     ],
   },
   {
-    id: 'compact',
-    name: 'Compact',
-    title: 'Compact',
-    text: 'compact tightens the padding and margins in the rows, the header, and the menus. Text and icons stay the same size. Leave it off for the normal density. This grid takes the theme from the top bar.',
-    code: `const columnDefs = [
-  { field: 'name', headerName: 'Name' },
-  { field: 'department', headerName: 'Department' },
-  { field: 'role', headerName: 'Role' },
-  { field: 'years', headerName: 'Years' },
-]
-
-<ShunyaTable
-  compact
-  rowData={people}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1 }}
-/>`,
-  },
-  {
     id: 'selection',
     name: 'Selecting rows',
     title: 'Selecting rows',
@@ -505,11 +486,11 @@ const [names, setNames] = useState('No rows selected')
     id: 'grouping',
     name: 'Grouping rows',
     title: 'Grouping rows',
-    text: 'Group rows by one column. Add a count or a sum after that.',
+    text: 'Group rows by one column, or by several. The first group is the outer one. Add a count or a sum after that.',
     sections: [
       {
         title: 'Group by a column',
-        text: 'Department is grouped. The chevron opens the people in that group.',
+        text: 'Department is grouped. The chevron opens the people in that group. Years is a number, so the group shows the total and the header reads sum (Years). Group row weight in the theme builder bolds these rows.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department', rowGroup: true },
@@ -525,7 +506,7 @@ const [names, setNames] = useState('No rows selected')
       },
       {
         title: 'Count and sum',
-        text: 'aggFunc adds a value on the group row. Name shows how many people are in the group. Years shows their total.',
+        text: 'aggFunc is sum, min, max, count, mean, median, mode, first, last, or none. none leaves the column alone, including a number column that would otherwise be summed. The header reads count (Name) and sum (Years). headerValueGetter replaces that text.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name', aggFunc: 'count' },
   { field: 'department', headerName: 'Department', rowGroup: true },
@@ -536,6 +517,105 @@ const [names, setNames] = useState('No rows selected')
 <ShunyaTable
   rowData={people}
   columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'Group by two columns',
+        text: 'Department is the outer group. Open it and Role is the group inside. rowGroupIndex sets that order. The column menu can add another group too.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department', rowGroup: true, rowGroupIndex: 0 },
+  { field: 'role', headerName: 'Role', rowGroup: true, rowGroupIndex: 1 },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'Your own function',
+        text: 'Put a function on the table as aggFuncs and name it from the column. Or set aggFunc to the function itself. values is the cells in the group. A group that contains groups passes each inner result. headerValueGetter replaces spread (Years).',
+        code: `const spread = ({ values }) => {
+  const numbers = values.filter((value) => typeof value === 'number')
+  if (numbers.length === 0) return null
+  return Math.max(...numbers) - Math.min(...numbers)
+}
+
+const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department', rowGroup: true },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years', aggFunc: 'spread', headerValueGetter: () => 'Spread' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  aggFuncs={{ spread }}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+    ],
+  },
+  {
+    id: 'totals',
+    name: 'Total rows',
+    title: 'Total rows',
+    text: 'A grand total is one row of each column\'s aggFunc across every row. A group total is that same row inside an open group. A column with no aggFunc stays blank. The group column says Total.',
+    sections: [
+      {
+        title: 'Grand total',
+        text: 'pinnedBottom stays under the rows. bottom is the last row and scrolls with them. top and pinnedTop sit above the rows. alwaysShowGrandTotalRow keeps the row when the grid is empty.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name', aggFunc: 'count' },
+  { field: 'department', headerName: 'Department', rowGroup: true },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  grandTotalRow="pinnedBottom"
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'The word on the total',
+        text: 'totalValueGetter replaces Total. The grand total is level -1. The theme builder sets the row: Total row background, Total row text, Total row weight, and Grand total line (footerBackgroundColor, footerTextColor, totalRowFontWeight, grandTotalRowBorder).',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name', aggFunc: 'count' },
+  { field: 'department', headerName: 'Department', rowGroup: true },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  grandTotalRow="pinnedBottom"
+  totalValueGetter={({ level }) => (level < 0 ? 'Grand Total' : 'Total')}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'Inside each group',
+        text: 'groupTotalRow="bottom" adds the total when the group is open, and the group row hides those values. groupSuppressBlankHeader keeps them on the group row as well. top puts the total first inside the group. A function can return a position for some groups only. It uses the same colors as the grand total.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name', aggFunc: 'count' },
+  { field: 'department', headerName: 'Department', rowGroup: true },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  groupTotalRow="bottom"
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
 />`,
       },
@@ -676,9 +756,14 @@ export const myTheme = createTheme({
   // selectedCellBackgroundColor: { ref: 'accentColor', mix: 0.28, onto: 'backgroundColor' },
   // fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
   // fontSize: 14,
+  // fontWeight: 400,
   // headerFontSize: 14,
   // headerFontWeight: 600,
+  // groupRowFontWeight: 400,
+  // totalRowFontWeight: 600,
   // spacing: 8,
+  // headerSpacing: 8,
+  // cellSpacing: 8,
   // borderRadius: 8,
   // wrapperBorder: true,
   // rowBorder: true,
@@ -734,7 +819,7 @@ const columnDefs = [
 />
 
 // A loaded theme takes withParams like any other.
-const compact = myTheme.withParams({ spacing: 5 })
+const dense = myTheme.withParams({ headerSpacing: 4, cellSpacing: 5 })
 
 // TypeScript: turn on "resolveJsonModule" (Vite and Next.js set it already).
 // Node without a bundler:
@@ -753,7 +838,7 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'compact', 'selection', 'cells', 'menu', 'grouping'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'selection', 'cells', 'menu', 'grouping', 'totals'] },
   { label: 'Columns', ids: ['columns', 'types'] },
   { label: 'Themes', ids: ['themes', 'builder'] },
 ]

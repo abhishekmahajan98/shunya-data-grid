@@ -39,14 +39,6 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 <ShunyaTable rowData={people} columnDefs={columnDefs} height="40vh" />
 ```
 
-## Compact
-
-`compact` tightens the padding and margins in the rows, the header, and the menus. Text and icons stay the same size.
-
-```tsx
-<ShunyaTable rowData={people} columnDefs={columnDefs} compact />
-```
-
 ## Copying
 
 Highlight the letters in a cell and copy them as usual. Right-click a cell for Copy cell and Copy row, which copy the text the cell shows. Pass `contextMenuItems` and that list is the whole menu. Include `'copyCell'` and `'copyRow'` to keep those. A custom action receives the row and cell under the pointer. `cellSelection` is ignored when `rowSelection` is set, so a grid selects rows or cells.
@@ -66,7 +58,7 @@ Highlight the letters in a cell and copy them as usual. Right-click a cell for C
 
 ## Themes
 
-Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
+Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. `spacing` sets the menus and the default padding. `headerSpacing` is the header. `cellSpacing` is the body and the total rows. Each follows `spacing` when unset. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.
 
 ## Styling the menus
 

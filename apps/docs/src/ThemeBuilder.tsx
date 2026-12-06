@@ -10,7 +10,7 @@ import {
   type ThemeParams,
 } from '@shunya/table'
 import { CodeBlock } from './CodeBlock'
-import { columns, people } from './data'
+import { people } from './data'
 
 type Params = Partial<ThemeParams>
 
@@ -31,6 +31,8 @@ const derivedColors: [ColorParam, string, ColorParam][] = [
   ['borderColor', 'Borders', 'foregroundColor'],
   ['headerBackgroundColor', 'Header background', 'backgroundColor'],
   ['headerTextColor', 'Header text', 'foregroundColor'],
+  ['footerBackgroundColor', 'Total row background', 'backgroundColor'],
+  ['footerTextColor', 'Total row text', 'foregroundColor'],
   ['cellTextColor', 'Cell text', 'foregroundColor'],
   ['mutedTextColor', 'Muted text', 'foregroundColor'],
   ['oddRowBackgroundColor', 'Striped rows', 'backgroundColor'],
@@ -48,9 +50,14 @@ const fonts: [string, string][] = [
 
 const sizes: [keyof ThemeParams, string, number, number, number][] = [
   ['fontSize', 'Font size', 11, 18, 14],
+  ['fontWeight', 'Text weight', 400, 800, 400],
   ['headerFontSize', 'Header font size', 11, 18, 14],
   ['headerFontWeight', 'Header weight', 400, 800, 600],
+  ['groupRowFontWeight', 'Group row weight', 400, 800, 400],
+  ['totalRowFontWeight', 'Total row weight', 400, 800, 600],
   ['spacing', 'Spacing', 4, 14, 8],
+  ['headerSpacing', 'Header spacing', 4, 14, 8],
+  ['cellSpacing', 'Row spacing', 4, 14, 8],
   ['borderRadius', 'Corner radius', 0, 20, 8],
 ]
 
@@ -58,6 +65,7 @@ const borders: [keyof ThemeParams, string, boolean][] = [
   ['wrapperBorder', 'Outer border', true],
   ['rowBorder', 'Row lines', true],
   ['columnBorder', 'Column lines', false],
+  ['grandTotalRowBorder', 'Grand total line', true],
 ]
 
 function hexOr(value: unknown, fallback: string) {
@@ -155,7 +163,13 @@ export function ThemeBuilder() {
 
       <ShunyaTable
         rowData={people}
-        columnDefs={columns}
+        columnDefs={[
+          { field: 'name', headerName: 'Name', aggFunc: 'count' },
+          { field: 'department', headerName: 'Department', rowGroup: true },
+          { field: 'role', headerName: 'Role' },
+          { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+        ]}
+        grandTotalRow="pinnedBottom"
         theme={createTheme(params)}
         quickFilter
         defaultColDef={{ flex: 1 }}
@@ -235,7 +249,7 @@ export function ThemeBuilder() {
                   aria-label={label}
                   min={min}
                   max={max}
-                  step={key === 'headerFontWeight' ? 100 : 1}
+                  step={key.endsWith('FontWeight') ? 100 : 1}
                   value={value}
                   onChange={(event) => set(key, Number(event.target.value))}
                 />

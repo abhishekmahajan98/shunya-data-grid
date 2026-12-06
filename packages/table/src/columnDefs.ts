@@ -41,8 +41,31 @@ export type ColDef<TData> = {
   resizable?: boolean
   hide?: boolean
   pinned?: 'left' | 'right' | null
+  /** Group by this column. Several columns nest. `rowGroupIndex` sets the order, outer group first. */
   rowGroup?: boolean
-  aggFunc?: 'sum' | 'count'
+  rowGroupIndex?: number
+  /**
+   * `sum`, `min`, `max`, `count`, `mean`, `median`, `mode`, `first`, `last`, or `none`.
+   * `none` leaves the column alone. A number column is otherwise summed while rows are grouped.
+   * A function receives `{ values }`: the cells in the group, or each inner group's result when this group contains groups.
+   * A string that is not a built-in name looks up `aggFuncs` on the table.
+   * The header becomes `sum (Years)`. `headerValueGetter` replaces that.
+   */
+  aggFunc?:
+    | 'sum'
+    | 'min'
+    | 'max'
+    | 'count'
+    | 'mean'
+    | 'median'
+    | 'mode'
+    | 'first'
+    | 'last'
+    | 'none'
+    | AggFunc
+    | (string & {})
+  /** Replaces the header `sum (Years)`. */
+  headerValueGetter?: (params: { aggFunc: string; headerName: string }) => string
   /**
    * `'text'`, `'number'`, `'boolean'`, `'date'`, `'dateString'`, `'object'`, or a key of
    * `dataTypeDefinitions`. Inferred from the first non-empty value when unset and the
@@ -59,6 +82,14 @@ export type ColDef<TData> = {
     node: RowNode<TData>
   }) => ReactNode
 }
+
+/** Arguments for a custom aggregation. */
+export type AggFuncParams<TValue = unknown> = {
+  values: TValue[]
+}
+
+/** Returns the value to show for one group. */
+export type AggFunc<TValue = unknown> = (params: AggFuncParams<TValue>) => unknown
 
 export type RowClickedEvent<TData> = {
   type: 'rowClicked' | 'rowDoubleClicked'
@@ -96,11 +127,12 @@ export function createColumns<TData extends RowData>(
   defaultColDef?: Partial<ColDef<TData>>,
   dataTypes: string[] = [],
   definitions?: DataTypeDefinitions<TData>,
+  aggFuncs?: Record<string, AggFunc>,
 ) {
   const columnVisibility: Record<string, boolean> = {}
   const start: string[] = []
   const end: string[] = []
-  const grouping: string[] = []
+  const grouping: { id: string; order: number }[] = []
   const flex: Record<string, number> = {}
 
   const columns = columnDefs.map((raw, index) => {
@@ -109,17 +141,42 @@ export function createColumns<TData extends RowData>(
     if (def.hide) columnVisibility[id] = false
     if (def.pinned === 'left') start.push(id)
     if (def.pinned === 'right') end.push(id)
-    if (def.rowGroup) grouping.push(id)
+    if (def.rowGroup) grouping.push({ id, order: def.rowGroupIndex ?? index })
     if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
-    return toColumn(def, id, dataTypes[index] ?? '', definitions)
+    return toColumn(def, id, dataTypes[index] ?? '', definitions, aggFuncs)
   })
 
   return {
     columns,
     columnVisibility,
     columnPinning: { start, end },
-    grouping,
+    grouping: grouping.sort((a, b) => a.order - b.order).map((item) => item.id),
     flex,
+  }
+}
+
+function columnHeader<TData>(def: ColDef<TData>, id: string) {
+  const headerName = def.headerName ?? (def.field == null ? id : String(def.field))
+  if (def.aggFunc == null || def.aggFunc === 'none') return headerName
+  const aggFunc = typeof def.aggFunc === 'string' ? def.aggFunc : def.aggFunc.name || 'agg'
+  if (def.headerValueGetter) return def.headerValueGetter({ aggFunc, headerName })
+  return `${aggFunc} (${headerName})`
+}
+
+function aggregationOf(aggFunc: NonNullable<ColDef<unknown>['aggFunc']>, aggFuncs?: Record<string, AggFunc>) {
+  const fn = typeof aggFunc === 'function' ? aggFunc : aggFuncs?.[aggFunc]
+  if (!fn) return aggFunc
+  // Inner groups pass their own results, so a sum of groups stays a sum.
+  return {
+    aggregate: ({
+      rows,
+      subRows,
+      getValue,
+    }: {
+      rows: readonly unknown[]
+      subRows?: readonly unknown[]
+      getValue: (row: unknown) => unknown
+    }) => fn({ values: (subRows?.length ? subRows : rows).map((row) => getValue(row)) }),
   }
 }
 
@@ -128,6 +185,7 @@ function toColumn<TData extends RowData>(
   id: string,
   dataType: string,
   definitions: DataTypeDefinitions<TData> | undefined,
+  aggFuncs: Record<string, AggFunc> | undefined,
 ): ColumnDef<ShunyaFeatures, TData> {
   const behavior = columnBehavior(dataType, definitions, def.valueFormatter, def.filter, def.filterParams)
   const typed = behavior.base ? behavior : undefined
@@ -139,7 +197,7 @@ function toColumn<TData extends RowData>(
     ...(behavior.filterFn
       ? { filterFn: behavior.filterFn, filterType: behavior.filterType, filterParams: def.filterParams }
       : {}),
-    header: def.headerName ?? (def.field == null ? id : String(def.field)),
+    header: columnHeader(def, id),
     enableSorting: def.sortable !== false,
     enableColumnFilter: def.filter !== false,
     enableGlobalFilter: def.filter !== false,
@@ -150,15 +208,11 @@ function toColumn<TData extends RowData>(
     ...(def.flex != null && def.flex > 0 ? {} : def.width == null ? {} : { size: def.width }),
     ...(def.minWidth == null ? {} : { minSize: def.minWidth }),
     ...(def.maxWidth == null ? {} : { maxSize: def.maxWidth }),
-    ...(def.aggFunc
-      ? {
-          aggregationFn: def.aggFunc,
-          footer: ({ column }: { column: { getAggregationValue: () => unknown } }) => {
-            const value = column.getAggregationValue()
-            return value == null ? '' : String(value)
-          },
-        }
-      : {}),
+    ...(def.aggFunc === 'none'
+      ? { aggregationFn: undefined }
+      : def.aggFunc
+        ? { aggregationFn: aggregationOf(def.aggFunc, aggFuncs) }
+        : {}),
     ...(def.valueGetter
       ? { accessorFn: (row: TData) => def.valueGetter!({ data: row }) }
       : def.field

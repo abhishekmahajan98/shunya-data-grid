@@ -14,7 +14,13 @@ export function createAutoGroupColumn<TData extends RowData>(): ColumnDef<
 > {
   return {
     id: AUTO_GROUP_COLUMN_ID,
-    header: 'Group',
+    header: ({ table }) => {
+      const labels = table.store.state.grouping.map((id) => {
+        const name = table.getColumn(id)?.columnDef.header
+        return typeof name === 'string' ? name : id
+      })
+      return labels.length ? labels.join(' / ') : 'Group'
+    },
     cell: ({ row }) => <GroupCell row={row} />,
     enableSorting: false,
     enableColumnFilter: false,
@@ -34,7 +40,8 @@ function GroupCell<TData extends RowData>({ row }: { row: Row<ShunyaFeatures, TD
 
   const open = row.getIsExpanded()
   const value = row.groupingValue
-  const count = row.getLeafRows().length
+  // getLeafRows also includes the group rows between levels.
+  const count = row.getLeafRows().filter((item) => !item.getIsGrouped()).length
 
   return (
     <div className="st-group" style={{ paddingLeft: row.depth * 16 }}>

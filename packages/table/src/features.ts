@@ -1,6 +1,13 @@
 import {
   aggregationFn_count,
+  aggregationFn_first,
+  aggregationFn_last,
+  aggregationFn_max,
+  aggregationFn_mean,
+  aggregationFn_median,
+  aggregationFn_min,
   aggregationFn_sum,
+  constructAggregationFn,
   cellSelectionFeature,
   columnFacetingFeature,
   columnFilteringFeature,
@@ -30,24 +37,26 @@ import {
   tableFeatures,
 } from '@tanstack/react-table'
 
-/**
- * Shunya table features — grows one step at a time.
- *
- * Step 2: core only
- * Step 3: + rowSortingFeature, sortedRowModel
- * Step 4: + columnFilteringFeature, filteredRowModel
- * Step 5: + rowPaginationFeature, paginatedRowModel
- * Step 6: + rowSelectionFeature
- * Step 7: + columnVisibilityFeature
- * Step 8: + globalFilteringFeature
- * Step 9: + columnFacetingFeature and faceted row models
- * Step 10: + columnSizingFeature, columnResizingFeature
- * Step 11: + columnPinningFeature, rowPinningFeature
- * Step 12: + columnOrderingFeature
- * Step 13: + columnGroupingFeature, rowAggregationFeature
- * Step 14: + rowExpandingFeature
- * Step 15: + cellSelectionFeature
- */
+/** Most common value. Ties keep the first one. Empty cells are skipped. */
+const aggregationFn_mode = constructAggregationFn({
+  aggregate: ({ rows, getValue }) => {
+    let best: unknown
+    let bestCount = 0
+    const counts = new Map<unknown, number>()
+    for (let i = 0; i < rows.length; i++) {
+      const value = getValue(rows[i])
+      if (value == null) continue
+      const count = (counts.get(value) ?? 0) + 1
+      counts.set(value, count)
+      if (count > bestCount) {
+        best = value
+        bestCount = count
+      }
+    }
+    return best
+  },
+})
+
 export const shunyaFeatures = tableFeatures({
   cellSelectionFeature,
   columnFacetingFeature,
@@ -75,7 +84,17 @@ export const shunyaFeatures = tableFeatures({
   paginatedRowModel: createPaginatedRowModel(),
   filterFns: { includesString: filterFn_includesString },
   sortFns: { alphanumeric: sortFn_alphanumeric },
-  aggregationFns: { count: aggregationFn_count, sum: aggregationFn_sum },
+  aggregationFns: {
+    count: aggregationFn_count,
+    first: aggregationFn_first,
+    last: aggregationFn_last,
+    max: aggregationFn_max,
+    mean: aggregationFn_mean,
+    median: aggregationFn_median,
+    min: aggregationFn_min,
+    mode: aggregationFn_mode,
+    sum: aggregationFn_sum,
+  },
 })
 
 export type ShunyaFeatures = typeof shunyaFeatures

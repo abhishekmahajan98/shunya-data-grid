@@ -7,6 +7,8 @@ export type ColorParam =
   | 'borderColor'
   | 'headerBackgroundColor'
   | 'headerTextColor'
+  | 'footerBackgroundColor'
+  | 'footerTextColor'
   | 'cellTextColor'
   | 'mutedTextColor'
   | 'oddRowBackgroundColor'
@@ -29,14 +31,25 @@ export type BorderValue = boolean | string
 export type ThemeParams = { [K in ColorParam]: ColorValue } & {
   fontFamily: string
   fontSize: LengthValue
+  fontWeight: number | string
   headerFontSize: LengthValue
   headerFontWeight: number | string
-  /** Base unit for padding. Cell padding is 1.25× vertical and 1.5× horizontal. */
+  /** Weight of a grouped row. Defaults to the text weight. */
+  groupRowFontWeight: number | string
+  /** Weight of grand total and group total rows. Defaults to the header weight. */
+  totalRowFontWeight: number | string
+  /** Base unit for padding. Menus and toolbars use this. Header and row padding follow it until set. */
   spacing: LengthValue
+  /** Header cell padding. Follows `spacing` when unset. */
+  headerSpacing: LengthValue
+  /** Body and total row padding. Follows `spacing` when unset. */
+  cellSpacing: LengthValue
   borderRadius: LengthValue
   wrapperBorder: BorderValue
   rowBorder: BorderValue
   columnBorder: BorderValue
+  /** The line between the grand total row and the data. */
+  grandTotalRowBorder: BorderValue
   /** Native controls (checkboxes, selects, scrollbars) follow this. Inferred from a hex `backgroundColor` when unset. */
   browserColorScheme: 'light' | 'dark'
 }
@@ -64,7 +77,7 @@ function toCss(name: keyof ThemeParams, value: ThemeParams[keyof ThemeParams]): 
   if (name.endsWith('Border') && typeof value === 'boolean') {
     return value ? '1px solid var(--_st-border-color)' : 'none'
   }
-  if (typeof value === 'number' && name !== 'headerFontWeight') return `${value}px`
+  if (typeof value === 'number' && !name.toLowerCase().endsWith('fontweight')) return `${value}px`
   return String(value)
 }
 
@@ -106,10 +119,10 @@ export function createTheme(params: Partial<ThemeParams> = {}): Theme {
 
 const paramNames = new Set<string>([
   'backgroundColor', 'foregroundColor', 'accentColor', 'borderColor', 'headerBackgroundColor',
-  'headerTextColor', 'cellTextColor', 'mutedTextColor', 'oddRowBackgroundColor', 'rowHoverColor',
+  'headerTextColor', 'footerBackgroundColor', 'footerTextColor', 'cellTextColor', 'mutedTextColor', 'oddRowBackgroundColor', 'rowHoverColor',
   'selectedRowBackgroundColor', 'selectedCellBackgroundColor', 'fontFamily', 'fontSize',
-  'headerFontSize', 'headerFontWeight', 'spacing', 'borderRadius', 'wrapperBorder', 'rowBorder',
-  'columnBorder', 'browserColorScheme',
+  'headerFontSize', 'headerFontWeight', 'fontWeight', 'groupRowFontWeight', 'totalRowFontWeight', 'spacing', 'headerSpacing', 'cellSpacing', 'borderRadius', 'wrapperBorder', 'rowBorder',
+  'columnBorder', 'grandTotalRowBorder', 'browserColorScheme',
 ] satisfies (keyof ThemeParams)[])
 
 /** The shape of a `.theme.json` file from the theme builder. */

@@ -201,19 +201,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     return <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columnDefs} defaultColDef={quiet} />
   }
 
-  if (id === 'compact') {
-    return (
-      <ShunyaTable
-        key={id}
-        compact
-        rowData={people}
-        theme={grid}
-        columnDefs={columns}
-        defaultColDef={{ flex: 1 }}
-      />
-    )
-  }
-
   if (id === 'pagination') {
     if (section === 1) {
       const rows: Mathematician[] = Array.from({ length: 400 }, (_, index) => ({
@@ -297,26 +284,67 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     )
   }
 
+  if (id === 'totals') {
+    const columnDefs: ColDef<Person>[] = [
+      { field: 'name', headerName: 'Name', aggFunc: 'count' },
+      { field: 'department', headerName: 'Department', rowGroup: true },
+      { field: 'role', headerName: 'Role' },
+      { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+    ]
+    return (
+      <ShunyaTable
+        key={id}
+        rowData={people}
+        theme={grid}
+        columnDefs={columnDefs}
+        grandTotalRow={section === 2 ? undefined : 'pinnedBottom'}
+        totalValueGetter={section === 1 ? ({ level }) => (level < 0 ? 'Grand Total' : 'Total') : undefined}
+        groupTotalRow={section === 2 ? 'bottom' : undefined}
+        defaultColDef={{ filter: false, resizable: false, flex: 1 }}
+      />
+    )
+  }
+
   if (id === 'grouping') {
+    const spread = ({ values }: { values: unknown[] }) => {
+      const numbers = values.filter((value): value is number => typeof value === 'number')
+      if (numbers.length === 0) return null
+      return Math.max(...numbers) - Math.min(...numbers)
+    }
     const columnDefs: ColDef<Person>[] =
-      section === 0
+      section === 3
         ? [
             { field: 'name', headerName: 'Name' },
             { field: 'department', headerName: 'Department', rowGroup: true },
             { field: 'role', headerName: 'Role' },
+            { field: 'years', headerName: 'Years', aggFunc: 'spread', headerValueGetter: () => 'Spread' },
+          ]
+        : section === 2
+        ? [
+            { field: 'name', headerName: 'Name' },
+            { field: 'department', headerName: 'Department', rowGroup: true, rowGroupIndex: 0 },
+            { field: 'role', headerName: 'Role', rowGroup: true, rowGroupIndex: 1 },
             { field: 'years', headerName: 'Years' },
           ]
-        : [
-            { field: 'name', headerName: 'Name', aggFunc: 'count' },
-            { field: 'department', headerName: 'Department', rowGroup: true },
-            { field: 'role', headerName: 'Role' },
-            { field: 'years', headerName: 'Years', aggFunc: 'sum' },
-          ]
+        : section === 0
+          ? [
+              { field: 'name', headerName: 'Name' },
+              { field: 'department', headerName: 'Department', rowGroup: true },
+              { field: 'role', headerName: 'Role' },
+              { field: 'years', headerName: 'Years' },
+            ]
+          : [
+              { field: 'name', headerName: 'Name', aggFunc: 'count' },
+              { field: 'department', headerName: 'Department', rowGroup: true },
+              { field: 'role', headerName: 'Role' },
+              { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+            ]
     return (
       <ShunyaTable
         key={id}
         rowData={people} theme={grid}
         columnDefs={columnDefs}
+        aggFuncs={section === 3 ? { spread } : undefined}
         defaultColDef={{ filter: false, resizable: false, flex: 1 }}
       />
     )

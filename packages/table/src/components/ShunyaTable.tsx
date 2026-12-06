@@ -7,6 +7,7 @@ import {
   createColumns,
   resolveDataTypes,
   shareColumnWidths,
+  type AggFunc,
   type ColDef,
   type RowClickedEvent,
 } from '../columnDefs'
@@ -70,6 +71,27 @@ export type ShunyaTableProps<TData extends RowData> = {
   defaultColDef?: Partial<ColDef<TData>>
   /** Custom data types for `cellDataType`, such as `currency` or `percentage`. */
   dataTypeDefinitions?: DataTypeDefinitions<TData>
+  /** Named aggregations. A column uses one with `aggFunc: 'name'`. */
+  aggFuncs?: Record<string, AggFunc>
+  /**
+   * One row of each column's `aggFunc` across every row.
+   * `top` and `bottom` scroll with the rows. `pinnedTop` and `pinnedBottom` stay put.
+   */
+  grandTotalRow?: 'top' | 'bottom' | 'pinnedTop' | 'pinnedBottom'
+  /** Keep the grand total when every row is filtered out. */
+  alwaysShowGrandTotalRow?: boolean
+  /**
+   * A total row inside each open group, at the top or bottom of that group.
+   * A function can return a position for some groups and nothing for the rest.
+   */
+  groupTotalRow?:
+    | 'top'
+    | 'bottom'
+    | ((params: { key: unknown; level: number }) => 'top' | 'bottom' | undefined)
+  /** Keep the aggregate on the group row when that group also has a total row. */
+  groupSuppressBlankHeader?: boolean
+  /** Replaces the word Total. The grand total is `level` -1. */
+  totalValueGetter?: (params: { level: number; value: unknown }) => string
   getRowId?: (params: { data: TData }) => string
   rowSelection?: RowSelectionOptions<TData>
   /** `themePrakash` unless set. Build your own with `createTheme` or `theme.withParams`. */
@@ -81,8 +103,6 @@ export type ShunyaTableProps<TData extends RowData> = {
   height?: number | string
   /** Draw every row. A grid with `height` otherwise draws only the rows in view. */
   suppressRowVirtualization?: boolean
-  /** Tighter rows, header, and menus. Text and icons stay the same size. */
-  compact?: boolean
   /** Search box above the grid. */
   quickFilter?: boolean
   /** Checkbox list for showing and hiding columns. */
@@ -99,6 +119,19 @@ export type ShunyaTableProps<TData extends RowData> = {
   onRowSelected?: (event: RowSelectedEvent<TData>) => void
   onSelectionChanged?: (event: SelectionChangedEvent<TData>) => void
   onGridReady?: (event: GridReadyEvent<TData>) => void
+}
+
+function shownHeader(
+  column: { columnDef: { header?: unknown; aggregationFn?: unknown; cellDataType?: string } },
+  grouped: boolean,
+) {
+  const header = column.columnDef.header
+  if (typeof header !== 'string') return null
+  // A number column is summed on its own. Say so while groups are open.
+  if (grouped && column.columnDef.aggregationFn === 'auto' && column.columnDef.cellDataType === 'number') {
+    return `sum (${header})`
+  }
+  return header
 }
 
 function sortIndicator(sorted: false | 'asc' | 'desc') {
@@ -137,6 +170,42 @@ function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
   return row.getIsGrouped() ? undefined : row.original
 }
 
+function groupTotalPlace<TData extends RowData>(
+  row: Row<ShunyaFeatures, TData>,
+  groupTotalRow: ShunyaTableProps<TData>['groupTotalRow'],
+) {
+  if (groupTotalRow == null || !row.getIsGrouped() || !row.getIsExpanded()) return
+  if (typeof groupTotalRow === 'function') {
+    return groupTotalRow({ key: row.groupingValue, level: row.depth })
+  }
+  return groupTotalRow
+}
+
+/** Group totals sit inside the rows we draw. A windowed grid skips them. */
+function withGroupTotals<TData extends RowData>(
+  rows: Row<ShunyaFeatures, TData>[],
+  groupTotalRow: ShunyaTableProps<TData>['groupTotalRow'],
+) {
+  if (groupTotalRow == null) return rows.map((row) => ({ key: row.id, row }))
+  const out: Array<{ key: string; row: Row<ShunyaFeatures, TData> } | { key: string; total: Row<ShunyaFeatures, TData> }> = []
+  const walk = (index: number): number => {
+    const row = rows[index]
+    if (!row) return index
+    const place = groupTotalPlace(row, groupTotalRow)
+    if (place === 'top') out.push({ key: `${row.id}:total`, total: row })
+    out.push({ key: row.id, row })
+    let next = index + 1
+    if (row.getIsGrouped() && row.getIsExpanded()) {
+      while (next < rows.length && rows[next]!.depth > row.depth) next = walk(next)
+      if (place === 'bottom') out.push({ key: `${row.id}:total`, total: row })
+    }
+    return next
+  }
+  let index = 0
+  while (index < rows.length) index = walk(index)
+  return out
+}
+
 /**
  * The table an app renders. Row selection is off until `rowSelection` is set.
  * The grid highlights selected rows. A project draws its own checkbox from the api.
@@ -146,6 +215,12 @@ export function ShunyaTable<TData extends RowData>({
   columnDefs,
   defaultColDef,
   dataTypeDefinitions,
+  aggFuncs,
+  grandTotalRow,
+  alwaysShowGrandTotalRow = false,
+  groupTotalRow,
+  groupSuppressBlankHeader = false,
+  totalValueGetter,
   getRowId,
   rowSelection,
   theme = themePrakash,
@@ -153,7 +228,6 @@ export function ShunyaTable<TData extends RowData>({
   paginationPageSize = 10,
   height,
   suppressRowVirtualization = false,
-  compact = false,
   quickFilter = false,
   columnPanel = false,
   cellSelection = false,
@@ -170,8 +244,8 @@ export function ShunyaTable<TData extends RowData>({
   // Joined into a string so new row data only rebuilds columns when a type changes.
   const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
   const prepared = useMemo(
-    () => createColumns(columnDefs, defaultColDef, dataTypesKey.split('\0'), dataTypeDefinitions),
-    [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions],
+    () => createColumns(columnDefs, defaultColDef, dataTypesKey.split('\0'), dataTypeDefinitions, aggFuncs),
+    [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions, aggFuncs],
   )
   const columns = useMemo(
     () => [createAutoGroupColumn<TData>(), ...prepared.columns],
@@ -347,6 +421,7 @@ export function ShunyaTable<TData extends RowData>({
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
+  const footRef = useRef<HTMLDivElement>(null)
   const [rowPx, setRowPx] = useState(42)
   const syncRef = useRef(() => {})
   syncRef.current = () => {
@@ -355,6 +430,10 @@ export function ShunyaTable<TData extends RowData>({
     if (!body || !head) return
     head.scrollLeft = body.scrollLeft
     head.style.paddingRight = `${body.offsetWidth - body.clientWidth}px`
+    const foot = footRef.current
+    if (!foot) return
+    foot.scrollLeft = body.scrollLeft
+    foot.style.paddingRight = `${body.offsetWidth - body.clientWidth}px`
   }
   // A dragged column leaves this set of flex shares and keeps the width it was given.
   const flexOff = useRef(new Set<string>())
@@ -437,7 +516,7 @@ export function ShunyaTable<TData extends RowData>({
     if (!virtual || !root) return
     const next = parseFloat(getComputedStyle(root).getPropertyValue('--_st-row-height'))
     if (next > 0) setRowPx((old) => (old === next ? old : next))
-  }, [virtual, compact, theme])
+  }, [virtual, theme])
 
   function moveColumn(columnId: string, direction: -1 | 1) {
     const visible = table.getVisibleLeafColumns().map((column) => column.id)
@@ -490,18 +569,81 @@ export function ShunyaTable<TData extends RowData>({
     ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
     : 0
   const leafCount = table.getVisibleLeafColumns().length
+  // shortcut: group total rows are skipped while rows are windowed.
+  const listed = virtual
+    ? shownCenter.map((row) => ({ key: row.id, row }))
+    : withGroupTotals(shownCenter, groupTotalRow)
+  const leafTotal = table.getPreGroupedRowModel().rows.length
+  const showGrand = grandTotalRow != null && (alwaysShowGrandTotalRow || leafTotal > 0)
+  const grandTop = showGrand && (grandTotalRow === 'top' || grandTotalRow === 'pinnedTop')
+  const grandPinned = grandTotalRow === 'pinnedTop' || grandTotalRow === 'pinnedBottom'
   const bodyRows = [
     ...table.getTopRows().map((row) => ({ key: row.id, row })),
     ...(padTop > 0 ? [{ key: 'pad-top', pad: padTop }] : []),
-    ...shownCenter.map((row) => ({ key: row.id, row })),
+    ...(showGrand && grandTotalRow === 'top' ? [{ key: 'grand-total', grand: true as const }] : []),
+    ...listed,
+    ...(showGrand && grandTotalRow === 'bottom' ? [{ key: 'grand-total', grand: true as const }] : []),
     ...(padBottom > 0 ? [{ key: 'pad-bottom', pad: padBottom }] : []),
     ...table.getBottomRows().map((row) => ({ key: row.id, row })),
   ]
 
+  function totalLabel(level: number, value: unknown) {
+    return totalValueGetter ? totalValueGetter({ level, value }) : 'Total'
+  }
+
+  function totalCells(source: 'grand' | Row<ShunyaFeatures, TData>) {
+    return table.getVisibleLeafColumns().map((column) => {
+      const pinned = column.getIsPinned()
+      let text = ''
+      if (column.id === AUTO_GROUP_COLUMN_ID) {
+        text = source === 'grand' ? totalLabel(-1, undefined) : totalLabel(source.depth, source.groupingValue)
+      } else if (source === 'grand') {
+        const fn = column.columnDef.aggregationFn
+        if (fn != null && fn !== 'auto') {
+          const value = column.getAggregationValue()
+          text = value == null ? '' : String(value)
+        }
+      } else {
+        const value = source.getValue(column.id)
+        text = value == null ? '' : String(value)
+      }
+      return (
+        <td
+          key={column.id}
+          className={['st-tf', pinClass(pinned), numClass(column)].filter(Boolean).join(' ')}
+          style={{
+            width: column.getSize(),
+            ...(pinned === 'start'
+              ? pinOffset(column.getStart('start'))
+              : pinned === 'end'
+                ? pinOffset(column.getAfter('end'))
+                : null),
+          }}
+        >
+          {column.id === AUTO_GROUP_COLUMN_ID && source !== 'grand' ? (
+            <div style={{ paddingLeft: source.depth * 16 }}>{text}</div>
+          ) : (
+            text
+          )}
+        </td>
+      )
+    })
+  }
+
+  const grandRow = (top: boolean) => (
+    <div className="st-foot" ref={footRef}>
+      <table className="st-table" style={{ width }}>
+        <tbody>
+          <tr className={top ? 'st-grand-total st-grand-total-top' : 'st-grand-total'}>{totalCells('grand')}</tr>
+        </tbody>
+      </table>
+    </div>
+  )
+
   return (
     <div
       ref={rootRef}
-      className={`st-root${height != null ? ' st-fixed' : ''}${compact ? ' st-compact' : ''}${virtual ? ' st-virtual' : ''}`}
+      className={`st-root${height != null ? ' st-fixed' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
       {quickFilter || columnPanel || table.state.grouping.length > 0 ? (
@@ -557,7 +699,9 @@ export function ShunyaTable<TData extends RowData>({
                               onClick={header.column.getToggleSortingHandler()}
                               className={canSort ? 'st-sort st-sort-active' : 'st-sort'}
                             >
-                              <table.FlexRender header={header} />
+                              {shownHeader(header.column, table.state.grouping.length > 0) ?? (
+                                <table.FlexRender header={header} />
+                              )}
                               {sortIndicator(sorted)}
                             </div>
                             <div className="st-header-icons">
@@ -589,6 +733,7 @@ export function ShunyaTable<TData extends RowData>({
           </thead>
         </table>
       </div>
+      {showGrand && grandPinned && grandTop ? grandRow(true) : null}
       <div className="st-scroll" ref={scrollRef} onScroll={() => syncRef.current()}>
         <table className="st-table" style={{ width }}>
           <tbody>
@@ -600,6 +745,23 @@ export function ShunyaTable<TData extends RowData>({
                   </tr>
                 )
               }
+              if ('grand' in item) {
+                return (
+                  <tr
+                    key={item.key}
+                    className={grandTotalRow === 'top' ? 'st-grand-total st-grand-total-top' : 'st-grand-total'}
+                  >
+                    {totalCells('grand')}
+                  </tr>
+                )
+              }
+              if ('total' in item) {
+                return (
+                  <tr key={item.key} className="st-group-total">
+                    {totalCells(item.total)}
+                  </tr>
+                )
+              }
               const row = item.row
               const pinned = row.getIsPinned()
                 const selected = row.getIsSelected()
@@ -607,7 +769,7 @@ export function ShunyaTable<TData extends RowData>({
                 return (
                   <tr
                     key={item.key}
-                    className={pinClass(pinned)}
+                    className={[pinClass(pinned), row.getIsGrouped() ? 'st-group-row' : ''].filter(Boolean).join(' ')}
                     style={
                       pinned === 'top' || pinned === 'bottom'
                         ? pinOffset(row.getPinnedIndex() * PINNED_ROW_HEIGHT)
@@ -633,6 +795,11 @@ export function ShunyaTable<TData extends RowData>({
                   >
                     {visibleCells.map((cell) => {
                       const columnPinned = cell.column.getIsPinned()
+                      const hideAgg =
+                        !groupSuppressBlankHeader &&
+                        row.getIsGrouped() &&
+                        groupTotalPlace(row, groupTotalRow) != null &&
+                        cell.column.id !== AUTO_GROUP_COLUMN_ID
                       return (
                         <td
                           key={cell.id}
@@ -693,7 +860,7 @@ export function ShunyaTable<TData extends RowData>({
                                 : null),
                           }}
                         >
-                          <table.FlexRender cell={cell} />
+                          {hideAgg ? null : <table.FlexRender cell={cell} />}
                         </td>
                       )
                     })}
@@ -701,27 +868,9 @@ export function ShunyaTable<TData extends RowData>({
                 )
             })}
           </tbody>
-          {table.getAllLeafColumns().some((column) => column.columnDef.footer != null) ? (
-            <tfoot>
-              {table.getFooterGroups().map((footerGroup) => (
-                <tr key={footerGroup.id}>
-                  {footerGroup.headers.map((header) =>
-                    header.isPlaceholder ? null : (
-                      <td
-                        key={header.id}
-                        colSpan={header.colSpan}
-                        className={['st-tf', numClass(header.column)].filter(Boolean).join(' ')}
-                      >
-                        <table.FlexRender footer={header} />
-                      </td>
-                    ),
-                  )}
-                </tr>
-              ))}
-            </tfoot>
-          ) : null}
         </table>
       </div>
+      {showGrand && grandPinned && !grandTop ? grandRow(false) : null}
 
       {pagination || selectCells ? (
         <div className="st-footer">

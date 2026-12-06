@@ -12,6 +12,9 @@
   --_st-border-color: var(--st-border-color, var(--st-theme-border-color, color-mix(in srgb, var(--_st-foreground-color) 15%, var(--_st-background-color))));
   --_st-header-background-color: var(--st-header-background-color, var(--st-theme-header-background-color, color-mix(in srgb, var(--_st-foreground-color) 3%, var(--_st-background-color))));
   --_st-header-text-color: var(--st-header-text-color, var(--st-theme-header-text-color, var(--_st-foreground-color)));
+  --_st-footer-background-color: var(--st-footer-background-color, var(--st-theme-footer-background-color, var(--_st-header-background-color)));
+  --_st-footer-text-color: var(--st-footer-text-color, var(--st-theme-footer-text-color, var(--_st-header-text-color)));
+  --_st-grand-total-border: var(--st-grand-total-row-border, var(--st-theme-grand-total-row-border, var(--_st-row-border)));
   --_st-cell-text-color: var(--st-cell-text-color, var(--st-theme-cell-text-color, var(--_st-foreground-color)));
   --_st-muted-text-color: var(--st-muted-text-color, var(--st-theme-muted-text-color, color-mix(in srgb, var(--_st-foreground-color) 62%, var(--_st-background-color))));
   --_st-odd-row-background-color: var(--st-odd-row-background-color, var(--st-theme-odd-row-background-color, var(--_st-background-color)));
@@ -20,10 +23,15 @@
   --_st-selected-cell-background-color: var(--st-selected-cell-background-color, var(--st-theme-selected-cell-background-color, color-mix(in srgb, var(--_st-accent-color) 28%, var(--_st-background-color))));
   --_st-font-family: var(--st-font-family, var(--st-theme-font-family, system-ui, -apple-system, "Segoe UI", sans-serif));
   --_st-font-size: var(--st-font-size, var(--st-theme-font-size, 14px));
+  --_st-font-weight: var(--st-font-weight, var(--st-theme-font-weight, 400));
   --_st-header-font-size: var(--st-header-font-size, var(--st-theme-header-font-size, 14px));
   --_st-header-font-weight: var(--st-header-font-weight, var(--st-theme-header-font-weight, 600));
+  --_st-group-row-font-weight: var(--st-group-row-font-weight, var(--st-theme-group-row-font-weight, var(--_st-font-weight)));
+  --_st-total-row-font-weight: var(--st-total-row-font-weight, var(--st-theme-total-row-font-weight, var(--_st-header-font-weight)));
   --_st-spacing: var(--st-spacing, var(--st-theme-spacing, 8px));
-  --_st-row-height: calc(var(--_st-spacing) * 2.5 + var(--_st-font-size) * 1.25 + 1px);
+  --_st-header-spacing: var(--st-header-spacing, var(--st-theme-header-spacing, var(--_st-spacing)));
+  --_st-cell-spacing: var(--st-cell-spacing, var(--st-theme-cell-spacing, var(--_st-spacing)));
+  --_st-row-height: calc(var(--_st-cell-spacing) * 2.5 + var(--_st-font-size) * 1.25 + 1px);
   --_st-border-radius: var(--st-border-radius, var(--st-theme-border-radius, 8px));
   --_st-wrapper-border: var(--st-wrapper-border, var(--st-theme-wrapper-border, 1px solid var(--_st-border-color)));
   --_st-row-border: var(--st-row-border, var(--st-theme-row-border, 1px solid var(--_st-border-color)));
@@ -38,14 +46,11 @@
   overflow: hidden;
   font-family: var(--_st-font-family);
   font-size: var(--_st-font-size);
+  font-weight: var(--_st-font-weight);
   color: var(--_st-cell-text-color);
   background: var(--_st-background-color);
   border: var(--_st-wrapper-border);
   border-radius: var(--_st-border-radius);
-}
-
-.st-root.st-compact {
-  --_st-spacing: var(--st-spacing, calc(var(--st-theme-spacing, 8px) * 0.5));
 }
 
 /* Toolbar and footer */
@@ -123,7 +128,8 @@
 
 /* Table */
 
-.st-head {
+.st-head,
+.st-foot {
   overflow: hidden;
   flex: none;
 }
@@ -139,6 +145,7 @@
 
 .st-fixed .st-bar,
 .st-fixed .st-head,
+.st-fixed .st-foot,
 .st-fixed .st-footer {
   flex: none;
 }
@@ -158,7 +165,6 @@
 .st-td,
 .st-tf {
   box-sizing: border-box;
-  padding: calc(var(--_st-spacing) * 1.25) calc(var(--_st-spacing) * 1.5);
   border: 0;
   border-bottom: var(--_st-row-border);
   border-right: var(--_st-column-border);
@@ -166,12 +172,18 @@
 
 .st-th {
   position: relative;
+  padding: calc(var(--_st-header-spacing) * 1.25) calc(var(--_st-header-spacing) * 1.5);
   text-align: left;
   vertical-align: middle;
   font-size: var(--_st-header-font-size);
   font-weight: var(--_st-header-font-weight);
   color: var(--_st-header-text-color);
   background: var(--_st-header-background-color);
+}
+
+.st-td,
+.st-tf {
+  padding: calc(var(--_st-cell-spacing) * 1.25) calc(var(--_st-cell-spacing) * 1.5);
 }
 
 .st-td {
@@ -209,10 +221,25 @@ tbody tr > .st-td.st-row-selected {
   background: var(--_st-selected-row-background-color);
 }
 
-.st-tf {
-  font-weight: var(--_st-header-font-weight);
-  background: var(--_st-header-background-color);
+.st-group-row {
+  font-weight: var(--_st-group-row-font-weight);
+}
+
+.st-grand-total .st-tf,
+.st-group-total .st-tf {
+  font-weight: var(--_st-total-row-font-weight);
+  color: var(--_st-footer-text-color);
+  background: var(--_st-footer-background-color);
+}
+
+.st-grand-total .st-tf {
+  border-top: var(--_st-grand-total-border);
   border-bottom: 0;
+}
+
+.st-grand-total-top .st-tf {
+  border-top: 0;
+  border-bottom: var(--_st-grand-total-border);
 }
 
 /* Pinning */

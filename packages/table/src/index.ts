@@ -12,7 +12,7 @@ export {
   type ContextMenuItem,
   type ShunyaTableProps,
 } from './components/ShunyaTable'
-export { type ColDef, type RowClickedEvent } from './columnDefs'
+export { type AggFunc, type AggFuncParams, type ColDef, type RowClickedEvent } from './columnDefs'
 export {
   type BaseCellDataType,
   type DataTypeDefinition,
