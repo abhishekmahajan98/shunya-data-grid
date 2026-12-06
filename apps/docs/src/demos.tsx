@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ShunyaTable,
   createTheme,
@@ -6,6 +6,7 @@ import {
   themePrakash,
   type ColDef,
   type DataTypeDefinitions,
+  type ShunyaGridApi,
 } from '@shunya/table'
 import {
   columns,
@@ -201,7 +202,41 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     return <ShunyaTable key={id} rowData={people} theme={grid} columnDefs={columnDefs} defaultColDef={quiet} />
   }
 
+  if (id === 'quick-filter') {
+    return (
+      <ShunyaTable
+        key={id}
+        rowData={people}
+        theme={grid}
+        columnDefs={columns}
+        defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
+        quickFilter
+      />
+    )
+  }
+
   if (id === 'pagination') {
+    if (section === 2) {
+      const rows: Mathematician[] = Array.from({ length: 40 }, (_, index) => ({
+        id: String(index),
+        name: `Row ${index + 1}`,
+        field: 'Arithmetic',
+        origin: 'India',
+        born: index + 1,
+        knownFor: 'One row of a long list',
+      }))
+      return (
+        <ShunyaTable
+          key="every-row"
+          rowData={rows}
+          theme={grid}
+          columnDefs={scrollColumns}
+          defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}
+          height="40vh"
+          suppressRowVirtualization
+        />
+      )
+    }
     if (section === 1) {
       const rows: Mathematician[] = Array.from({ length: 400 }, (_, index) => ({
         id: String(index),
@@ -234,7 +269,9 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     )
   }
 
-  if (id === 'selection') return <SelectionDemo key={id} checkbox={section === 1} />
+  if (id === 'selection') return <SelectionDemo key={`${id}:${section}`} section={section} />
+
+  if (id === 'row-events') return <RowEventsDemo key={`${id}:${section}`} ids={section === 1} />
 
   if (id === 'cells') {
     return (
@@ -244,14 +281,142 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         theme={grid}
         columnDefs={columns}
         defaultColDef={quiet}
-        cellSelection
+        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        cellSelection={section === 1 ? { range: false } : true}
       />
     )
   }
 
-  if (id === 'menu') return <MenuDemo key={id} custom={section === 1} />
+  if (id === 'menu') return <MenuDemo key={`${id}:${section}`} section={section} />
 
-  if (id === 'columns') {
+  if (id === 'alignment') {
+    const columnDefs =
+      section === 0
+        ? [
+            { field: 'name' as const, headerName: 'Name' },
+            { field: 'department' as const, headerName: 'Department', headerAlign: 'right' as const },
+            { field: 'role' as const, headerName: 'Role', headerAlign: 'center' as const, cellAlign: 'center' as const },
+            { field: 'years' as const, headerName: 'Years' },
+          ]
+        : [
+            {
+              headerName: 'Person',
+              headerAlign: 'center' as const,
+              children: [
+                { field: 'name' as const, headerName: 'Name' },
+                { field: 'department' as const, headerName: 'Department' },
+              ],
+            },
+            { field: 'role' as const, headerName: 'Role' },
+            { field: 'years' as const, headerName: 'Years' },
+          ]
+    return (
+      <ShunyaTable
+        key={`${id}:${section}`}
+        rowData={people}
+        theme={grid}
+        columnDefs={columnDefs}
+        defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+      />
+    )
+  }
+
+  if (id === 'column-groups') {
+    const columnDefs =
+      section === 0
+        ? [
+            {
+              headerName: 'Person',
+              children: [
+                { field: 'name' as const, headerName: 'Name' },
+                { field: 'department' as const, headerName: 'Department' },
+              ],
+            },
+            { field: 'role' as const, headerName: 'Role' },
+            { field: 'years' as const, headerName: 'Years' },
+          ]
+        : section === 1
+          ? [
+              { field: 'name' as const, headerName: 'Name' },
+              {
+                headerName: 'Work',
+                children: [
+                  { field: 'department' as const, headerName: 'Department', showOnColumnGroupCollapsed: true },
+                  { field: 'role' as const, headerName: 'Role' },
+                  { field: 'years' as const, headerName: 'Years' },
+                ],
+              },
+            ]
+          : [
+              {
+                headerName: 'Person',
+                groupId: 'person',
+                openByDefault: true,
+                children: [
+                  { field: 'name' as const, headerName: 'Name', showOnColumnGroupCollapsed: true },
+                  {
+                    headerName: 'Work',
+                    groupId: 'work',
+                    openByDefault: true,
+                    children: [
+                      { field: 'department' as const, headerName: 'Department', showOnColumnGroupCollapsed: true },
+                      { field: 'role' as const, headerName: 'Role' },
+                      { field: 'years' as const, headerName: 'Years' },
+                    ],
+                  },
+                ],
+              },
+            ]
+    return (
+      <ShunyaTable
+        key={`${id}:${section}`}
+        rowData={people}
+        theme={grid}
+        columnDefs={columnDefs}
+        defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+      />
+    )
+  }
+
+  if (id === 'pin-hide') {
+    const columnDefs: ColDef<Person>[] =
+      section === 0
+        ? [
+            { field: 'name', headerName: 'Name', pinned: 'left', width: 160 },
+            { field: 'department', headerName: 'Department', width: 420 },
+            { field: 'role', headerName: 'Role', width: 420 },
+            { field: 'years', headerName: 'Years', pinned: 'right', width: 120 },
+          ]
+        : section === 1
+          ? [
+              { field: 'name', headerName: 'Name' },
+              { field: 'department', headerName: 'Department' },
+              { field: 'role', headerName: 'Role', hide: true },
+              { field: 'years', headerName: 'Years' },
+            ]
+          : [
+              { field: 'name', headerName: 'Name' },
+              { field: 'department', headerName: 'Department' },
+              { field: 'role', headerName: 'Role' },
+              { field: 'years', headerName: 'Years' },
+            ]
+    return (
+      <ShunyaTable
+        key={`${id}:${section}`}
+        rowData={people}
+        theme={grid}
+        columnDefs={columnDefs}
+        defaultColDef={
+          section === 0
+            ? { filter: false, resizable: false }
+            : { flex: 1, filter: false, resizable: false }
+        }
+        columnPanel={section === 1}
+      />
+    )
+  }
+
+  if (id === 'width') {
     const columnDefs: ColDef<Person>[][] = [
       [
         { field: 'name', headerName: 'Name', flex: 1, minWidth: 160 },
@@ -265,12 +430,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         { field: 'role', headerName: 'Role', flex: 2 },
         { field: 'years', headerName: 'Years', width: 100 },
       ],
-      [
-        { field: 'name', headerName: 'Name', pinned: 'left' },
-        { field: 'department', headerName: 'Department' },
-        { field: 'role', headerName: 'Role' },
-        { field: 'years', headerName: 'Years' },
-      ],
     ]
     return (
       <ShunyaTable
@@ -279,7 +438,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         theme={grid}
         columnDefs={columnDefs[section] ?? columnDefs[0]!}
         defaultColDef={{ filter: false }}
-        columnPanel={section === 2}
       />
     )
   }
@@ -293,13 +451,15 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     ]
     return (
       <ShunyaTable
-        key={id}
-        rowData={people}
+        key={`${id}:${section}`}
         theme={grid}
         columnDefs={columnDefs}
-        grandTotalRow={section === 2 ? undefined : 'pinnedBottom'}
+        rowData={section === 4 ? [] : people}
+        grandTotalRow={section === 2 || section === 3 ? undefined : 'pinnedBottom'}
         totalValueGetter={section === 1 ? ({ level }) => (level < 0 ? 'Grand Total' : 'Total') : undefined}
-        groupTotalRow={section === 2 ? 'bottom' : undefined}
+        groupTotalRow={section === 2 || section === 3 ? 'bottom' : undefined}
+        groupSuppressBlankHeader={section === 3}
+        alwaysShowGrandTotalRow={section === 4}
         defaultColDef={{ filter: false, resizable: false, flex: 1 }}
       />
     )
@@ -355,9 +515,10 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   )
 }
 
-function MenuDemo({ custom }: { custom: boolean }) {
+function MenuDemo({ section }: { section: number }) {
   const { grid } = useSiteTheme()
   const [note, setNote] = useState('')
+  const custom = section === 2
 
   return (
     <>
@@ -368,11 +529,15 @@ function MenuDemo({ custom }: { custom: boolean }) {
         columnDefs={columns}
         defaultColDef={quiet}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        cellSelection={section === 1 ? true : undefined}
+        clipboard={section === 1 ? { columnSeparator: ',', rowSeparator: ';' } : undefined}
         contextMenuItems={
           custom
             ? [
                 'copyCell',
+                'copyCellWithHeaders',
                 'copyRow',
+                'copyRowWithHeaders',
                 { name: 'Show name', action: ({ data }) => setNote(data?.name ?? '') },
               ]
             : undefined
@@ -399,44 +564,98 @@ function ThemesDemo() {
   )
 }
 
-function SelectionDemo({ checkbox }: { checkbox: boolean }) {
+function SelectionDemo({ section }: { section: number }) {
   const { grid } = useSiteTheme()
   const [names, setNames] = useState('No rows selected')
+  const apiRef = useRef<ShunyaGridApi<Person> | null>(null)
+  const fromCode = section === 5
   const tick: ColDef<Person> = {
-      colId: 'tick',
-      headerName: '',
-      width: 48,
-      flex: 0,
-      sortable: false,
-      filter: false,
-      resizable: false,
-      suppressHeaderMenuButton: true,
-      cellRenderer: ({ data, node }) => (
-        <input
-          type="checkbox"
-          checked={node.isSelected()}
-          aria-label={data ? `Select ${data.name}` : 'Select row'}
-          onMouseDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => event.stopPropagation()}
-          onChange={() => node.setSelected(!node.isSelected())}
-        />
-      ),
-    }
-  const columnDefs = checkbox ? [tick, ...columns] : columns
+    colId: 'tick',
+    headerName: '',
+    width: 48,
+    flex: 0,
+    sortable: false,
+    filter: false,
+    resizable: false,
+    suppressHeaderMenuButton: true,
+    cellRenderer: ({ data, node }) => (
+      <input
+        type="checkbox"
+        checked={node.isSelected()}
+        aria-label={data ? `Select ${data.name}` : 'Select row'}
+        onMouseDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onChange={() => node.setSelected(!node.isSelected())}
+      />
+    ),
+  }
+  const rowSelection =
+    section === 2
+      ? { mode: 'singleRow' as const, enableClickSelection: true }
+      : section === 3
+        ? {
+            mode: 'multiRow' as const,
+            enableClickSelection: true,
+            isRowSelectable: ({ data }: { data: Person | undefined }) => data?.department === 'Engineering',
+          }
+        : section === 4
+          ? { mode: 'multiRow' as const, enableSelectionWithoutKeys: true }
+          : { mode: 'multiRow' as const, enableClickSelection: true }
 
   return (
     <>
       <p className="status">{names}</p>
+      {fromCode ? (
+        <div className="status actions">
+          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll('currentPage')}>
+            This page
+          </button>
+          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll('filtered')}>
+            Filtered rows
+          </button>
+          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll('all')}>
+            Every row
+          </button>
+          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.deselectAll()}>
+            Clear
+          </button>
+        </div>
+      ) : null}
       <ShunyaTable
-        rowData={people} theme={grid}
-        columnDefs={columnDefs}
-        defaultColDef={quiet}
-        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        rowData={people}
+        theme={grid}
+        columnDefs={section === 1 ? [tick, ...columns] : columns}
+        defaultColDef={fromCode ? { flex: 1, resizable: false, suppressHeaderMenuButton: true } : quiet}
+        pagination={fromCode}
+        paginationPageSize={fromCode ? 2 : undefined}
+        rowSelection={rowSelection}
+        onGridReady={fromCode ? ({ api }) => { apiRef.current = api } : undefined}
         onSelectionChanged={({ api }) => {
           const selected = api.getSelectedRows().map((row) => row.name)
           setNames(selected.length ? selected.join(', ') : 'No rows selected')
         }}
+      />
+    </>
+  )
+}
+
+function RowEventsDemo({ ids }: { ids: boolean }) {
+  const { grid } = useSiteTheme()
+  const [note, setNote] = useState('Click a row')
+
+  return (
+    <>
+      {ids ? null : <p className="status">{note}</p>}
+      <ShunyaTable
+        rowData={people}
+        theme={grid}
+        columnDefs={columns}
+        defaultColDef={quiet}
+        getRowId={ids ? ({ data }) => data.name : undefined}
+        rowSelection={ids ? { mode: 'multiRow', enableClickSelection: true } : undefined}
+        onRowClicked={ids ? undefined : ({ data }) => setNote(`Clicked ${data?.name ?? ''}`)}
+        onRowDoubleClicked={ids ? undefined : ({ data }) => setNote(`Double-clicked ${data?.name ?? ''}`)}
       />
     </>
   )

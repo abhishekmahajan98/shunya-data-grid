@@ -39,6 +39,7 @@ const derivedColors: [ColorParam, string, ColorParam][] = [
   ['rowHoverColor', 'Row hover', 'accentColor'],
   ['selectedRowBackgroundColor', 'Selected row', 'accentColor'],
   ['selectedCellBackgroundColor', 'Selected cell', 'accentColor'],
+  ['copiedBackgroundColor', 'Copy flash', 'accentColor'],
 ]
 
 const fonts: [string, string][] = [
@@ -174,6 +175,7 @@ export function ThemeBuilder() {
         quickFilter
         defaultColDef={{ flex: 1 }}
         rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        cellSelection
       />
 
       <p className="hint">

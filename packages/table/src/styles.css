@@ -21,6 +21,7 @@
   --_st-row-hover-color: var(--st-row-hover-color, var(--st-theme-row-hover-color, color-mix(in srgb, var(--_st-accent-color) 7%, var(--_st-background-color))));
   --_st-selected-row-background-color: var(--st-selected-row-background-color, var(--st-theme-selected-row-background-color, color-mix(in srgb, var(--_st-accent-color) 16%, var(--_st-background-color))));
   --_st-selected-cell-background-color: var(--st-selected-cell-background-color, var(--st-theme-selected-cell-background-color, color-mix(in srgb, var(--_st-accent-color) 28%, var(--_st-background-color))));
+  --_st-copied-background-color: var(--st-copied-background-color, var(--st-theme-copied-background-color, color-mix(in srgb, var(--_st-accent-color) 40%, transparent)));
   --_st-font-family: var(--st-font-family, var(--st-theme-font-family, system-ui, -apple-system, "Segoe UI", sans-serif));
   --_st-font-size: var(--st-font-size, var(--st-theme-font-size, 14px));
   --_st-font-weight: var(--st-font-weight, var(--st-theme-font-weight, 400));
@@ -51,6 +52,12 @@
   background: var(--_st-background-color);
   border: var(--_st-wrapper-border);
   border-radius: var(--_st-border-radius);
+  user-select: none;
+}
+
+.st-root :where(input, textarea, [contenteditable='true']),
+.st-menu-panel :where(input, textarea, [contenteditable='true']) {
+  user-select: text;
 }
 
 /* Toolbar and footer */
@@ -213,12 +220,31 @@ tbody tr:hover > .st-td {
   background: var(--_st-row-hover-color);
 }
 
+tbody tr > .st-td.st-row-selected {
+  background: var(--_st-selected-row-background-color);
+}
+
 tbody tr > .st-td.st-cell-selected {
   background: var(--_st-selected-cell-background-color);
 }
 
-tbody tr > .st-td.st-row-selected {
-  background: var(--_st-selected-row-background-color);
+.st-root:focus {
+  outline: none;
+}
+
+@keyframes st-flash {
+  0%,
+  35% {
+    box-shadow: inset 0 0 0 999px var(--_st-copied-background-color);
+  }
+  100% {
+    box-shadow: inset 0 0 0 999px transparent;
+  }
+}
+
+.st-td.st-copied,
+tr.st-copied > .st-td {
+  animation: st-flash 0.7s ease-out;
 }
 
 .st-group-row {
@@ -284,6 +310,46 @@ tbody tr > .st-td.st-row-selected {
   align-items: center;
   justify-content: space-between;
   gap: var(--_st-spacing);
+}
+
+/* A column outside any group fills the whole header. Its name sits in the middle of that height. */
+.st-th-tall .st-header-top {
+  display: inline-flex;
+  width: 100%;
+  vertical-align: middle;
+}
+
+.st-align-left {
+  text-align: left;
+}
+
+.st-align-center {
+  text-align: center;
+}
+
+.st-align-right {
+  text-align: right;
+}
+
+.st-th.st-align-left .st-sort,
+.st-th.st-align-center .st-sort,
+.st-th.st-align-right .st-sort {
+  flex: 1;
+  text-align: inherit;
+}
+
+.st-th.st-align-left.st-num .st-header-top,
+.st-th.st-align-center.st-num .st-header-top,
+.st-th.st-align-right.st-num .st-header-top {
+  flex-direction: row;
+}
+
+.st-th-group.st-align-center .st-header-top {
+  justify-content: center;
+}
+
+.st-th-group.st-align-right .st-header-top {
+  justify-content: flex-end;
 }
 
 .st-sort {
@@ -542,6 +608,14 @@ tbody tr > .st-td.st-row-selected {
   color: var(--_st-muted-text-color);
   font: inherit;
   cursor: pointer;
+}
+
+.st-col-group {
+  width: auto;
+  height: auto;
+  gap: calc(var(--_st-spacing) * 0.75);
+  color: inherit;
+  font-weight: inherit;
 }
 
 .st-chevron {

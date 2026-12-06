@@ -300,6 +300,25 @@ const columnDefs = [
     ],
   },
   {
+    id: 'quick-filter',
+    name: 'Quick filter',
+    title: 'Quick filter',
+    text: 'quickFilter puts a search box above the grid. It matches every column that can filter. Type Engineering and the Research rows go away.',
+    code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
+  quickFilter
+/>`,
+  },
+  {
     id: 'pagination',
     name: 'Pagination',
     title: 'Pagination',
@@ -325,7 +344,7 @@ const columnDefs = [
       },
       {
         title: 'Scroll the rows',
-        text: 'height is the grid. A number is pixels, and a string is a length such as 40vh. The header stays put. Only the rows in view are drawn, so this list of 400 stays light. suppressRowVirtualization draws every row instead. Leave height off and the grid grows with the rows.',
+        text: 'height is the grid. A number is pixels, and a string is a length such as 40vh. The header stays put. Only the rows in view are drawn, so this list of 400 stays light. Leave height off and the grid grows with the rows, up to 1,000.',
         code: `const rows = Array.from({ length: 400 }, (_, index) => ({
   id: String(index),
   name: \`Row \${index + 1}\`,
@@ -350,17 +369,45 @@ const columnDefs = [
   height="40vh"
 />`,
       },
+      {
+        title: 'Draw every row',
+        text: 'suppressRowVirtualization draws every row while height keeps the frame short. This list is 40 rows, and all 40 are in the page. Scroll the frame to see them.',
+        code: `const rows = Array.from({ length: 40 }, (_, index) => ({
+  id: String(index),
+  name: \`Row \${index + 1}\`,
+  field: 'Arithmetic',
+  origin: 'India',
+  born: index + 1,
+  knownFor: 'One row of a long list',
+}))
+
+const columnDefs = [
+  { field: 'name', headerName: 'Name', flex: 1 },
+  { field: 'field', headerName: 'Field', flex: 1 },
+  { field: 'origin', headerName: 'Origin', flex: 1 },
+  { field: 'born', headerName: 'Born', width: 90 },
+  { field: 'knownFor', headerName: 'Known for', flex: 2 },
+]
+
+<ShunyaTable
+  rowData={rows}
+  columnDefs={columnDefs}
+  defaultColDef={{ filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  height="40vh"
+  suppressRowVirtualization
+/>`,
+      },
     ],
   },
   {
     id: 'selection',
     name: 'Selecting rows',
     title: 'Selecting rows',
-    text: 'Turn on row selection with a click. Add a checkbox column when you want one. Cell selection stays off while this is on.',
+    text: 'Turn on row selection with a click. Leave rowSelection unset and rows are not selected. Add a checkbox column when you want one. Cell selection can be on at the same time.',
     sections: [
       {
         title: 'Click a row',
-        text: 'Click selects the row. Ctrl-click adds another. The names under the grid come from the selection.',
+        text: 'Click selects the row. Ctrl-click adds another. Shift-click selects every row from the last click to this one. The names under the grid come from the selection.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -423,13 +470,239 @@ const [names, setNames] = useState('No rows selected')
   }}
 />`,
       },
+      {
+        title: 'One row',
+        text: 'mode: \'singleRow\' keeps one row selected. A click replaces the previous row.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'singleRow', enableClickSelection: true }}
+  onSelectionChanged={({ api }) => {
+    const selected = api.getSelectedRows().map((row) => row.name)
+    setNames(selected.length ? selected.join(', ') : 'No rows selected')
+  }}
+/>`,
+      },
+      {
+        title: 'Some rows cannot be selected',
+        text: 'isRowSelectable returns false for Research, so those rows stay unselected. Engineering can be selected.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{
+    mode: 'multiRow',
+    enableClickSelection: true,
+    isRowSelectable: ({ data }) => data?.department === 'Engineering',
+  }}
+  onSelectionChanged={({ api }) => {
+    const selected = api.getSelectedRows().map((row) => row.name)
+    setNames(selected.length ? selected.join(', ') : 'No rows selected')
+  }}
+/>`,
+      },
+      {
+        title: 'Click to toggle',
+        text: 'enableSelectionWithoutKeys makes a plain click toggle that row and leave the others. Shift-click still selects the range.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableSelectionWithoutKeys: true }}
+  onSelectionChanged={({ api }) => {
+    const selected = api.getSelectedRows().map((row) => row.name)
+    setNames(selected.length ? selected.join(', ') : 'No rows selected')
+  }}
+/>`,
+      },
+      {
+        title: 'Select from code',
+        text: 'onGridReady hands you the api. This page selects the two rows on the page. Filtered rows selects whatever the filters leave, which is every row until you filter. Every row selects all five, including rows on other pages. Clear calls deselectAll.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+const apiRef = useRef(null)
+
+<div className="actions">
+  <button type="button" onClick={() => apiRef.current?.selectAll('currentPage')}>This page</button>
+  <button type="button" onClick={() => apiRef.current?.selectAll('filtered')}>Filtered rows</button>
+  <button type="button" onClick={() => apiRef.current?.selectAll('all')}>Every row</button>
+  <button type="button" onClick={() => apiRef.current?.deselectAll()}>Clear</button>
+</div>
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
+  pagination
+  paginationPageSize={2}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  onGridReady={({ api }) => { apiRef.current = api }}
+  onSelectionChanged={({ api }) => {
+    const selected = api.getSelectedRows().map((row) => row.name)
+    setNames(selected.length ? selected.join(', ') : 'No rows selected')
+  }}
+/>`,
+      },
     ],
   },
   {
-    id: 'columns',
-    name: 'Columns',
-    title: 'Columns',
-    text: 'Set a column’s width first. Then let columns fill the grid, or pin and hide them.',
+    id: 'column-groups',
+    name: 'Column groups',
+    title: 'Column groups',
+    text: 'A column definition with children is a group header over those columns. showOnColumnGroupCollapsed marks the columns that stay when that group is shut. The others appear when it opens.',
+    sections: [
+      {
+        title: 'One header over several columns',
+        text: 'Name and Department sit under Person. Role and Years stay on their own. Nothing here expands, because no column sets showOnColumnGroupCollapsed.',
+        code: `const columnDefs = [
+  {
+    headerName: 'Person',
+    children: [
+      { field: 'name', headerName: 'Name' },
+      { field: 'department', headerName: 'Department' },
+    ],
+  },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'Show more when open',
+        text: 'Department has showOnColumnGroupCollapsed, so it stays when Work is shut. Click Work and Role and Years appear beside it. Click Work again and they go away. hide, or Hide in the column menu, keeps a column off the grid whether Work is open or shut.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  {
+    headerName: 'Work',
+    children: [
+      { field: 'department', headerName: 'Department', showOnColumnGroupCollapsed: true },
+      { field: 'role', headerName: 'Role' },
+      { field: 'years', headerName: 'Years' },
+    ],
+  },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'A group inside a group',
+        text: 'Work sits inside Person. groupId names each group. Leave it out and the grid assigns one. openByDefault starts both open, so Role and Years are already on screen. Shut Work and they go away. Department stays. Shut Person and Work goes away. Name stays.',
+        code: `const columnDefs = [
+  {
+    headerName: 'Person',
+    groupId: 'person',
+    openByDefault: true,
+    children: [
+      { field: 'name', headerName: 'Name', showOnColumnGroupCollapsed: true },
+      {
+        headerName: 'Work',
+        groupId: 'work',
+        openByDefault: true,
+        children: [
+          { field: 'department', headerName: 'Department', showOnColumnGroupCollapsed: true },
+          { field: 'role', headerName: 'Role' },
+          { field: 'years', headerName: 'Years' },
+        ],
+      },
+    ],
+  },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+    ],
+  },
+  {
+    id: 'alignment',
+    name: 'Alignment',
+    title: 'Alignment',
+    text: 'headerAlign places the header. cellAlign places the values. Each is left, center, or right. Leave them unset and the text sits on the left. A number header and its values stay on the right until you set one. defaultColDef sets them for every column. A group header uses headerAlign and leaves its columns where they are.',
+    sections: [
+      {
+        title: 'Headers and values',
+        text: 'Name is left, the default. Department’s header is on the right and its values stay on the left. Role’s header and values are centered. Years is a number, so both sit on the right.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department', headerAlign: 'right' },
+  { field: 'role', headerName: 'Role', headerAlign: 'center', cellAlign: 'center' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'Group headers',
+        text: 'Person is centered over Name and Department. Those columns stay on the left. Role stays on the left. Years stays on the right.',
+        code: `const columnDefs = [
+  {
+    headerName: 'Person',
+    headerAlign: 'center',
+    children: [
+      { field: 'name', headerName: 'Name' },
+      { field: 'department', headerName: 'Department' },
+    ],
+  },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+    ],
+  },
+  {
+    id: 'width',
+    name: 'Width',
+    title: 'Width',
+    text: 'Set a column’s width first. Then let columns fill the grid.',
     sections: [
       {
         title: 'Set a width',
@@ -463,11 +736,52 @@ const [names, setNames] = useState('No rows selected')
   defaultColDef={{ filter: false }}
 />`,
       },
+    ],
+  },
+  {
+    id: 'pin-hide',
+    name: 'Pin and hide',
+    title: 'Pin and hide',
+    text: 'pinned is left or right. That column stays put while the others scroll. hide: true leaves a column out when the grid loads. The checklist and the column menu bring it back. The same menu moves a column.',
+    sections: [
       {
-        title: 'Pin and hide',
-        text: 'Name stays pinned on the left while you scroll. The checklist hides a column. The menu on a header pins a column, or choose columns to show and hide several.',
+        title: 'Pin left and right',
+        text: 'Name stays on the left and Years stays on the right. Scroll and Department and Role move. The menu on a header pins a column or unpins it.',
         code: `const columnDefs = [
-  { field: 'name', headerName: 'Name', pinned: 'left' },
+  { field: 'name', headerName: 'Name', pinned: 'left', width: 160 },
+  { field: 'department', headerName: 'Department', width: 420 },
+  { field: 'role', headerName: 'Role', width: 420 },
+  { field: 'years', headerName: 'Years', pinned: 'right', width: 120 },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'Hidden when the grid loads',
+        text: 'Role has hide: true, so it is missing when the grid loads and its checkbox is off. Check Role and the column appears. Hide in the column menu takes a column away, and Choose columns puts it back.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role', hide: true },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+  columnPanel
+/>`,
+      },
+      {
+        title: 'Move a column',
+        text: 'Open the menu on Role and choose Move left. Role swaps with Department. Move right puts it back. The first column cannot move left, and the last cannot move right.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
   { field: 'role', headerName: 'Role' },
   { field: 'years', headerName: 'Years' },
@@ -476,8 +790,7 @@ const [names, setNames] = useState('No rows selected')
 <ShunyaTable
   rowData={people}
   columnDefs={columnDefs}
-  defaultColDef={{ filter: false }}
-  columnPanel
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
 />`,
       },
     ],
@@ -569,7 +882,7 @@ const columnDefs = [
     sections: [
       {
         title: 'Grand total',
-        text: 'pinnedBottom stays under the rows. bottom is the last row and scrolls with them. top and pinnedTop sit above the rows. alwaysShowGrandTotalRow keeps the row when the grid is empty.',
+        text: 'pinnedBottom stays under the rows. bottom is the last row and scrolls with them. top and pinnedTop sit above the rows.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name', aggFunc: 'count' },
   { field: 'department', headerName: 'Department', rowGroup: true },
@@ -604,7 +917,7 @@ const columnDefs = [
       },
       {
         title: 'Inside each group',
-        text: 'groupTotalRow="bottom" adds the total when the group is open, and the group row hides those values. groupSuppressBlankHeader keeps them on the group row as well. top puts the total first inside the group. A function can return a position for some groups only. It uses the same colors as the grand total.',
+        text: 'groupTotalRow="bottom" adds the total when the group is open, and the group row hides those values. top puts the total first inside the group. A function can return a position for some groups only. It uses the same colors as the grand total.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name', aggFunc: 'count' },
   { field: 'department', headerName: 'Department', rowGroup: true },
@@ -619,14 +932,56 @@ const columnDefs = [
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
 />`,
       },
+      {
+        title: 'Keep the numbers on the group',
+        text: 'groupSuppressBlankHeader leaves the count and the sum on the group row when that group also has a total row. Open Engineering and both rows show 3 and 30.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name', aggFunc: 'count' },
+  { field: 'department', headerName: 'Department', rowGroup: true },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  groupTotalRow="bottom"
+  groupSuppressBlankHeader
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
+      {
+        title: 'A total with no rows',
+        text: 'The grid has no rows. alwaysShowGrandTotalRow keeps the grand total on screen. Without it, an empty grid has no total row.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name', aggFunc: 'count' },
+  { field: 'department', headerName: 'Department', rowGroup: true },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
+]
+
+<ShunyaTable
+  rowData={[]}
+  columnDefs={columnDefs}
+  grandTotalRow="pinnedBottom"
+  alwaysShowGrandTotalRow
+  defaultColDef={{ flex: 1, filter: false, resizable: false }}
+/>`,
+      },
     ],
   },
   {
-    id: 'cells',
-    name: 'Selecting cells',
-    title: 'Selecting cells',
-    text: 'Click a cell, then shift-click another to select the range. This stays off while row selection is on. You can still highlight the letters in a cell and copy them.',
-    code: `const columnDefs = [
+    id: 'row-events',
+    name: 'Row events',
+    title: 'Row events',
+    text: 'A click and a double-click each report the row. getRowId tells the grid which value identifies that row.',
+    sections: [
+      {
+        title: 'Click and double-click',
+        text: 'onRowClicked runs for a click. onRowDoubleClicked runs for a double-click, after the click. The line under the grid shows which one fired.',
+        code: `const [note, setNote] = useState('Click a row')
+
+const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
   { field: 'role', headerName: 'Role' },
@@ -637,8 +992,73 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  onRowClicked={({ data }) => setNote(\`Clicked \${data?.name ?? ''}\`)}
+  onRowDoubleClicked={({ data }) => setNote(\`Double-clicked \${data?.name ?? ''}\`)}
+/>`,
+      },
+      {
+        title: 'The row id',
+        text: 'getRowId returns the id for that row. This grid uses the name. Omit it and the grid uses row.id, then the row index. Selection uses this id, so it still points at the same person if the list is reordered.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  getRowId={({ data }) => data.name}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+/>`,
+      },
+    ],
+  },
+  {
+    id: 'cells',
+    name: 'Selecting cells',
+    title: 'Selecting cells',
+    text: 'Leave cellSelection unset and cells are not selected. Leave rowSelection unset and rows are not selected. Both can be on. The letters in a cell do not highlight.',
+    sections: [
+      {
+        title: 'A rectangle',
+        text: 'cellSelection is on, so a press and a drag select that rectangle. Shift-click does the same from the cell you pressed first. A click also selects that row. A drag leaves those rows as they are. Right-click and choose Copy cells, or press Ctrl+C (Command+C on a Mac). A tab sits between cells and a new line between rows, unless clipboard sets other separators. Copy cells with headers adds the column names. Those cells flash. Copy row copies the selected rows, and Copy rows with headers adds the names.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
   cellSelection
 />`,
+      },
+      {
+        title: 'One cell',
+        text: 'range: false selects the cell you press. A drag does not spread across columns, and shift-click does not extend it. The row click still selects the row.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  cellSelection={{ range: false }}
+/>`,
+      },
+    ],
   },
   {
     id: 'menu',
@@ -648,7 +1068,7 @@ const columnDefs = [
     sections: [
       {
         title: 'Copy cell and Copy row',
-        text: 'Leave contextMenuItems unset and the menu is Copy cell and Copy row. This grid selects rows.',
+        text: 'Leave contextMenuItems unset and the menu is Copy cell, Copy cell with headers, Copy row, and Copy row with headers. A tab sits between cells and a new line between rows. This grid selects rows. Copy row copies every selected row, and those rows flash, so a right-click on a different row still shows what was copied. When no row is selected, Copy row copies the row under the pointer. Ctrl+C copies the selected rows while the grid is focused, without the header line.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -664,8 +1084,27 @@ const columnDefs = [
 />`,
       },
       {
+        title: 'Separators and headers',
+        text: 'columnSeparator joins the cells on a row. rowSeparator joins the next row. This grid uses a comma and a semicolon. Select Ada and Grace, then choose Copy rows with headers. The copy is Name,Department,Role,Years;Ada Lovelace,Engineering,Lead,8;Grace Hopper,Engineering,Senior,12. Select the Name and Department cells of Ada and Grace, then choose Copy cells with headers. The copy is Name,Department;Ada Lovelace,Engineering;Grace Hopper,Engineering.',
+        code: `const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+
+<ShunyaTable
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  cellSelection
+  clipboard={{ columnSeparator: ',', rowSeparator: ';' }}
+/>`,
+      },
+      {
         title: 'Your own menu',
-        text: 'Pass contextMenuItems and that list is the whole menu. Include \'copyCell\' and \'copyRow\' to keep those. A custom action receives the row and cell under the pointer, and it can do whatever you write.',
+        text: 'Pass contextMenuItems and that list is the whole menu. Include \'copyCell\', \'copyCellWithHeaders\', \'copyRow\', and \'copyRowWithHeaders\' to keep those. A custom action receives the row and cell under the pointer, and it can do whatever you write.',
         code: `const [note, setNote] = useState('')
 
 const columnDefs = [
@@ -682,7 +1121,9 @@ const columnDefs = [
   rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
   contextMenuItems={[
     'copyCell',
+    'copyCellWithHeaders',
     'copyRow',
+    'copyRowWithHeaders',
     { name: 'Show name', action: ({ data }) => setNote(data?.name ?? '') },
   ]}
 />`,
@@ -754,6 +1195,7 @@ export const myTheme = createTheme({
   // rowHoverColor: { ref: 'accentColor', mix: 0.07, onto: 'backgroundColor' },
   // selectedRowBackgroundColor: { ref: 'accentColor', mix: 0.16, onto: 'backgroundColor' },
   // selectedCellBackgroundColor: { ref: 'accentColor', mix: 0.28, onto: 'backgroundColor' },
+  // copiedBackgroundColor: { ref: 'accentColor', mix: 0.4 },
   // fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
   // fontSize: 14,
   // fontWeight: 400,
@@ -838,7 +1280,7 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'selection', 'cells', 'menu', 'grouping', 'totals'] },
-  { label: 'Columns', ids: ['columns', 'types'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'quick-filter', 'pagination', 'selection', 'row-events', 'cells', 'menu', 'grouping', 'totals'] },
+  { label: 'Columns', ids: ['width', 'pin-hide', 'alignment', 'column-groups', 'types'] },
   { label: 'Themes', ids: ['themes', 'builder'] },
 ]

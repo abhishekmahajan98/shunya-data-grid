@@ -1,5 +1,14 @@
 /// <reference path="../css.d.ts" />
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent,
+} from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
@@ -9,6 +18,7 @@ import {
   shareColumnWidths,
   type AggFunc,
   type ColDef,
+  type ColumnInput,
   type RowClickedEvent,
 } from '../columnDefs'
 import type { DataTypeDefinitions } from '../dataTypes'
@@ -60,14 +70,27 @@ export type ContextMenuItem<TData extends RowData> = {
   action: (cell: CellContext<TData>) => void
 }
 
-/** `'copyCell'` and `'copyRow'` are the built-in rows. A custom row is the other shape. */
-export type ContextMenuEntry<TData extends RowData> = 'copyCell' | 'copyRow' | ContextMenuItem<TData>
+/** `'copyCell'` and `'copyRow'` are the built-in rows. The `WithHeaders` rows add a line of column names. A custom row is the other shape. */
+export type ContextMenuEntry<TData extends RowData> =
+  | 'copyCell'
+  | 'copyRow'
+  | 'copyCellWithHeaders'
+  | 'copyRowWithHeaders'
+  | ContextMenuItem<TData>
 
-const defaultContextMenu = ['copyCell', 'copyRow'] as const
+const defaultContextMenu = ['copyCell', 'copyCellWithHeaders', 'copyRow', 'copyRowWithHeaders'] as const
+
+/** How copied cells are joined. A tab between cells and a new line between rows, unless set. */
+export type ClipboardOptions = {
+  /** Between cells on the same row. Default a tab. */
+  columnSeparator?: string
+  /** Between rows. Default a new line. */
+  rowSeparator?: string
+}
 
 export type ShunyaTableProps<TData extends RowData> = {
   rowData: TData[]
-  columnDefs: ColDef<TData>[]
+  columnDefs: ColumnInput<TData>[]
   defaultColDef?: Partial<ColDef<TData>>
   /** Custom data types for `cellDataType`, such as `currency` or `percentage`. */
   dataTypeDefinitions?: DataTypeDefinitions<TData>
@@ -107,13 +130,18 @@ export type ShunyaTableProps<TData extends RowData> = {
   quickFilter?: boolean
   /** Checkbox list for showing and hiding columns. */
   columnPanel?: boolean
-  /** Click and shift-click to select cells. Ignored when `rowSelection` is set. */
-  cellSelection?: boolean
   /**
-   * The right-click menu. Omit it for Copy cell and Copy row.
-   * Pass a list and that list is the whole menu: include `'copyCell'` and `'copyRow'` to keep those.
+   * Select cells. Omit it, or pass `false`, and cells are not selected.
+   * `true` also drags a rectangle. `{ range: false }` selects one cell.
+   */
+  cellSelection?: boolean | { range?: boolean }
+  /**
+   * The right-click menu. Omit it for Copy cell, Copy cell with headers, Copy row, and Copy row with headers.
+   * Pass a list and that list is the whole menu: include those names to keep them.
    */
   contextMenuItems?: readonly ContextMenuEntry<TData>[]
+  /** Separators for a copied selection. */
+  clipboard?: ClipboardOptions
   onRowClicked?: (event: RowClickedEvent<TData>) => void
   onRowDoubleClicked?: (event: RowClickedEvent<TData>) => void
   onRowSelected?: (event: RowSelectedEvent<TData>) => void
@@ -164,6 +192,11 @@ function pinOffset(px: number): CSSProperties {
 
 function numClass(column: { columnDef: object }) {
   return (column.columnDef as { cellDataType?: string }).cellDataType === 'number' ? 'st-num' : ''
+}
+
+function alignClass(column: { columnDef: object }, which: 'headerAlign' | 'cellAlign') {
+  const align = (column.columnDef as { meta?: { headerAlign?: string; cellAlign?: string } }).meta?.[which]
+  return align === 'left' || align === 'center' || align === 'right' ? `st-align-${align}` : ''
 }
 
 function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
@@ -232,15 +265,18 @@ export function ShunyaTable<TData extends RowData>({
   columnPanel = false,
   cellSelection = false,
   contextMenuItems,
+  clipboard,
   onRowClicked,
   onRowDoubleClicked,
   onRowSelected,
   onSelectionChanged,
   onGridReady,
 }: ShunyaTableProps<TData>) {
-  // A grid selects rows or cells. Row selection wins when both are set.
-  const selectCells = cellSelection && rowSelection == null
+  const selectCells = cellSelection === true || typeof cellSelection === 'object'
+  const rangeCells = selectCells && (cellSelection === true || cellSelection.range !== false)
   const [menu, setMenu] = useState<OpenMenu<TData> | null>(null)
+  const [copied, setCopied] = useState<{ cells: ReadonlySet<string>; rows: ReadonlySet<string> } | null>(null)
+  const flashTimer = useRef(0)
   // Joined into a string so new row data only rebuilds columns when a type changes.
   const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
   const prepared = useMemo(
@@ -251,6 +287,7 @@ export function ShunyaTable<TData extends RowData>({
     () => [createAutoGroupColumn<TData>(), ...prepared.columns],
     [prepared.columns],
   )
+  const [openGroups, setOpenGroups] = useState(prepared.groupOpen)
 
   const table = useShunyaTable(
     {
@@ -264,6 +301,8 @@ export function ShunyaTable<TData extends RowData>({
           ? (row) => rowSelection.isRowSelectable!({ data: rowDataOf(row) })
           : true,
       enableMultiRowSelection: rowSelection?.mode === 'multiRow',
+      enableCellRangeSelection: rangeCells,
+      enableCellSelectionDrag: rangeCells,
       // groupSelects: 'self' — a selected row does not pull in its children
       enableSubRowSelection: false,
       initialState: {
@@ -284,6 +323,54 @@ export function ShunyaTable<TData extends RowData>({
 
   const tableRef = useRef(table)
   tableRef.current = table
+  const groupKey = Object.keys(prepared.groupOpen)
+    .sort()
+    .map((id) => `${id}:${prepared.groupOpen[id] ? 1 : 0}`)
+    .join('|')
+  const userHidden = useRef(new Set<string>())
+  const wroteVisibility = useRef<Record<string, boolean>>({})
+  const writeGen = useRef(0)
+  const seenGen = useRef(0)
+  const seededHides = useRef('')
+  const hideKey = Object.keys(prepared.hiddenByDef)
+    .filter((id) => prepared.hiddenByDef[id] === false)
+    .sort()
+    .join('|')
+  if (seededHides.current !== hideKey) {
+    seededHides.current = hideKey
+    for (const id of hideKey.split('|')) if (id) userHidden.current.add(id)
+  }
+  useEffect(() => {
+    setOpenGroups(prepared.groupOpen)
+  }, [groupKey])
+  useEffect(() => {
+    if (prepared.groupRules.length === 0) return
+    const next = { ...tableRef.current.state.columnVisibility }
+    const written: Record<string, boolean> = {}
+    for (const rule of prepared.groupRules) {
+      const allowed = rule.gates.every((groupId) => openGroups[groupId])
+      const visible = allowed && !userHidden.current.has(rule.id)
+      next[rule.id] = visible
+      written[rule.id] = visible
+    }
+    wroteVisibility.current = written
+    writeGen.current += 1
+    tableRef.current.setColumnVisibility(next)
+  }, [openGroups, prepared])
+  useEffect(() => {
+    if (seenGen.current !== writeGen.current) {
+      seenGen.current = writeGen.current
+      return
+    }
+    const visibility = table.state.columnVisibility
+    for (const rule of prepared.groupRules) {
+      const now = visibility[rule.id] !== false
+      const ours = wroteVisibility.current[rule.id] !== false
+      if (now === ours) continue
+      if (now) userHidden.current.delete(rule.id)
+      else userHidden.current.add(rule.id)
+    }
+  }, [table.state.columnVisibility, prepared])
   const rowSelectionRef = useRef(rowSelection)
   rowSelectionRef.current = rowSelection
   const sourceRef = useRef<'rowClicked' | 'api'>('api')
@@ -419,6 +506,57 @@ export function ShunyaTable<TData extends RowData>({
   }, [selection, onRowSelected, onSelectionChanged, api])
 
   const rootRef = useRef<HTMLDivElement>(null)
+  // 0 idle, 1 button down, 2 the pointer reached another cell. A drag still clicks the row.
+  const cellGesture = useRef(0)
+  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+  function flash(cells: string[], rows: string[]) {
+    window.clearTimeout(flashTimer.current)
+    setCopied(null)
+    flashTimer.current = window.setTimeout(() => {
+      setCopied({ cells: new Set(cells), rows: new Set(rows) })
+      flashTimer.current = window.setTimeout(() => setCopied(null), 700)
+    }, 0)
+  }
+  const columnSeparator = clipboard?.columnSeparator ?? '\t'
+  const rowSeparator = clipboard?.rowSeparator ?? '\n'
+  const groupedHeaders = table.state.grouping.length > 0
+  function copyCells(clickedText: string, clickedId: string, withHeaders: boolean) {
+    const selected = selectCells ? selectedCells(table) : []
+    const cells = selected.length > 0 ? selected : cellById(table, clickedId)
+    if (cells.length === 0) {
+      copyText(clickedText)
+      flash([clickedId], [])
+      return
+    }
+    copyText(gridText(cellLines(cells), rootRef.current, columnSeparator, rowSeparator, withHeaders, groupedHeaders))
+    flash(cells.map((cell) => cell.id), [])
+  }
+  function copyRows(clickedText: string, clickedId: string, withHeaders: boolean) {
+    const selected = rowSelection ? selectedDataRows(table) : []
+    const rows = selected.length > 0 ? selected : rowById(table, clickedId)
+    if (rows.length === 0) {
+      copyText(clickedText)
+      flash([], [clickedId])
+      return
+    }
+    const lines = rows.map((row) => row.getVisibleCells())
+    copyText(gridText(lines, rootRef.current, columnSeparator, rowSeparator, withHeaders, groupedHeaders))
+    flash([], rows.map((row) => row.id))
+  }
+  function onRootKeyDown(event: ReactKeyboardEvent) {
+    if (event.key !== 'c' || !(event.metaKey || event.ctrlKey)) return
+    const target = event.target
+    if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return
+    if (selectCells && table.getSelectedCellCount() > 0) {
+      event.preventDefault()
+      copyCells('', '', false)
+      return
+    }
+    if (!rowSelection) return
+    if (selectedDataRows(table).length === 0) return
+    event.preventDefault()
+    copyRows('', '', false)
+  }
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const footRef = useRef<HTMLDivElement>(null)
@@ -610,7 +748,7 @@ export function ShunyaTable<TData extends RowData>({
       return (
         <td
           key={column.id}
-          className={['st-tf', pinClass(pinned), numClass(column)].filter(Boolean).join(' ')}
+          className={['st-tf', pinClass(pinned), numClass(column), alignClass(column, 'cellAlign')].filter(Boolean).join(' ')}
           style={{
             width: column.getSize(),
             ...(pinned === 'start'
@@ -630,9 +768,18 @@ export function ShunyaTable<TData extends RowData>({
     })
   }
 
+  const columnCols = (
+    <colgroup>
+      {table.getVisibleLeafColumns().map((column) => (
+        <col key={column.id} style={{ width: column.getSize() }} />
+      ))}
+    </colgroup>
+  )
+
   const grandRow = (top: boolean) => (
     <div className="st-foot" ref={footRef}>
       <table className="st-table" style={{ width }}>
+        {columnCols}
         <tbody>
           <tr className={top ? 'st-grand-total st-grand-total-top' : 'st-grand-total'}>{totalCells('grand')}</tr>
         </tbody>
@@ -643,6 +790,8 @@ export function ShunyaTable<TData extends RowData>({
   return (
     <div
       ref={rootRef}
+      tabIndex={-1}
+      onKeyDown={onRootKeyDown}
       className={`st-root${height != null ? ' st-fixed' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
@@ -669,22 +818,36 @@ export function ShunyaTable<TData extends RowData>({
       ) : null}
       <div className="st-head" ref={headRef}>
         <table className="st-table" style={{ width }}>
+          {columnCols}
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
+                  if (header.rowSpan === 0) return null
                   const canSort = header.column.getCanSort()
                   const sorted = header.column.getIsSorted()
                   const pinned = header.column.getIsPinned()
+                  const group = header.column.columns.length > 0
+                  const expandable = prepared.expandableGroups.includes(header.column.id)
+                  const open = openGroups[header.column.id] === true
 
                   return (
                     <th
                       key={header.id}
-                      className={['st-th', pinClass(pinned), numClass(header.column)]
+                      colSpan={header.colSpan}
+                      rowSpan={header.rowSpan}
+                      className={[
+                        'st-th',
+                        group ? 'st-th-group' : '',
+                        header.rowSpan > 1 ? 'st-th-tall' : '',
+                        pinClass(pinned),
+                        numClass(header.column),
+                        alignClass(header.column, 'headerAlign'),
+                      ]
                         .filter(Boolean)
                         .join(' ')}
                       style={{
-                        width: header.getSize(),
+                        ...(group ? {} : { width: header.column.getSize() }),
                         ...(pinned === 'start'
                           ? pinOffset(header.column.getStart('start'))
                           : pinned === 'end'
@@ -692,7 +855,30 @@ export function ShunyaTable<TData extends RowData>({
                             : null),
                       }}
                     >
-                      {header.isPlaceholder ? null : (
+                      {group ? (
+                        <div className="st-header-top">
+                          {expandable ? (
+                            <button
+                              type="button"
+                              className="st-expand st-col-group"
+                              aria-expanded={open}
+                              onClick={() =>
+                                setOpenGroups((current) => ({
+                                  ...current,
+                                  [header.column.id]: !current[header.column.id],
+                                }))
+                              }
+                            >
+                              <span className={open ? 'st-chevron st-chevron-open' : 'st-chevron'} />
+                              {typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : null}
+                            </button>
+                          ) : (
+                            <div className="st-sort">
+                              {typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : null}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
                         <>
                           <div className="st-header-top">
                             <div
@@ -736,6 +922,7 @@ export function ShunyaTable<TData extends RowData>({
       {showGrand && grandPinned && grandTop ? grandRow(true) : null}
       <div className="st-scroll" ref={scrollRef} onScroll={() => syncRef.current()}>
         <table className="st-table" style={{ width }}>
+          {columnCols}
           <tbody>
             {bodyRows.map((item) => {
               if ('pad' in item) {
@@ -769,13 +956,24 @@ export function ShunyaTable<TData extends RowData>({
                 return (
                   <tr
                     key={item.key}
-                    className={[pinClass(pinned), row.getIsGrouped() ? 'st-group-row' : ''].filter(Boolean).join(' ')}
+                    data-row={row.id}
+                    className={[
+                      pinClass(pinned),
+                      row.getIsGrouped() ? 'st-group-row' : '',
+                      copied?.rows.has(row.id) ? 'st-copied' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                     style={
                       pinned === 'top' || pinned === 'bottom'
                         ? pinOffset(row.getPinnedIndex() * PINNED_ROW_HEIGHT)
                         : undefined
                     }
                     onClick={(event) => {
+                      if (cellGesture.current === 2) {
+                        cellGesture.current = 0
+                        return
+                      }
                       selectFromClick(event, row)
                       onRowClicked?.({
                         type: 'rowClicked',
@@ -803,17 +1001,33 @@ export function ShunyaTable<TData extends RowData>({
                       return (
                         <td
                           key={cell.id}
-                          onMouseDown={
-                            selectCells && cell.getCanSelect()
-                              ? (event) => {
-                                  if (event.button !== 0) return
-                                  cell.getSelectionStartHandler()(event)
-                                }
-                              : undefined
-                          }
+                          data-cell={cell.id}
+                          onMouseDown={(event) => {
+                            if (event.button !== 0) return
+                            const target = event.target
+                            if (target instanceof Element && target.closest('input, textarea, button, select, a')) return
+                            rootRef.current?.focus({ preventScroll: true })
+                            if (!(selectCells && cell.getCanSelect())) return
+                            cellGesture.current = 1
+                            cell.getSelectionStartHandler()(event)
+                            const up = () => {
+                              document.removeEventListener('mouseup', up)
+                              if (cellGesture.current === 2) {
+                                window.setTimeout(() => {
+                                  cellGesture.current = 0
+                                }, 0)
+                                return
+                              }
+                              cellGesture.current = 0
+                            }
+                            document.addEventListener('mouseup', up)
+                          }}
                           onMouseEnter={
                             selectCells && cell.getCanSelect()
-                              ? cell.getSelectionExtendHandler()
+                              ? (event) => {
+                                  if (rangeCells && cellGesture.current === 1) cellGesture.current = 2
+                                  cell.getSelectionExtendHandler()(event)
+                                }
                               : undefined
                           }
                           onContextMenu={(event) => {
@@ -825,6 +1039,8 @@ export function ShunyaTable<TData extends RowData>({
                             setMenu({
                               x: event.clientX,
                               y: event.clientY,
+                              cellId: cell.id,
+                              rowId: row.id,
                               cell: {
                                 data: rowDataOf(row),
                                 rowIndex: row.index,
@@ -846,8 +1062,10 @@ export function ShunyaTable<TData extends RowData>({
                             'st-td',
                             pinClass(columnPinned),
                             numClass(cell.column),
+                            alignClass(cell.column, 'cellAlign'),
                             selected ? 'st-row-selected' : '',
                             selectCells && cell.getIsSelected() ? 'st-cell-selected' : '',
+                            copied?.cells.has(cell.id) ? 'st-copied' : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -918,7 +1136,16 @@ export function ShunyaTable<TData extends RowData>({
           key={`${menu.x}:${menu.y}:${menu.cell.rowIndex}:${menu.cell.colId}`}
           menu={menu}
           items={contextMenuItems ?? defaultContextMenu}
+          cellCount={selectCells ? table.getSelectedCellCount() : 0}
+          rowCount={rowSelection ? selectedDataRows(table).length : 0}
           onClose={() => setMenu(null)}
+          onPick={(item) => {
+            if (item === 'copyCell') copyCells(menu.cellText, menu.cellId, false)
+            else if (item === 'copyCellWithHeaders') copyCells(menu.cellText, menu.cellId, true)
+            else if (item === 'copyRow') copyRows(menu.rowText, menu.rowId, false)
+            else if (item === 'copyRowWithHeaders') copyRows(menu.rowText, menu.rowId, true)
+            else item.action(menu.cell)
+          }}
         />
       ) : null}
     </div>
@@ -928,6 +1155,8 @@ export function ShunyaTable<TData extends RowData>({
 type OpenMenu<TData extends RowData> = {
   x: number
   y: number
+  cellId: string
+  rowId: string
   cell: CellContext<TData>
   cellText: string
   rowText: string
@@ -944,16 +1173,95 @@ function shownText(el: HTMLElement, value: unknown) {
   return text || textOf(value)
 }
 
-function menuItemName<TData extends RowData>(item: ContextMenuEntry<TData>) {
-  if (item === 'copyCell') return 'Copy cell'
-  if (item === 'copyRow') return 'Copy row'
+function menuItemName<TData extends RowData>(item: ContextMenuEntry<TData>, cellCount: number, rowCount: number) {
+  if (item === 'copyCell') return cellCount > 1 ? 'Copy cells' : 'Copy cell'
+  if (item === 'copyCellWithHeaders') return cellCount > 1 ? 'Copy cells with headers' : 'Copy cell with headers'
+  if (item === 'copyRow') return rowCount > 1 ? 'Copy rows' : 'Copy row'
+  if (item === 'copyRowWithHeaders') return rowCount > 1 ? 'Copy rows with headers' : 'Copy row with headers'
   return item.name
 }
 
-function runMenuItem<TData extends RowData>(item: ContextMenuEntry<TData>, menu: OpenMenu<TData>) {
-  if (item === 'copyCell') copyText(menu.cellText)
-  else if (item === 'copyRow') copyText(menu.rowText)
-  else item.action(menu.cell)
+type CopyableCell = {
+  id: string
+  row: { id: string }
+  column: { id: string; columnDef: { header?: unknown; aggregationFn?: unknown; cellDataType?: string } }
+  getValue: () => unknown
+}
+type CopyableRow = { id: string; getIsSelected: () => boolean; getVisibleCells: () => CopyableCell[] }
+
+function selectedCells(table: {
+  getSelectedCellIds: () => string[]
+  getFilteredRowModel: () => { flatRows: CopyableRow[] }
+}) {
+  const ids = new Set(table.getSelectedCellIds())
+  const cells: CopyableCell[] = []
+  if (ids.size === 0) return cells
+  for (const row of table.getFilteredRowModel().flatRows) {
+    for (const cell of row.getVisibleCells()) {
+      if (ids.has(cell.id)) cells.push(cell)
+    }
+  }
+  return cells
+}
+
+function selectedDataRows(table: { getFilteredRowModel: () => { flatRows: CopyableRow[] } }) {
+  return table.getFilteredRowModel().flatRows.filter((row) => row.getIsSelected())
+}
+
+function displayOf(root: HTMLElement | null, cell: CopyableCell) {
+  const el = root?.querySelector(`[data-cell="${CSS.escape(cell.id)}"]`)
+  // shortcut: a cell that is not on screen has no element, so this copies the raw value.
+  if (el instanceof HTMLElement) return shownText(el, cell.getValue())
+  return textOf(cell.getValue())
+}
+
+function cellById(
+  table: { getFilteredRowModel: () => { flatRows: CopyableRow[] } },
+  id: string,
+) {
+  for (const row of table.getFilteredRowModel().flatRows) {
+    for (const cell of row.getVisibleCells()) {
+      if (cell.id === id) return [cell]
+    }
+  }
+  return []
+}
+
+function rowById(
+  table: { getFilteredRowModel: () => { flatRows: CopyableRow[] } },
+  id: string,
+) {
+  const row = table.getFilteredRowModel().flatRows.find((item) => item.id === id)
+  return row ? [row] : []
+}
+
+function cellLines(cells: CopyableCell[]) {
+  let rowId = ''
+  const lines: CopyableCell[][] = []
+  for (const cell of cells) {
+    if (cell.row.id !== rowId) {
+      lines.push([])
+      rowId = cell.row.id
+    }
+    lines[lines.length - 1]!.push(cell)
+  }
+  return lines
+}
+
+function gridText(
+  lines: CopyableCell[][],
+  root: HTMLElement | null,
+  columnSeparator: string,
+  rowSeparator: string,
+  withHeaders: boolean,
+  grouped: boolean,
+) {
+  const values = lines.map((line) => line.map((cell) => displayOf(root, cell)))
+  // shortcut: a value that contains the separator is not quoted. Quote it when a paste target needs real CSV.
+  if (withHeaders && lines[0]) {
+    values.unshift(lines[0].map((cell) => shownHeader(cell.column, grouped) ?? cell.column.id))
+  }
+  return values.map((line) => line.join(columnSeparator)).join(rowSeparator)
 }
 
 // shortcut: clipboard.writeText needs a secure context. Add a fallback when http pages have to copy.
@@ -966,11 +1274,17 @@ function copyText(text: string) {
 function CellContextMenu<TData extends RowData>({
   menu,
   items,
+  cellCount,
+  rowCount,
   onClose,
+  onPick,
 }: {
   menu: OpenMenu<TData>
   items: readonly ContextMenuEntry<TData>[]
+  cellCount: number
+  rowCount: number
   onClose: () => void
+  onPick: (item: ContextMenuEntry<TData>) => void
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -1026,12 +1340,12 @@ function CellContextMenu<TData extends RowData>({
     <div ref={panel} popover="manual" className="st-menu-panel" role="menu" aria-label="Cell">
       {items.map((item, index) => (
         <button
-          key={`${menuItemName(item)}:${index}`}
+          key={`${menuItemName(item, cellCount, rowCount)}:${index}`}
           type="button"
           role="menuitem"
-          onClick={() => choose(() => runMenuItem(item, menu))}
+          onClick={() => choose(() => onPick(item))}
         >
-          {menuItemName(item)}
+          {menuItemName(item, cellCount, rowCount)}
         </button>
       ))}
     </div>

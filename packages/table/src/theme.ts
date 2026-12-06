@@ -15,6 +15,7 @@ export type ColorParam =
   | 'rowHoverColor'
   | 'selectedRowBackgroundColor'
   | 'selectedCellBackgroundColor'
+  | 'copiedBackgroundColor'
 
 /**
  * A CSS color, or a mix of other theme colors:
@@ -120,7 +121,7 @@ export function createTheme(params: Partial<ThemeParams> = {}): Theme {
 const paramNames = new Set<string>([
   'backgroundColor', 'foregroundColor', 'accentColor', 'borderColor', 'headerBackgroundColor',
   'headerTextColor', 'footerBackgroundColor', 'footerTextColor', 'cellTextColor', 'mutedTextColor', 'oddRowBackgroundColor', 'rowHoverColor',
-  'selectedRowBackgroundColor', 'selectedCellBackgroundColor', 'fontFamily', 'fontSize',
+  'selectedRowBackgroundColor', 'selectedCellBackgroundColor', 'copiedBackgroundColor', 'fontFamily', 'fontSize',
   'headerFontSize', 'headerFontWeight', 'fontWeight', 'groupRowFontWeight', 'totalRowFontWeight', 'spacing', 'headerSpacing', 'cellSpacing', 'borderRadius', 'wrapperBorder', 'rowBorder',
   'columnBorder', 'grandTotalRowBorder', 'browserColorScheme',
 ] satisfies (keyof ThemeParams)[])

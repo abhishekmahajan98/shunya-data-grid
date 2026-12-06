@@ -76,11 +76,39 @@ export type ColDef<TData> = {
   valueFormatter?: (params: { value: unknown; data: TData | undefined }) => string
   /** Hides the pin / group / hide menu. */
   suppressHeaderMenuButton?: boolean
+  /** Header text. Left unless set. A number header stays right until this is set. */
+  headerAlign?: 'left' | 'center' | 'right'
+  /** Cell text. Left unless set. A number stays right until this is set. */
+  cellAlign?: 'left' | 'center' | 'right'
   cellRenderer?: (params: {
     value: unknown
     data: TData | undefined
     node: RowNode<TData>
   }) => ReactNode
+  /**
+   * Stays on screen while its column group is collapsed.
+   * The other columns in that group appear when the group opens.
+   */
+  showOnColumnGroupCollapsed?: boolean
+}
+
+/** A header that spans `children`. Mark the columns that stay when the group is collapsed. */
+export type ColGroupDef<TData> = {
+  headerName?: string
+  groupId?: string
+  children: ColumnInput<TData>[]
+  /** Starts expanded. Shut until set. */
+  openByDefault?: boolean
+  /** Stays on screen while the parent group is collapsed. */
+  showOnColumnGroupCollapsed?: boolean
+  /** Group header text. Left unless set. */
+  headerAlign?: 'left' | 'center' | 'right'
+}
+
+export type ColumnInput<TData> = ColDef<TData> | ColGroupDef<TData>
+
+export function isColumnGroup<TData>(def: ColumnInput<TData>): def is ColGroupDef<TData> {
+  return Array.isArray((def as ColGroupDef<TData>).children)
 }
 
 /** Arguments for a custom aggregation. */
@@ -106,52 +134,111 @@ const builtinDefault = {
 
 /** The data type name for each column, keyed by column id. Empty when none applies. */
 export function resolveDataTypes<TData extends RowData>(
-  columnDefs: ColDef<TData>[],
+  columnDefs: ColumnInput<TData>[],
   defaultColDef: Partial<ColDef<TData>> | undefined,
   rowData: TData[],
   definitions: DataTypeDefinitions<TData> | undefined,
 ) {
-  return columnDefs.map((raw) => {
-    const def = { ...defaultColDef, ...raw }
-    if (def.cellDataType === false) return ''
-    if (def.cellDataType) return def.cellDataType
-    if (!def.field || def.valueGetter) return ''
-    const field = def.field
-    const sample = rowData.find((row) => row[field] != null)
-    return sample ? inferDataType(sample[field], definitions) : ''
-  })
+  const types: string[] = []
+  const walk = (defs: ColumnInput<TData>[]) => {
+    for (const raw of defs) {
+      if (isColumnGroup(raw)) {
+        walk(raw.children)
+        continue
+      }
+      const def = { ...defaultColDef, ...raw }
+      if (def.cellDataType === false) types.push('')
+      else if (def.cellDataType) types.push(def.cellDataType)
+      else if (!def.field || def.valueGetter) types.push('')
+      else {
+        const field = def.field
+        const sample = rowData.find((row) => row[field] != null)
+        types.push(sample ? inferDataType(sample[field], definitions) : '')
+      }
+    }
+  }
+  walk(columnDefs)
+  return types
 }
 
+/** Leaf columns hidden until each listed group is open. */
+export type ColumnGroupRule = { id: string; gates: string[] }
+
 export function createColumns<TData extends RowData>(
-  columnDefs: ColDef<TData>[],
+  columnDefs: ColumnInput<TData>[],
   defaultColDef?: Partial<ColDef<TData>>,
   dataTypes: string[] = [],
   definitions?: DataTypeDefinitions<TData>,
   aggFuncs?: Record<string, AggFunc>,
 ) {
+  const hiddenByDef: Record<string, boolean> = {}
   const columnVisibility: Record<string, boolean> = {}
   const start: string[] = []
   const end: string[] = []
   const grouping: { id: string; order: number }[] = []
   const flex: Record<string, number> = {}
+  const groupOpen: Record<string, boolean> = {}
+  const expandableGroups: string[] = []
+  const groupRules: ColumnGroupRule[] = []
+  let leafIndex = 0
+  let leafOrder = 0
 
-  const columns = columnDefs.map((raw, index) => {
-    const def = { ...builtinDefault, ...defaultColDef, ...raw }
-    const id = def.colId ?? (def.field == null ? `col_${index}` : String(def.field))
-    if (def.hide) columnVisibility[id] = false
-    if (def.pinned === 'left') start.push(id)
-    if (def.pinned === 'right') end.push(id)
-    if (def.rowGroup) grouping.push({ id, order: def.rowGroupIndex ?? index })
-    if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
-    return toColumn(def, id, dataTypes[index] ?? '', definitions, aggFuncs)
-  })
+  const passes = (gates: string[]) => gates.every((groupId) => groupOpen[groupId])
+  const collapses = (children: ColumnInput<TData>[]) =>
+    children.some((child) => child.showOnColumnGroupCollapsed === true) &&
+    children.some((child) => child.showOnColumnGroupCollapsed !== true)
+
+  const walk = (
+    defs: ColumnInput<TData>[],
+    parentId: string | null,
+    gates: string[],
+    path: string,
+    hideUntilOpen: boolean,
+  ): ColumnDef<ShunyaFeatures, TData>[] =>
+    defs.map((raw, index) => {
+      const gatesHere =
+        hideUntilOpen && parentId && raw.showOnColumnGroupCollapsed !== true ? [...gates, parentId] : gates
+      if (isColumnGroup(raw)) {
+        const id = raw.groupId ?? `${path}g${index}`
+        groupOpen[id] = raw.openByDefault === true
+        if (collapses(raw.children)) expandableGroups.push(id)
+        const headerAlign = raw.headerAlign ?? defaultColDef?.headerAlign
+        return {
+          id,
+          header: raw.headerName ?? '',
+          columns: walk(raw.children, id, gatesHere, `${path}${index}.`, collapses(raw.children)),
+          ...(headerAlign ? { meta: { headerAlign } } : {}),
+          enableSorting: false,
+          enableColumnFilter: false,
+          enableResizing: false,
+          enableHiding: false,
+          enablePinning: false,
+          enableGrouping: false,
+        } as ColumnDef<ShunyaFeatures, TData>
+      }
+      const def = { ...builtinDefault, ...defaultColDef, ...raw }
+      const id = def.colId ?? (def.field == null ? `col_${path}${index}` : String(def.field))
+      const order = leafOrder++
+      if (def.hide) hiddenByDef[id] = false
+      if (def.pinned === 'left') start.push(id)
+      if (def.pinned === 'right') end.push(id)
+      if (def.rowGroup) grouping.push({ id, order: def.rowGroupIndex ?? order })
+      if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
+      if (gatesHere.length > 0) groupRules.push({ id, gates: gatesHere })
+      if (def.hide || !passes(gatesHere)) columnVisibility[id] = false
+      return toColumn(def, id, dataTypes[leafIndex++] ?? '', definitions, aggFuncs)
+    })
 
   return {
-    columns,
+    columns: walk(columnDefs, null, [], '', false),
     columnVisibility,
+    hiddenByDef,
     columnPinning: { start, end },
     grouping: grouping.sort((a, b) => a.order - b.order).map((item) => item.id),
     flex,
+    groupOpen,
+    expandableGroups,
+    groupRules,
   }
 }
 
@@ -198,6 +285,9 @@ function toColumn<TData extends RowData>(
       ? { filterFn: behavior.filterFn, filterType: behavior.filterType, filterParams: def.filterParams }
       : {}),
     header: columnHeader(def, id),
+    ...(def.headerAlign || def.cellAlign
+      ? { meta: { headerAlign: def.headerAlign, cellAlign: def.cellAlign } }
+      : {}),
     enableSorting: def.sortable !== false,
     enableColumnFilter: def.filter !== false,
     enableGlobalFilter: def.filter !== false,
