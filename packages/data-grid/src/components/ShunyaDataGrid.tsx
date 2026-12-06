@@ -44,7 +44,7 @@ import { themePrakash, themeStyle, type Theme } from '../theme'
 import { ColumnVisibility } from './ColumnVisibility'
 import { GlobalFilter } from './GlobalFilter'
 
-// shortcut: the bundler inlines the file via ?inline. A published build has to embed this string.
+// shortcut: ?inline lets this repo's site compile the source. build.mjs embeds the same string for publish.
 if (typeof document !== 'undefined') {
   const current = document.head.querySelector('style[data-shunya-data-grid]')
   if (current) current.textContent = baseCss
