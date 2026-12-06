@@ -7,7 +7,7 @@ import {
   type ColDef,
   type DataTypeDefinitions,
   type ShunyaGridApi,
-} from '@shunya/data-grid'
+} from '@shunyadev/data-grid'
 import {
   columns,
   mathematicians,

@@ -1,4 +1,4 @@
-import { ShunyaTable } from '@shunya/data-grid'
+import { ShunyaTable } from '@shunyadev/data-grid'
 import { mathematicianColumns, mathematicians } from './data'
 import { useSiteTheme } from './themes'
 
@@ -18,7 +18,7 @@ export function Home({ githubUrl }: { githubUrl: string }) {
             </h1>
             <p>Shunya Grid is a React data grid. MIT licensed, so make it yours.</p>
             <div className="install">
-              <code>pnpm add @shunya/data-grid</code>
+              <code>pnpm add @shunyadev/data-grid</code>
             </div>
             <div className="actions">
               <a className="button button-primary" href="#/docs">

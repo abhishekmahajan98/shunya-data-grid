@@ -1,4 +1,4 @@
-import type { ColDef } from '@shunya/data-grid'
+import type { ColDef } from '@shunyadev/data-grid'
 
 export type Person = {
   id: string

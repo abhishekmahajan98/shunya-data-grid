@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { themeJamuni, themePrakash, themeRatri, type Theme } from '@shunya/data-grid'
+import { themeJamuni, themePrakash, themeRatri, type Theme } from '@shunyadev/data-grid'
 
 const fontFamily = '"Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif'
 

@@ -1,4 +1,4 @@
-# @shunya/data-grid
+# @shunyadev/data-grid
 
 Shunya Grid is a React data grid from Shunya, built on TanStack Table. `rowData` is an array of objects, and each column `field` is a key on those objects. The grid inserts its own styles. Sorting, filtering, and resizing are on unless a column turns them off.
 
@@ -7,14 +7,14 @@ Shunya Grid is a React data grid from Shunya, built on TanStack Table. `rowData`
 React 18 or newer is required.
 
 ```sh
-pnpm add @shunya/data-grid
-npm install @shunya/data-grid
+pnpm add @shunyadev/data-grid
+npm install @shunyadev/data-grid
 ```
 
 ## Usage
 
 ```tsx
-import { ShunyaTable, type ColDef } from '@shunya/data-grid'
+import { ShunyaTable, type ColDef } from '@shunyadev/data-grid'
 
 type Person = { name: string; joined: string; salary: number }
 
