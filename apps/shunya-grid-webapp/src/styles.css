@@ -180,6 +180,14 @@ input:focus-visible {
   font-weight: 500;
 }
 
+.top-links a.top-npm {
+  padding: 8px 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
 .top-links a.top-icon {
   display: flex;
   align-items: center;
@@ -273,7 +281,20 @@ input:focus-visible {
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
+}
+
+.actions .button {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.95rem;
+}
+
+.actions .button-icon {
+  width: 44px;
+  padding: 0;
 }
 
 .button {
@@ -308,6 +329,51 @@ input:focus-visible {
   border-color: var(--band-muted);
 }
 
+.button-npm {
+  padding: 0 14px;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  letter-spacing: -0.03em;
+}
+
+.button-icon {
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+}
+
+.button-icon svg {
+  display: block;
+}
+
+.docs-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.docs-links a {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.docs-links a.docs-npm {
+  font-family: var(--mono);
+  letter-spacing: -0.03em;
+}
+
+.docs-links a:hover {
+  border-color: var(--muted);
+}
+
 .showcase {
   display: flex;
   flex: 1;
@@ -338,6 +404,88 @@ input:focus-visible {
 
 .showcase-card .st-footer {
   display: none;
+}
+
+/* Phones: the hero type shrinks, and the page scrolls so the grid can stay tall. */
+@media (max-width: 760px) {
+  .wordmark {
+    height: 26px;
+  }
+
+  .top {
+    padding: 16px var(--gutter);
+  }
+
+  .top-dark .top-links,
+  .top-links .top-docs {
+    display: none;
+  }
+
+  .band-copy {
+    text-align: center;
+  }
+
+  .band h1 {
+    margin-left: 0;
+  }
+
+  .home .install {
+    display: none;
+  }
+
+  .actions {
+    justify-content: center;
+    margin-top: 24px;
+  }
+
+  .actions .button-quiet {
+    display: none;
+  }
+
+  .top-end {
+    gap: 10px;
+  }
+
+  .top-links a:not(.top-icon) {
+    padding: 6px 8px;
+  }
+
+  .home {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .band {
+    padding: 84px var(--gutter) 72px;
+  }
+
+  .band h1 {
+    font-size: 1.7rem;
+  }
+
+  .band-copy p {
+    margin-top: 12px;
+    font-size: 1rem;
+  }
+
+  .install {
+    margin: 14px 0 18px;
+  }
+
+  .showcase {
+    flex: none;
+    margin-top: -48px;
+    padding-bottom: 24px;
+  }
+
+  .showcase-card {
+    height: max(70dvh, 520px);
+  }
+
+  .showcase-card .st-root {
+    height: 100%;
+  }
 }
 
 .segmented {
@@ -828,12 +976,32 @@ body:has(.docs) .top {
   text-overflow: ellipsis;
 }
 
+/* shortcut: drop when the site uses a grid build where .st-num.st-align-left exists. 0.1.0 sets .st-num after .st-align-left, so an explicit left loses. */
+.st-num.st-align-left {
+  text-align: left;
+}
+
 /* Responsive */
 
+/* Phones and tablets: one page scroll, and the page picker sticks to the top. */
 @media (max-width: 860px) {
+  body:has(.docs) {
+    height: auto;
+    overflow: visible;
+  }
+
+  body:has(.docs) #root {
+    height: auto;
+  }
+
   .docs {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+    overflow: visible;
+  }
+
+  .docs-main {
+    overflow: visible;
   }
 
   .docs-nav {
@@ -842,8 +1010,35 @@ body:has(.docs) .top {
 
   .menu {
     display: block;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 0 16px;
+    padding: 8px 0;
+    background: var(--bg);
   }
 
+  .docs-main h1 {
+    margin-bottom: 16px;
+  }
+}
+
+/* Phones: demo grids keep readable columns and swipe sideways, like the code blocks. */
+@media (max-width: 760px) {
+  .frame {
+    overflow-x: auto;
+  }
+
+  .frame > .st-root {
+    min-width: 560px;
+  }
+}
+
+@media (pointer: coarse) {
+  .code-bar button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

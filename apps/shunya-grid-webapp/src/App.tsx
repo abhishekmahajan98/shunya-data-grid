@@ -7,6 +7,7 @@ import { Home } from './Home'
 import { setTheme, useSiteTheme, type ThemeName } from './themes'
 
 const GITHUB_URL = 'https://github.com/abhishekmahajan98/shunya-data-grid'
+const NPM_URL = 'https://www.npmjs.com/package/@shunyadev/data-grid'
 
 function readRoute(): { page: 'home' } | { page: 'docs'; id: ExampleId } {
   const [section, id] = window.location.hash.replace(/^#\/?/, '').split('/')
@@ -81,8 +82,11 @@ export function App() {
         </a>
         <div className="top-end">
           <nav className="top-links" aria-label="Site">
-            <a href="#/docs" aria-current={route.page === 'docs' ? 'page' : undefined}>
+            <a className="top-docs" href="#/docs" aria-current={route.page === 'docs' ? 'page' : undefined}>
               Docs
+            </a>
+            <a className="top-npm" href={NPM_URL}>
+              npm
             </a>
             <a className="top-icon" href={GITHUB_URL} aria-label="GitHub">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -96,7 +100,11 @@ export function App() {
           <ThemeSwitch />
         </div>
       </header>
-      {route.page === 'home' ? <Home githubUrl={GITHUB_URL} /> : <Docs id={route.id} />}
+      {route.page === 'home' ? (
+        <Home githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
+      ) : (
+        <Docs id={route.id} githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
+      )}
     </>
   )
 }

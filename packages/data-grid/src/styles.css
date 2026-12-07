@@ -360,9 +360,9 @@ tr.st-copied > .st-td {
   text-align: inherit;
 }
 
+/* Left or center puts the title back on the left, so the filter and menu return to the right. A right-aligned number header keeps them on the left. */
 .st-th.st-align-left.st-num .st-header-top,
-.st-th.st-align-center.st-num .st-header-top,
-.st-th.st-align-right.st-num .st-header-top {
+.st-th.st-align-center.st-num .st-header-top {
   flex-direction: row;
 }
 
@@ -472,6 +472,19 @@ tr.st-copied > .st-td {
 
 .st-th.st-num .st-header-top {
   flex-direction: row-reverse;
+}
+
+/* These come after .st-num, so an explicit align wins over the number default. */
+.st-num.st-align-left {
+  text-align: left;
+}
+
+.st-num.st-align-center {
+  text-align: center;
+}
+
+.st-num.st-align-right {
+  text-align: right;
 }
 
 .st-bool {

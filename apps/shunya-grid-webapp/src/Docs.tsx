@@ -3,7 +3,7 @@ import { CodeBlock } from './CodeBlock'
 import { Demo } from './demos'
 import { docGroups, examples, type ExampleId } from './examples'
 
-export function Docs({ id }: { id: ExampleId }) {
+export function Docs({ id, npmUrl, githubUrl }: { id: ExampleId; npmUrl: string; githubUrl: string }) {
   const example = examples.find((item) => item.id === id) ?? examples[0]
   const mainRef = useRef<HTMLElement>(null)
 
@@ -21,11 +21,22 @@ export function Docs({ id }: { id: ExampleId }) {
         <h1>{example.title}</h1>
         {example.text ? <p className="lede">{example.text}</p> : null}
         {'install' in example ? (
-          <section className="docs-section">
-            <h2>Install</h2>
-            <p>{example.install.text}</p>
-            <CodeBlock code={example.install.code} language="bash" />
-          </section>
+          <>
+            <section className="docs-section">
+              <h2>Install</h2>
+              <p>{example.install.text}</p>
+              <CodeBlock code={example.install.code} language="bash" />
+            </section>
+            <section className="docs-section">
+              <h2>npm and GitHub</h2>
+              <div className="docs-links">
+                <a className="docs-npm" href={npmUrl}>
+                  npm package
+                </a>
+                <a href={githubUrl}>GitHub repository</a>
+              </div>
+            </section>
+          </>
         ) : null}
         {'license' in example ? (
           <section className="docs-section">
