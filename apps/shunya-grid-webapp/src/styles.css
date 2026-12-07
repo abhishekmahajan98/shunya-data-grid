@@ -1021,6 +1021,12 @@ body:has(.docs) .top {
   .docs-main h1 {
     margin-bottom: 16px;
   }
+
+  .menu-open .menu-panel {
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 /* Phones: demo grids keep readable columns and swipe sideways, like the code blocks. */
