@@ -6,9 +6,15 @@
   "scripts": {
     "dev": "pnpm --filter @shunyadev/grid-webapp dev",
     "typecheck": "pnpm -r typecheck",
+    "changeset": "changeset",
+    "version-packages": "changeset version && node ./scripts/sync-package-version.mjs",
+    "release": "changeset publish",
     "archive-docs": "pnpm --filter @shunyadev/grid-webapp archive-docs"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0"
   }
 }

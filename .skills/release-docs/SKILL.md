@@ -1,9 +1,9 @@
 ---
 name: release-docs
 description: >-
-  Update Shunya Grid docs after a package release. Use when publishing
-  @shunyadev/data-grid, bumping the website dependency, cutting 0.2 or 1.0,
-  or saving docs for an older version.
+  Publish @shunyadev/data-grid and update Shunya Grid docs after. Use when
+  cutting a release, bumping the website dependency, cutting 0.2 or 1.0, or
+  saving docs for an older version.
 ---
 
 # Release the grid, then update the docs
@@ -14,10 +14,16 @@ The docs version menu covers every page. It is not a separate version per page. 
 
 Docs live under `apps/shunya-grid-webapp/src/docs/`.
 
-## Every release
+## How a package release works
 
-1. Publish the package.
-2. Set `apps/shunya-grid-webapp/package.json` dependency `@shunyadev/data-grid` to that latest version and install it. The live grids on the docs then run the published package.
+1. A change lands on `main` with a file in `.changeset/` that says patch, minor, or major and one sentence about the change.
+2. The Release GitHub Action opens a pull request called **Version Packages**. That PR writes the new version into `package.json`, updates `CHANGELOG.md`, sets `SHUNYA_DATA_GRID_VERSION`, and removes the used `.changeset` notes.
+3. Merge that pull request.
+4. The same Action publishes to npm and creates a GitHub release. npm must already trust this repo’s `release.yml` workflow (Trusted Publisher on the package settings). No laptop `npm publish`.
+
+## Every release, after npm has the new version
+
+1. Set `apps/shunya-grid-webapp/package.json` dependency `@shunyadev/data-grid` to that latest version and install it. The live grids on the docs then run the published package.
 
 ## Patch (`0.1.1`, `0.1.2`, …)
 
