@@ -57,37 +57,23 @@ export type ColumnState = {
   aggFunc?: string | AggFunc | null
 }
 
-/** `ui` is a click or drag in the grid. `flex` is the grid fitting flex columns to its width. */
-export type ColumnEventSource = 'ui' | 'api' | 'flex'
-
-/** `columns` holds the state of each column the change touched. */
-export type ColumnEvent<TType extends string, TData> = {
-  type: TType
+/**
+ * Fires after any column change: width, order, visibility, pin, sort, grouping, or `aggFunc`.
+ * `columns` holds each column that changed. `state` is every column, as `getColumnState` returns it.
+ * `source` is `ui` for a click or drag, `api` for an api call, `flex` for the grid fitting flex columns to its width.
+ * While a column edge is dragged it fires with `finished: false`, then once more with `finished: true`.
+ */
+export type ColumnStateChangedEvent<TData> = {
+  type: 'columnStateChanged'
   columns: ColumnState[]
-  source: ColumnEventSource
+  state: ColumnState[]
+  source: 'ui' | 'api' | 'flex'
+  finished: boolean
   api: ShunyaGridApi<TData>
 }
-
-/** Fires while a column edge is dragged, then once more with `finished: true`. */
-export type ColumnResizedEvent<TData> = ColumnEvent<'columnResized', TData> & { finished: boolean }
-export type ColumnMovedEvent<TData> = ColumnEvent<'columnMoved', TData>
-export type ColumnVisibleEvent<TData> = ColumnEvent<'columnVisible', TData>
-export type ColumnPinnedEvent<TData> = ColumnEvent<'columnPinned', TData>
-/** `columns` is every grouped column, outer group first. */
-export type ColumnRowGroupChangedEvent<TData> = ColumnEvent<'columnRowGroupChanged', TData>
-/** A column's `aggFunc` changed. */
-export type ColumnValueChangedEvent<TData> = ColumnEvent<'columnValueChanged', TData>
 
 /** Whether a column group shows its collapsed columns or all of them. */
 export type ColumnGroupState = { groupId: string; open: boolean }
-
-/** `columnGroups` holds each group that opened or closed. */
-export type ColumnGroupOpenedEvent<TData> = {
-  type: 'columnGroupOpened'
-  columnGroups: ColumnGroupState[]
-  source: 'ui' | 'api'
-  api: ShunyaGridApi<TData>
-}
 
 export type ApplyColumnStateParams = {
   state?: ColumnState[]
@@ -183,20 +169,11 @@ export type ShunyaGridApi<TData> = {
   getCurrentUndoSize: () => number
   getCurrentRedoSize: () => number
   /**
-   * Reads cells again after row data changed in place, and updates the ones on screen.
-   * The grid does not re-render. A custom cell re-renders when its value changed, or when `force` is set.
-   * Only `rowNodes` and `columns` are read again; leave either out for all of them.
-   * Changed cells in `enableCellChangeFlash` columns flash unless `suppressFlash`.
-   * `force` also redraws the cells whose value is the same.
+   * Draws every row again from its data. Use it after changing row objects in place, or when a
+   * `valueGetter` or style reads something outside the row. Changed cells in `enableCellChangeFlash`
+   * columns flash unless `suppressFlash`.
    */
-  refreshCells: (params?: {
-    rowNodes?: { id: string }[]
-    columns?: string[]
-    force?: boolean
-    suppressFlash?: boolean
-  }) => void
-  /** Builds the rows again from scratch, so custom cells mount fresh. Leave out `rowNodes` for every row. */
-  redrawRows: (params?: { rowNodes?: { id: string }[] }) => void
+  refreshCells: (params?: { suppressFlash?: boolean }) => void
   /** Flashes cells now. Leave out `rowNodes` or `columns` for every drawn row or column. Durations are in ms. */
   flashCells: (params?: {
     rowNodes?: { id: string }[]
@@ -206,8 +183,6 @@ export type ShunyaGridApi<TData> = {
   }) => void
   /** The selected cells, or else the selected rows, or else the focused cell. */
   copyToClipboard: (params?: ClipboardCopyParams) => void
-  copySelectedRowsToClipboard: (params?: ClipboardCopyParams) => void
-  copySelectedRangeToClipboard: (params?: ClipboardCopyParams) => void
   /** Copies the selected cells, then empties the editable ones. */
   cutToClipboard: () => void
   /** Reads the clipboard and pastes at the selected cells or the focused cell. */
@@ -266,18 +241,6 @@ export type CellEditingStoppedEvent<TData> = Omit<CellEditingStartedEvent<TData>
   valueChanged: boolean
 }
 
-export type RowEditingEvent<TType extends string, TData> = {
-  type: TType
-  rowIndex: number
-  data: TData | undefined
-  node: RowNode<TData>
-  api: ShunyaGridApi<TData>
-}
-export type RowEditingStartedEvent<TData> = RowEditingEvent<'rowEditingStarted', TData>
-export type RowEditingStoppedEvent<TData> = RowEditingEvent<'rowEditingStopped', TData>
-/** A full-row edit was kept and changed at least one cell. */
-export type RowValueChangedEvent<TData> = RowEditingEvent<'rowValueChanged', TData>
-
 /** With `readOnlyEdit`, the grid asks for this change instead of writing it. */
 export type CellEditRequestEvent<TData> = {
   type: 'cellEditRequest'
@@ -291,16 +254,6 @@ export type CellEditRequestEvent<TData> = {
   source: CellChangeSource
   api: ShunyaGridApi<TData>
 }
-
-export type ClipboardEvent<TType extends string, TData> = {
-  type: TType
-  source: 'clipboard' | 'api'
-  api: ShunyaGridApi<TData>
-}
-export type PasteStartEvent<TData> = ClipboardEvent<'pasteStart', TData>
-export type PasteEndEvent<TData> = ClipboardEvent<'pasteEnd', TData>
-export type CutStartEvent<TData> = ClipboardEvent<'cutStart', TData>
-export type CutEndEvent<TData> = ClipboardEvent<'cutEnd', TData>
 
 export type GridReadyEvent<TData> = {
   type: 'gridReady'

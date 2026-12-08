@@ -18,7 +18,6 @@ import {
   columnSizingFeature,
   columnVisibilityFeature,
   createExpandedRowModel,
-  createFacetedMinMaxValues,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createFilteredRowModel,
@@ -30,11 +29,13 @@ import {
   rowAggregationFeature,
   rowExpandingFeature,
   rowPaginationFeature,
-  rowPinningFeature,
   rowSelectionFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
   tableFeatures,
+  type ReactTable,
+  type RowData,
+  type TableState,
 } from '@tanstack/react-table'
 
 /** Most common value. Ties keep the first one. Empty cells are skipped. */
@@ -71,12 +72,10 @@ export const shunyaFeatures = tableFeatures({
   rowAggregationFeature,
   rowExpandingFeature,
   rowPaginationFeature,
-  rowPinningFeature,
   rowSelectionFeature,
   rowSortingFeature,
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
-  facetedMinMaxValues: createFacetedMinMaxValues(),
   filteredRowModel: createFilteredRowModel(),
   groupedRowModel: createGroupedRowModel(),
   sortedRowModel: createSortedRowModel(),
@@ -99,6 +98,5 @@ export const shunyaFeatures = tableFeatures({
 
 export type ShunyaFeatures = typeof shunyaFeatures
 
-/** @deprecated use shunyaFeatures — kept during incremental migration */
-export const coreFeatures = shunyaFeatures
-export type CoreFeatures = ShunyaFeatures
+/** The table the grid builds, with its state as of this render. */
+export type ShunyaTable<TData extends RowData> = ReactTable<ShunyaFeatures, TData, TableState<ShunyaFeatures>>

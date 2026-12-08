@@ -27,7 +27,7 @@ function caretAtEnd(input: HTMLInputElement | HTMLTextAreaElement | null) {
 function TextEditor(params: Params) {
   const ref = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
-    if (params.cellStartedEdit) caretAtEnd(ref.current)
+    caretAtEnd(ref.current)
   }, [])
   return (
     <input
@@ -45,7 +45,7 @@ function TextEditor(params: Params) {
 function LargeTextEditor(params: Params) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
-    if (params.cellStartedEdit) caretAtEnd(ref.current)
+    caretAtEnd(ref.current)
   }, [])
   return (
     <textarea
@@ -69,7 +69,7 @@ function NumberEditor(params: Params) {
   const ref = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(() => (params.value == null ? '' : String(params.value)))
   useLayoutEffect(() => {
-    if (params.cellStartedEdit) caretAtEnd(ref.current)
+    caretAtEnd(ref.current)
   }, [])
   const precision = typeof params.precision === 'number' ? params.precision : undefined
   const min = typeof params.min === 'number' ? params.min : undefined
@@ -104,7 +104,7 @@ function NumberEditor(params: Params) {
 function DateEditor(params: Params & { asString: boolean }) {
   const ref = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
-    if (params.cellStartedEdit) ref.current?.focus({ preventScroll: true })
+    ref.current?.focus({ preventScroll: true })
   }, [])
   const value = params.value instanceof Date ? textOf(params.value) : typeof params.value === 'string' ? params.value.slice(0, 10) : ''
   return (
@@ -130,7 +130,7 @@ function DateEditor(params: Params & { asString: boolean }) {
 function SelectEditor(params: Params) {
   const ref = useRef<HTMLSelectElement>(null)
   useLayoutEffect(() => {
-    if (params.cellStartedEdit) ref.current?.focus({ preventScroll: true })
+    ref.current?.focus({ preventScroll: true })
   }, [])
   const values = Array.isArray(params.values) ? (params.values as unknown[]) : []
   const index = values.findIndex((value) => Object.is(value, params.value))
@@ -155,7 +155,7 @@ function SelectEditor(params: Params) {
 function CheckboxEditor(params: Params) {
   const ref = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
-    if (params.cellStartedEdit) ref.current?.focus({ preventScroll: true })
+    ref.current?.focus({ preventScroll: true })
   }, [])
   return (
     <input

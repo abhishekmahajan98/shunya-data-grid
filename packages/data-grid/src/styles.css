@@ -164,6 +164,24 @@
   min-height: 0;
 }
 
+/* A column that fills a flex root, so the rows still scroll inside whatever height the root gets. */
+.st-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.st-grid:focus {
+  outline: none;
+}
+
+.st-empty td {
+  padding: calc(var(--_st-spacing) * 4) var(--_st-spacing);
+  color: var(--_st-muted-text-color);
+  text-align: center;
+}
+
 .st-data-grid {
   border-collapse: separate;
   border-spacing: 0;
@@ -310,20 +328,6 @@ tr.st-copied > .st-td {
 
 .st-pin-end {
   right: var(--st-pin-offset);
-}
-
-.st-pin-top,
-.st-pin-bottom {
-  position: sticky;
-  z-index: 1;
-}
-
-.st-pin-top {
-  top: var(--st-pin-offset);
-}
-
-.st-pin-bottom {
-  bottom: var(--st-pin-offset);
 }
 
 /* Header controls */

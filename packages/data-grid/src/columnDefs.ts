@@ -1,9 +1,5 @@
 import {
   createElement,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -81,11 +77,6 @@ export type ColDef<TData> = {
   /** `false` keeps people from grouping by this column from the menu or the group panel. */
   enableRowGroup?: boolean
   /**
-   * With `groupDisplayType: 'custom'`, this column draws the group rows: `true` for every level,
-   * or a grouped column's id for that level. Data rows draw the cell as usual.
-   */
-  showRowGroup?: boolean | string
-  /**
    * `sum`, `min`, `max`, `count`, `mean`, `median`, `mode`, `first`, `last`, or `none`.
    * `none` leaves the column alone. A number column is otherwise summed while rows are grouped.
    * A function receives `{ values }`: the cells in the group, or each inner group's result when this group contains groups.
@@ -148,14 +139,7 @@ export type ColDef<TData> = {
   /** Merged into the props passed to `cellRenderer`. A function runs on each draw. */
   cellRendererParams?: object | ((params: CellProbe<TData>) => object)
   /**
-   * Picks the renderer for this row. `undefined` uses `cellRenderer`.
-   * `params` on the result are merged after `cellRendererParams`.
-   */
-  cellRendererSelector?: (
-    params: CellProbe<TData>,
-  ) => { component?: string | CellRenderer<TData>; params?: object } | undefined
-  /**
-   * Writes the new value. Return false to leave the cell unchanged.
+   * Writes the new value onto `data`, which is the grid's copy of the row. Return false to leave the row unchanged.
    * When this is set, the grid does not also write `field`.
    */
   valueSetter?: (params: {
@@ -192,10 +176,6 @@ export type ColDef<TData> = {
    * `number` takes `min`, `max`, `precision`, and `step`. `date` and `dateString` take `min` and `max`.
    */
   cellEditorParams?: object | ((params: CellProbe<TData>) => object)
-  /** Picks the editor for one row. `undefined` uses `cellEditor`. */
-  cellEditorSelector?: (
-    params: CellProbe<TData>,
-  ) => { component?: CellEditorName | (string & {}) | CellEditor<TData>; params?: object; popup?: boolean } | undefined
   /** Draws the editor in a panel over the cell, so it can be larger than the cell. `largeText` always does. */
   cellEditorPopup?: boolean
   /** `'over'` covers the cell. `'under'` opens below it. Defaults to `'over'`. */
@@ -232,8 +212,6 @@ export type CellEditorParams<TData> = CellProbe<TData> & {
   column: { id: string; field?: string }
   /** The key that opened the editor, such as a typed letter. `null` for a click or the api. */
   eventKey: string | null
-  /** True when this cell opened the edit. False for the other cells of a full-row edit. */
-  cellStartedEdit: boolean
   onValueChange: (value: unknown) => void
   /** Writes the draft onto the row. Pass `true` to restore the old value. */
   stopEditing: (cancel?: boolean) => void
@@ -323,43 +301,19 @@ export type CellRendererParams<TData> = CellProbe<TData> & {
   pinned: 'left' | 'right' | null
   /** True when this row is one cell across the grid. */
   fullWidth: boolean
-  /**
-   * The cell element. Null on the first paint, then the `td`.
-   * shortcut: the element exists after layout, read it from an effect or a click.
-   */
-  eGridCell: HTMLElement | null
   getValue: () => unknown
   /** Writes `field`, or calls `valueSetter`. Fires `onCellValueChanged`. The same value again does nothing. */
   setValue: (value: unknown) => void
   formatValue: (value: unknown) => string
-  /** Draws this cell again. */
-  refreshCell: () => void
-  /** Browser tooltip on the cell. An empty string clears it. */
-  setTooltip: (value: string) => void
-  /**
-   * Dragging this element fires `onRowDragEnd` once the pointer has moved.
-   * Call once with the handle element.
-   */
-  registerRowDragger: (element: HTMLElement) => void
 }
 
 export type CellRenderer<TData> = (params: CellRendererParams<TData>) => ReactNode
-
-/** Fired after a handle from `registerRowDragger` is dropped on another row. */
-export type RowDragEndEvent<TData> = {
-  data: TData | undefined
-  fromIndex: number
-  toIndex: number
-  /** `data-row` of the row under the pointer. */
-  overId: string
-}
 
 /** Values the cell reads when it draws, so a column built earlier still sees the latest grid. */
 export type CellRuntime<TData> = {
   api?: ShunyaGridApi<TData>
   context: unknown
   components?: Record<string, CellRenderer<TData>>
-  onRowDragEnd?: (event: RowDragEndEvent<TData>) => void
 }
 
 const builtinDefault = {
@@ -407,6 +361,9 @@ export type CellValueCommit<TData extends RowData> = (input: {
   newValue: unknown
   source: CellChangeSource
 }) => void
+
+/** The built columns plus the starting state the defs ask for. */
+export type PreparedColumns<TData extends RowData> = ReturnType<typeof createColumns<TData>>
 
 export function createColumns<TData extends RowData>(
   columnDefs: ColumnInput<TData>[],
@@ -543,13 +500,12 @@ export function chooseRenderer<TData>(
   probe: CellProbe<TData>,
   components: Record<string, CellRenderer<TData>> | undefined,
 ): { render: CellRenderer<TData>; extra: object } | undefined {
-  const selected = def.cellRendererSelector?.(probe)
-  const component = selected?.component ?? def.cellRenderer
+  const component = def.cellRenderer
   if (component == null) return undefined
   const render = typeof component === 'string' ? components?.[component] : component
   if (!render) return undefined
-  const fromColumn = typeof def.cellRendererParams === 'function' ? def.cellRendererParams(probe) : def.cellRendererParams
-  return { render, extra: { ...fromColumn, ...selected?.params } }
+  const extra = typeof def.cellRendererParams === 'function' ? def.cellRendererParams(probe) : def.cellRendererParams
+  return { render, extra: extra ?? {} }
 }
 
 /** What the grid reads from a built column. */
@@ -582,25 +538,25 @@ export function textOf(value: unknown) {
   return String(value)
 }
 
-/** Writes a cell value. `valueSetter` replaces the `field` write. False from the setter leaves the cell alone. */
+/** A copy of the row with one cell written. `valueSetter` writes onto the copy in place of `field`; false from it changes nothing. */
 export function applyCellWrite<TData>(input: {
-  data: TData | undefined
+  data: TData
   field: string | undefined
   oldValue: unknown
   newValue: unknown
   colDef: ColDef<TData>
-}): { changed: false } | { changed: true; oldValue: unknown } {
-  const stored =
-    input.data && input.field != null ? (input.data as Record<string, unknown>)[input.field] : input.oldValue
+}): { changed: false } | { changed: true; data: TData } {
+  const stored = input.field != null ? (input.data as Record<string, unknown>)[input.field] : input.oldValue
   if (Object.is(stored, input.newValue)) return { changed: false }
+  const data = { ...input.data }
   if (input.colDef.valueSetter) {
-    if (input.colDef.valueSetter({ data: input.data, oldValue: stored, newValue: input.newValue, colDef: input.colDef }) === false) {
+    if (input.colDef.valueSetter({ data, oldValue: stored, newValue: input.newValue, colDef: input.colDef }) === false) {
       return { changed: false }
     }
-  } else if (input.data && input.field != null) {
-    ;(input.data as Record<string, unknown>)[input.field] = input.newValue
+  } else if (input.field != null) {
+    ;(data as Record<string, unknown>)[input.field] = input.newValue
   }
-  return { changed: true, oldValue: stored }
+  return { changed: true, data }
 }
 
 function moveCellFocus(event: ReactKeyboardEvent<HTMLSpanElement>) {
@@ -620,72 +576,8 @@ function moveCellFocus(event: ReactKeyboardEvent<HTMLSpanElement>) {
   next.focus()
 }
 
-export function CustomCell<TData>({
-  render,
-  params,
-  onDragEnd,
-}: {
-  render: CellRenderer<TData>
-  params: Omit<CellRendererParams<TData>, 'eGridCell' | 'refreshCell' | 'setTooltip' | 'registerRowDragger'>
-  onDragEnd?: (event: RowDragEndEvent<TData>) => void
-}) {
-  const spanRef = useRef<HTMLSpanElement>(null)
-  const [cellEl, setCellEl] = useState<HTMLElement | null>(null)
-  const [, setTick] = useState(0)
-  const dragCleanup = useRef<(() => void) | undefined>(undefined)
-  const onDragEndRef = useRef(onDragEnd)
-  onDragEndRef.current = onDragEnd
-  useLayoutEffect(() => {
-    setCellEl(spanRef.current?.parentElement ?? null)
-  }, [])
-  useEffect(() => () => dragCleanup.current?.(), [])
-  function registerRowDragger(element: HTMLElement) {
-    if (dragCleanup.current) return
-    const down = (event: PointerEvent) => {
-      if (event.button !== 0) return
-      const startY = event.clientY
-      let moved = false
-      const move = (e: PointerEvent) => {
-        if (Math.abs(e.clientY - startY) > 4) moved = true
-      }
-      const up = (e: PointerEvent) => {
-        document.removeEventListener('pointermove', move)
-        document.removeEventListener('pointerup', up)
-        if (!moved) return
-        const hit = document.elementFromPoint(e.clientX, e.clientY)
-        const tr = hit instanceof Element ? hit.closest('tr[data-row]') : null
-        const body = spanRef.current?.closest('tbody')
-        const rows = body ? [...body.querySelectorAll('tr[data-row]')] : []
-        const toIndex = tr ? rows.indexOf(tr as HTMLTableRowElement) : -1
-        const overId = tr?.getAttribute('data-row') ?? ''
-        if (toIndex < 0 || !overId) return
-        onDragEndRef.current?.({
-          data: params.data,
-          fromIndex: params.node.rowIndex ?? toIndex,
-          toIndex,
-          overId,
-        })
-      }
-      document.addEventListener('pointermove', move)
-      document.addEventListener('pointerup', up)
-    }
-    element.addEventListener('pointerdown', down)
-    dragCleanup.current = () => element.removeEventListener('pointerdown', down)
-  }
-  return createElement(
-    'span',
-    { ref: spanRef, onKeyDown: moveCellFocus },
-    render({
-      ...params,
-      eGridCell: cellEl,
-      refreshCell: () => setTick((n) => n + 1),
-      setTooltip: (value) => {
-        const cell = spanRef.current?.parentElement
-        if (cell) cell.title = value
-      },
-      registerRowDragger,
-    }),
-  )
+export function CustomCell<TData>({ render, params }: { render: CellRenderer<TData>; params: CellRendererParams<TData> }) {
+  return createElement('span', { onKeyDown: moveCellFocus }, render(params))
 }
 
 function toColumn<TData extends RowData>(
@@ -757,7 +649,7 @@ function toColumn<TData extends RowData>(
       : def.field
         ? { accessorKey: def.field }
         : {}),
-    ...(def.cellRenderer || def.cellRendererSelector || formatter || typed?.base === 'boolean'
+    ...(def.cellRenderer || formatter || typed?.base === 'boolean'
       ? {
           cell: ({
             row,
@@ -786,7 +678,6 @@ function toColumn<TData extends RowData>(
               const written = (next: unknown) => commit?.current?.({ row, colId: id, newValue: next, source: 'api' })
               return createElement(CustomCell<TData>, {
                 render: chosen.render,
-                onDragEnd: (event) => live?.onRowDragEnd?.(event),
                 params: {
                   ...probe,
                   ...chosen.extra,

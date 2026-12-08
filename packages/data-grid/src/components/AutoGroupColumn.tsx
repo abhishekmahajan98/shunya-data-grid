@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { ColumnDef, Row, RowData, Table } from '@tanstack/react-table'
 import { columnMeta, textOf, type ColDef } from '../columnDefs'
 import type { ShunyaFeatures } from '../features'
@@ -72,7 +71,7 @@ export function groupKeyText<TData extends RowData>(row: Row<ShunyaFeatures, TDa
 
 /**
  * The chevron, key, and count of a group row. `levelColumnId` draws only that field's groups.
- * `leafField` shows that field on data rows. `children` replaces the drawing on data rows.
+ * `leafField` shows that field on data rows.
  */
 export function GroupCell<TData extends RowData>({
   row,
@@ -80,21 +79,16 @@ export function GroupCell<TData extends RowData>({
   levelColumnId,
   suppressCount = false,
   leafField,
-  indent = true,
-  children,
 }: {
   row: Row<ShunyaFeatures, TData>
   dataGrid: Table<ShunyaFeatures, TData>
   levelColumnId?: string
   suppressCount?: boolean
   leafField?: string
-  indent?: boolean
-  children?: ReactNode
 }) {
-  const pad = indent && !levelColumnId ? row.depth * 16 : 0
+  const pad = levelColumnId ? 0 : row.depth * 16
   if (!row.getIsGrouped() || (levelColumnId && row.groupingColumnId !== levelColumnId)) {
     if (row.getIsGrouped()) return null
-    if (children !== undefined) return <>{children}</>
     const value = leafField ? (row.original as Record<string, unknown>)[leafField] : undefined
     return <div style={{ paddingLeft: pad }}>{leafField ? textOf(value) : null}</div>
   }

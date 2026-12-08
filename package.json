@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "pnpm --filter @shunyadev/grid-webapp dev",
     "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
     "changeset": "changeset",
     "version-packages": "changeset version && node ./scripts/sync-package-version.mjs",
     "release": "changeset publish",
