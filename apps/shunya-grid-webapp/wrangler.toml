@@ -1,8 +1,8 @@
 name = "shunya-data-grid"
 compatibility_date = "2025-12-01"
 
+# Keep this above [assets]. In TOML, a key after a heading belongs to that heading, so wrangler was reading assets.previews.
+previews = { }
+
 [assets]
 directory = "./dist"
-
-# Pull request previews run `wrangler preview`. An empty [previews] header is dropped; this inline table is the block it looks for.
-previews = { }
