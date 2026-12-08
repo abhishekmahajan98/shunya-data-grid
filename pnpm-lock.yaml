@@ -15,8 +15,8 @@ importers:
   apps/shunya-grid-webapp:
     dependencies:
       '@shunyadev/data-grid':
-        specifier: ^0.1.0
-        version: 0.1.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: ^0.1.1
+        version: 0.1.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       prism-react-renderer:
         specifier: ^2.4.1
         version: 2.4.1(react@19.2.8)
@@ -547,8 +547,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@shunyadev/data-grid@0.1.0':
-    resolution: {integrity: sha512-xxJRU3Pgyqj6IZGCVfi3gCrJFp0+0lcSxxLOeb/h89yVqxAqXzx5WFFsN0jBoiDB3XrCDeSCbUsK+o29Ggy3Jg==}
+  '@shunyadev/data-grid@0.1.1':
+    resolution: {integrity: sha512-tRiv96vC9xL4jl56+1R6Jsho6XSa1/sh0wBH2JtbhOe8GxuLJj3pULx7W8uyS4bcJFPaIp+yeuv2aDEmPaSKPg==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -1295,7 +1295,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.62.4':
     optional: true
 
-  '@shunyadev/data-grid@0.1.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@shunyadev/data-grid@0.1.1(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@tanstack/react-table': 9.0.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tanstack/react-virtual': 3.14.32(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
