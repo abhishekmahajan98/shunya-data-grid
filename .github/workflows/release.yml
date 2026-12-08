@@ -29,36 +29,12 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # Action v1 only noticed a publish when the log said "New tag:". Changesets 3 writes that to a file instead, so npm got the package and GitHub got no release.
       - name: Create release pull request or publish
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@v1.7.0
         with:
-          version-script: pnpm version-packages
-          publish-script: pnpm release
-          pr-title: Version Packages
-          commit-message: Version packages
-
-  # 0.1.0 and 0.1.1 shipped before the step above could see a tag. Later versions are labeled there.
-  label-published-versions:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Add GitHub releases for versions already on npm
+          version: pnpm version-packages
+          publish: pnpm release
+          title: Version Packages
+          commit: Version packages
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          label() {
-            tag="$1"
-            sha="$2"
-            notes="$3"
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "Already labeled: $tag"
-              return 0
-            fi
-            gh release create "$tag" --target "$sha" --title "$tag" --notes "$notes"
-          }
-          label "@shunyadev/data-grid@0.1.0" "ea71a51a2e12c9d1a0151060570990f3c11757e9" "$(printf '%s\n' '### Minor Changes' '' '- First public release.')"
-          label "@shunyadev/data-grid@0.1.1" "5786ef3f29d414538e6095f2325f887aa2da462d" "$(printf '%s\n' '### Patch Changes' '' '- 2d7cfc5: Report 0.1.0 from SHUNYA_DATA_GRID_VERSION.')"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

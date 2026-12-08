@@ -28,6 +28,6 @@ Pick one:
 
 Write one sentence about the change. That command saves a file in `.changeset/`. Commit it with your code. The check fails if the package changed and that file is missing. If the change should not be released, run `pnpm exec changeset add --empty` instead.
 
-Open a pull request. You do not publish. After the pull request is merged, GitHub opens a second one called **Version Packages**. Merging that publishes to npm and adds a release on GitHub.
+Open a pull request. You do not publish. After the pull request is merged, GitHub opens a second one called **Version Packages**. Merging that publishes to npm.
 
 A website-only change does not need a changeset.

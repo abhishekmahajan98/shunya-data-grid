@@ -14,9 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The changelog check compares this branch with main. A one-commit checkout has no parent, so that comparison fails.
-          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:

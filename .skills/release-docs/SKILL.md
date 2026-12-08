@@ -19,7 +19,7 @@ Docs live under `apps/shunya-grid-webapp/src/docs/`.
 1. A change lands on `main` with a file in `.changeset/` that says patch, minor, or major and one sentence about the change.
 2. The Release GitHub Action opens a pull request called **Version Packages**. That PR writes the new version into the package `package.json`, updates `CHANGELOG.md`, sets `SHUNYA_DATA_GRID_VERSION`, and removes the used `.changeset` notes. It leaves the website dependency alone.
 3. Merge that pull request.
-4. The same Action publishes to npm and creates a GitHub release named `@shunyadev/data-grid@` plus the version, for example `@shunyadev/data-grid@0.1.2`. npm must already trust this repo’s `release.yml` workflow (Trusted Publisher on the package settings). No laptop `npm publish`.
+4. The same Action publishes to npm and creates a GitHub release. npm must already trust this repo’s `release.yml` workflow (Trusted Publisher on the package settings). No laptop `npm publish`.
 
 ## Every release, after npm has the new version
 
