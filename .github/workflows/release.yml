@@ -12,6 +12,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +30,14 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Read the version already on npm
+        id: npm-before
+        run: |
+          version=$(npm view @shunyadev/data-grid version || true)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Create release pull request or publish
+        id: changesets
         uses: changesets/action@v1.7.0
         with:
           version: pnpm version-packages
@@ -38,3 +46,44 @@ jobs:
           commit: Version packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The action title is fixed before it knows the version. Rename the pull request after the version is written.
+      - name: Name the publish pull request with the version
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.changesets.outputs.pullRequestNumber }}
+        run: |
+          version=$(node -p "require('./packages/data-grid/package.json').version")
+          gh pr edit "$PR" --title "Publish @shunyadev/data-grid@${version}"
+
+      # The version pull request sets pullRequestNumber, so this runs only on the push that publishes.
+      - name: Remind maintainers to point the site at the new version
+        if: steps.changesets.outputs.pullRequestNumber == '' && steps.npm-before.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ steps.npm-before.outputs.version }}
+        run: |
+          pkg=$(node -p "require('./packages/data-grid/package.json').version")
+          if [ "$BEFORE" = "$pkg" ]; then
+            echo "npm already has $pkg"
+            exit 0
+          fi
+          title="Point the docs site at @shunyadev/data-grid@${pkg}"
+          if gh issue list --state open --limit 50 --json title --jq '.[].title' | grep -Fxq "$title"; then
+            echo "Issue already open: $title"
+            exit 0
+          fi
+          body=$(printf '%s\n' \
+            "@shunyadev/data-grid@${pkg} is on npm. It can take a minute to show on the npm page." \
+            "" \
+            "Point the docs site at it. Set the \`@shunyadev/data-grid\` dependency in \`apps/shunya-grid-webapp/package.json\` to ${pkg} and install it. The live grids then run this package." \
+            "" \
+            "A patch such as 0.1.2 stays on the 0.1.x docs line. Do not archive." \
+            "" \
+            "If people have to use the grid differently, such as 0.2.0 or 1.0.0, save the old docs first with \`npx pnpm@9 archive-docs\` and the new line, then edit the current examples." \
+            "" \
+            "If the site is already on ${pkg}, close this issue. Do not open another pull request.")
+          gh issue create --title "$title" --body "$body"
