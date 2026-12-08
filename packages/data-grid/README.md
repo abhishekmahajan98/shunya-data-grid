@@ -48,6 +48,27 @@ The grid takes the width of its container. A column uses `width`, or 220px when 
 <ShunyaDataGrid rowData={people} columnDefs={columnDefs} height="40vh" />
 ```
 
+## Sort, filter, and pages from code
+
+A column with `sort: 'asc'` or `'desc'` starts sorted. `sortIndex` orders several. `filter: 'set'` gives a column a checkbox list of its values, with a search box. Empty cells show as (Blanks). `filterParams.values` replaces the list. `floatingFilter: true` puts an input for that column's filter in a row under the header. It edits a filter with one input, and shows any other filter as text. `quickFilterText` is the quick filter's search text, so your own input can drive it. `quickFilter` still shows the built-in box.
+
+`onGridReady` hands you the api. `getColumnState` returns each column's `width`, `flex`, `hide`, `pinned`, `sort`, `sortIndex`, `rowGroup`, `rowGroupIndex`, and `aggFunc`, in display order. `aggFunc: null` turns aggregation off. Save it and pass it back to `applyColumnState({ state, applyOrder: true })` to restore a layout. In `applyColumnState`, a field left out stays as it is and `null` clears it. `defaultState` applies to every column `state` leaves out, so `{ defaultState: { sort: null } }` clears every sort. It returns false when a `colId` matches no column. `resetColumnState` goes back to the column defs. `getSortModel` / `setSortModel` read and replace only the sort, as `[{ colId, sort }]`. `getFilterModel` / `setFilterModel` read and replace every column filter as `{ [colId]: filterValue }`. `null` clears them. `paginationGetCurrentPage`, `paginationGetTotalPages`, `paginationGetPageSize`, `paginationGoToPage`, and the next, previous, first, and last moves run the pages. Pages count from 0. `onSortChanged`, `onFilterChanged`, and `onPaginationChanged` fire after each change, from a click or from the api. `onColumnResized`, `onColumnMoved`, `onColumnVisible`, `onColumnPinned`, `onColumnRowGroupChanged`, and `onColumnValueChanged` (an `aggFunc` change) receive the changed columns' state and a `source`: `'ui'`, `'api'`, or `'flex'` when the grid fits flex columns to its width. A resize fires while the edge is dragged, then once with `finished: true`. Save `getColumnState` there to keep a user's layout. Column groups are kept apart: `getColumnGroupState` returns `[{ groupId, open }]`, `setColumnGroupState` and `setColumnGroupOpened` open or close groups, and `onColumnGroupOpened` fires with the groups that changed.
+
+```tsx
+<ShunyaDataGrid
+  rowData={people}
+  columnDefs={[{ field: 'name', sort: 'asc', floatingFilter: true }, { field: 'team', filter: 'set' }]}
+  pagination
+  quickFilterText={search}
+  onGridReady={({ api }) => api.setFilterModel({ team: { values: ['Ops'] } })}
+  onFilterChanged={({ api }) => save(api.getFilterModel())}
+/>
+```
+
+## Checkbox column
+
+`rowSelection={{ mode: 'multiRow', checkboxes: true }}` adds a first column of checkboxes. Shift-click a checkbox to select the rows between. The header checkbox selects every row, or the rows `selectAll` names: `'filtered'` or `'currentPage'`. `headerCheckbox: false` removes it. A row `isRowSelectable` turns down has a disabled checkbox. Selection events from a checkbox have `source: 'checkboxSelected'`. Copying leaves the checkbox column out.
+
 ## Copying
 
 The letters in a cell do not highlight. With `cellSelection`, press a cell and drag to another to select that rectangle. Copy cells, or Ctrl+C / Command+C while the grid is focused, copies it with a tab between cells and a new line between rows. Set `clipboard` to change those separators, for example `{ columnSeparator: ',', rowSeparator: ';' }`. The copied cells flash. With row selection, Copy row copies every selected row, and those rows flash. Copy cell with headers and Copy row with headers add a line of column names. A right-click on a different row still copies the selection. When nothing is selected, Copy cell and Copy row copy the cell or row under the pointer. Pass `contextMenuItems` and that list is the whole menu. Include `'copyCell'`, `'copyCellWithHeaders'`, `'copyRow'`, and `'copyRowWithHeaders'` to keep those. A custom action receives the row and cell under the pointer. `cellSelection` and `rowSelection` can both be set, and either one can be left unset. A click selects that cell and that row. A drag across cells leaves the selected rows as they are. `cellSelection={{ range: false }}` selects one cell and does not drag a rectangle. Ctrl+C copies the selected cells when any are selected, and the selected rows otherwise, without the header line.

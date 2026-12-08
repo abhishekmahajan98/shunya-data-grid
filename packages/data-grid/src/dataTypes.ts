@@ -49,6 +49,9 @@ export type JoinOperator = 'AND' | 'OR'
 /** Two or more conditions on one column, joined by `operator`. */
 export type CombinedFilterModel<TModel> = { operator: JoinOperator; conditions: TModel[] }
 
+/** Filter value for a set filter: the cell values to keep. `null` keeps empty cells. An empty list keeps no rows. */
+export type SetFilterModel = { values: unknown[] }
+
 /** A built-in condition key. */
 export type FilterOption = TextOption | NumberOption | DateOption
 
@@ -77,6 +80,8 @@ export type FilterParams = {
   filterPlaceholder?:
     | string
     | ((params: { filterOptionKey: string; filterOption: string; placeholder: string }) => string)
+  /** The set filter's list. Defaults to the values in the column. */
+  values?: unknown[]
 }
 
 /** How many inputs a condition shows. */
@@ -292,8 +297,21 @@ function booleanFilter<TData extends RowData>(): Filter<TData> {
   })
 }
 
-/** The built-in column filters. */
-export type FilterType = 'text' | 'number' | 'date' | 'boolean'
+/** An empty cell is `null` in a set filter. */
+export function setKey(value: unknown) {
+  return value == null || value === '' ? null : value
+}
+
+function setFilter<TData extends RowData>(): Filter<TData> {
+  const filter = (row: Row<ShunyaFeatures, TData>, columnId: string, model: SetFilterModel) =>
+    model.values.includes(setKey(row.getValue(columnId)))
+  return Object.assign(filter as Filter<TData>, {
+    autoRemove: (model: unknown) => !Array.isArray((model as SetFilterModel | undefined)?.values),
+  })
+}
+
+/** The built-in column filters. `set` is a checkbox list of the column's values. */
+export type FilterType = 'text' | 'number' | 'date' | 'boolean' | 'set'
 
 const filterForType: Record<BaseCellDataType, FilterType> = {
   text: 'text',
@@ -351,7 +369,9 @@ export function columnBehavior<TData extends RowData>(
   const filterFn =
     filterType === 'boolean'
       ? booleanFilter<TData>()
-      : filterType
+      : filterType === 'set'
+        ? setFilter<TData>()
+        : filterType
         ? conditionFilter<TData>(filterType, filterParams, formatted)
         : undefined
 

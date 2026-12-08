@@ -40,13 +40,20 @@ export type ColDef<TData> = {
    */
   flex?: number
   sortable?: boolean
+  /** Sorted this way when the grid opens. */
+  sort?: 'asc' | 'desc' | null
+  /** Order among several `sort` columns, first sort first. */
+  sortIndex?: number
   /**
    * `true` picks the filter for the column's data type: text, number, date, or boolean.
-   * A filter name picks that filter whatever the data type. `false` turns filtering off.
+   * A filter name picks that filter whatever the data type. `'set'` lists the column's values.
+   * `false` turns filtering off.
    */
   filter?: boolean | FilterType
-  /** Conditions, custom conditions, AND / OR, and placeholder for the text, number, or date filter. */
+  /** Conditions, custom conditions, AND / OR, and placeholder for the text, number, or date filter. `values` for the set filter. */
   filterParams?: FilterParams
+  /** An input for this column's filter in a row under the header. */
+  floatingFilter?: boolean
   resizable?: boolean
   hide?: boolean
   pinned?: 'left' | 'right' | null
@@ -294,8 +301,11 @@ export function createColumns<TData extends RowData>(
   aggFuncs?: Record<string, AggFunc>,
   commit?: { current: CellValueCommit<TData> | undefined },
   runtime?: { current: CellRuntime<TData> },
+  /** `aggFunc` by column id, ahead of the defs. `null` turns aggregation off. */
+  aggSet?: Record<string, ColDef<TData>['aggFunc'] | null>,
 ) {
   const hiddenByDef: Record<string, boolean> = {}
+  const aggFuncOf: Record<string, ColDef<TData>['aggFunc']> = {}
   const columnVisibility: Record<string, boolean> = {}
   const start: string[] = []
   const end: string[] = []
@@ -304,6 +314,7 @@ export function createColumns<TData extends RowData>(
   const groupOpen: Record<string, boolean> = {}
   const expandableGroups: string[] = []
   const groupRules: ColumnGroupRule[] = []
+  const sorting: { id: string; desc: boolean; order: number }[] = []
   let leafIndex = 0
   let leafOrder = 0
 
@@ -342,11 +353,14 @@ export function createColumns<TData extends RowData>(
       }
       const def = { ...builtinDefault, ...defaultColDef, ...raw }
       const id = def.colId ?? (def.field == null ? `col_${path}${index}` : String(def.field))
+      if (aggSet && id in aggSet) def.aggFunc = aggSet[id] ?? 'none'
+      aggFuncOf[id] = def.aggFunc
       const order = leafOrder++
       if (def.hide) hiddenByDef[id] = false
       if (def.pinned === 'left') start.push(id)
       if (def.pinned === 'right') end.push(id)
       if (def.rowGroup) grouping.push({ id, order: def.rowGroupIndex ?? order })
+      if (def.sort) sorting.push({ id, desc: def.sort === 'desc', order: def.sortIndex ?? order })
       if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
       if (gatesHere.length > 0) groupRules.push({ id, gates: gatesHere })
       if (def.hide || !passes(gatesHere)) columnVisibility[id] = false
@@ -359,6 +373,8 @@ export function createColumns<TData extends RowData>(
     hiddenByDef,
     columnPinning: { start, end },
     grouping: grouping.sort((a, b) => a.order - b.order).map((item) => item.id),
+    sorting: sorting.sort((a, b) => a.order - b.order).map(({ id, desc }) => ({ id, desc })),
+    aggFuncOf,
     flex,
     groupOpen,
     expandableGroups,
@@ -528,7 +544,14 @@ function toColumn<TData extends RowData>(
     ...(behavior.base ? { cellDataType: behavior.base } : {}),
     ...(behavior.sortFn ? { sortFn: behavior.sortFn } : {}),
     ...(behavior.filterFn
-      ? { filterFn: behavior.filterFn, filterType: behavior.filterType, filterParams: def.filterParams }
+      ? {
+          filterFn: behavior.filterFn,
+          filterType: behavior.filterType,
+          filterParams: def.filterParams,
+          filterLabel: (value: unknown) =>
+            formatter ? formatter({ value, data: undefined }) : value == null ? '' : String(value),
+          floatingFilter: def.floatingFilter === true,
+        }
       : {}),
     header: columnHeader(def, id),
     meta: {

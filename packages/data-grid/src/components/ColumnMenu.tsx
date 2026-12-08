@@ -7,7 +7,9 @@ import {
   type FilterParams,
   type JoinOperator,
   type NumberFilterModel,
+  type SetFilterModel,
   type TextFilterModel,
+  setKey,
 } from '../dataTypes'
 import type { ShunyaFeatures } from '../features'
 import { columnLabel } from './ColumnVisibility'
@@ -255,52 +257,8 @@ const conditionFilters = {
 
 type ConditionKind = keyof typeof conditionFilters
 
-/** Filter popup. The funnel stays visible so a set filter is obvious. */
-export function ColumnFilter<TData extends RowData>({
-  column,
-}: {
-  column: Column<ShunyaFeatures, TData>
-}) {
-  if (!column.getCanFilter()) return null
-  const { filterType: type, filterParams } = column.columnDef as { filterType?: string; filterParams?: FilterParams }
-  const label = `Filter ${column.id}`
-
-  return (
-    <Popup label={label} className={column.getIsFiltered() ? 'st-icon-on' : undefined} icon={<FilterIcon />}>
-        {type === 'boolean' ? (
-          <FilterSelect
-            label={label}
-            value={String(column.getFilterValue() ?? '')}
-            options={[
-              ['', 'Any'],
-              ['true', 'Yes'],
-              ['false', 'No'],
-            ]}
-            onChange={(value) => column.setFilterValue(value === '' ? undefined : value === 'true')}
-          />
-        ) : (
-          <ConditionFilter
-            column={column}
-            label={label}
-            kind={type === 'number' || type === 'date' ? type : 'text'}
-            params={filterParams}
-          />
-        )}
-    </Popup>
-  )
-}
-
-function ConditionFilter<TData extends RowData>({
-  column,
-  label,
-  kind,
-  params,
-}: {
-  column: Column<ShunyaFeatures, TData>
-  label: string
-  kind: ConditionKind
-  params: FilterParams | undefined
-}) {
+/** The offered conditions, how many inputs each takes, and the one a new condition starts on. */
+function conditionSetup(kind: ConditionKind, params: FilterParams | undefined) {
   const filter = conditionFilters[kind]
   const builtin = filter.options as [string, string][]
   const picked = params?.filterOptions
@@ -317,18 +275,277 @@ function ConditionFilter<TData extends RowData>({
     options.find(([value]) => value === params?.defaultOption && inputsOf(value) > 0)?.[0] ??
     options.find(([value]) => inputsOf(value) > 0)?.[0] ??
     options[0]![0]
+  return { filter, options, inputsOf, startType }
+}
+
+type FilterColumnDef = {
+  filterType?: string
+  filterParams?: FilterParams
+  filterLabel?: (value: unknown) => string
+  floatingFilter?: boolean
+}
+
+function filterDef<TData extends RowData>(column: Column<ShunyaFeatures, TData>) {
+  return column.columnDef as FilterColumnDef
+}
+
+function kindOf(type: string | undefined): ConditionKind {
+  return type === 'number' || type === 'date' ? type : 'text'
+}
+
+/** Filter popup. The funnel stays visible so a set filter is obvious. */
+export function ColumnFilter<TData extends RowData>({
+  column,
+}: {
+  column: Column<ShunyaFeatures, TData>
+}) {
+  if (!column.getCanFilter()) return null
+  const { filterType: type, filterParams } = filterDef(column)
+  const label = `Filter ${column.id}`
+
+  return (
+    <Popup label={label} className={column.getIsFiltered() ? 'st-icon-on' : undefined} icon={<FilterIcon />}>
+        {type === 'set' ? (
+          <SetFilter column={column} label={label} params={filterParams} />
+        ) : type === 'boolean' ? (
+          <FilterSelect
+            label={label}
+            value={String(column.getFilterValue() ?? '')}
+            options={[
+              ['', 'Any'],
+              ['true', 'Yes'],
+              ['false', 'No'],
+            ]}
+            onChange={(value) => column.setFilterValue(value === '' ? undefined : value === 'true')}
+          />
+        ) : (
+          <ConditionFilter
+            column={column}
+            label={label}
+            kind={kindOf(type)}
+            params={filterParams}
+          />
+        )}
+    </Popup>
+  )
+}
+
+const BLANK_LABEL = '(Blanks)'
+
+/** The set filter's choices: `filterParams.values`, or each distinct value in the column. Empty cells last. */
+function setChoices<TData extends RowData>(column: Column<ShunyaFeatures, TData>, params: FilterParams | undefined) {
+  const label = filterDef(column).filterLabel ?? ((value: unknown) => String(value))
+  const seen = new Set<unknown>()
+  for (const value of params?.values ?? column.getFacetedUniqueValues().keys()) seen.add(setKey(value))
+  const values = [...seen]
+  values.sort((a, b) => {
+    if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1
+    if (typeof a === 'number' && typeof b === 'number') return a - b
+    return label(a).localeCompare(label(b))
+  })
+  return { values, text: (value: unknown) => (value === null ? BLANK_LABEL : label(value)) }
+}
+
+function SetFilter<TData extends RowData>({
+  column,
+  label,
+  params,
+}: {
+  column: Column<ShunyaFeatures, TData>
+  label: string
+  params: FilterParams | undefined
+}) {
+  const [search, setSearch] = useState('')
+  const { values, text } = setChoices(column, params)
+  const model = column.getFilterValue() as SetFilterModel | undefined
+  const chosen = model ? new Set(model.values) : null
+  const isOn = (value: unknown) => (chosen ? chosen.has(value) : true)
+  const query = search.trim().toLowerCase()
+  // shortcut: every value is drawn. Add a windowed list when a column has thousands of distinct values.
+  const shown = query ? values.filter((value) => text(value).toLowerCase().includes(query)) : values
+  const allOn = shown.length > 0 && shown.every(isOn)
+  const someOn = shown.some(isOn)
+
+  function keep(next: Set<unknown>) {
+    column.setFilterValue(values.every((value) => next.has(value)) ? undefined : { values: [...next] })
+  }
+  function toggle(value: unknown) {
+    const next = new Set(chosen ?? values)
+    if (next.has(value)) next.delete(value)
+    else next.add(value)
+    keep(next)
+  }
+  function toggleShown() {
+    const next = new Set(chosen ?? values)
+    for (const value of shown) {
+      if (allOn) next.delete(value)
+      else next.add(value)
+    }
+    keep(next)
+  }
+
+  return (
+    <div className="st-set-filter">
+      <input
+        type="search"
+        className="st-filter"
+        aria-label={`${label} search`}
+        placeholder="Search…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      <div className="st-set-list">
+        <label>
+          <input
+            type="checkbox"
+            checked={allOn}
+            ref={(input) => {
+              if (input) input.indeterminate = !allOn && someOn
+            }}
+            onChange={toggleShown}
+          />
+          {query ? 'Select all shown' : 'Select all'}
+        </label>
+        {shown.map((value) => (
+          <label key={`${typeof value}:${text(value)}`}>
+            <input type="checkbox" checked={isOn(value)} onChange={() => toggle(value)} />
+            {text(value)}
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Plain text for a filter value, for a floating filter that cannot edit it. */
+function describeFilter<TData extends RowData>(column: Column<ShunyaFeatures, TData>, model: unknown) {
+  const { filterType: type, filterParams } = filterDef(column)
+  if (model == null) return ''
+  if (type === 'set') {
+    const { text } = setChoices(column, filterParams)
+    const values = (model as SetFilterModel).values
+    return `(${values.length}) ${values.map(text).join(', ')}`
+  }
+  const { filter, options } = conditionSetup(kindOf(type), filterParams)
+  const one = (saved: unknown) => {
+    const { type: key, from, to } = filter.read(saved)
+    const name = options.find(([value]) => value === key)?.[1] ?? key
+    return [name, from, to ? `– ${to}` : ''].filter(Boolean).join(' ')
+  }
+  const combined = model as { operator?: JoinOperator; conditions?: unknown[] }
+  return combined.conditions ? combined.conditions.map(one).join(` ${combined.operator ?? 'AND'} `) : one(model)
+}
+
+/** The input under the header. It edits a filter with one input, and shows any other filter as text. */
+export function FloatingFilter<TData extends RowData>({
+  column,
+}: {
+  column: Column<ShunyaFeatures, TData>
+}) {
+  const { filterType: type, filterParams } = filterDef(column)
+  const label = `Floating filter ${column.id}`
+  if (type === 'boolean') {
+    const value = column.getFilterValue()
+    return (
+      <select
+        className="st-filter st-floating-filter"
+        aria-label={label}
+        value={typeof value === 'boolean' ? String(value) : ''}
+        onChange={(event) =>
+          column.setFilterValue(event.target.value === '' ? undefined : event.target.value === 'true')
+        }
+      >
+        <option value="">Any</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    )
+  }
+  if (type === 'set') {
+    return <ReadOnlyFilter label={label} text={describeFilter(column, column.getFilterValue())} />
+  }
+  return <FloatingCondition column={column} label={label} kind={kindOf(type)} params={filterParams} />
+}
+
+function ReadOnlyFilter({ label, text }: { label: string; text: string }) {
+  return <input className="st-filter st-floating-filter" aria-label={label} readOnly value={text} title={text} />
+}
+
+function FloatingCondition<TData extends RowData>({
+  column,
+  label,
+  kind,
+  params,
+}: {
+  column: Column<ShunyaFeatures, TData>
+  label: string
+  kind: ConditionKind
+  params: FilterParams | undefined
+}) {
+  const { filter, inputsOf, startType } = conditionSetup(kind, params)
+  const model = column.getFilterValue()
+  const single = model == null || (model as { conditions?: unknown }).conditions ? null : filter.read(model)
+  const [draft, setDraft] = useState(single?.from ?? '')
+  const written = useRef(model)
+  useEffect(() => {
+    if (model === written.current) return
+    written.current = model
+    setDraft(single?.from ?? '')
+  }, [model, single?.from])
+
+  const condition = single ?? { type: startType, from: '', to: '' }
+  if ((model != null && !single) || inputsOf(condition.type) !== 1) {
+    return <ReadOnlyFilter label={label} text={describeFilter(column, model)} />
+  }
+  return (
+    <input
+      type={filter.input}
+      className="st-filter st-floating-filter"
+      aria-label={label}
+      value={draft}
+      onChange={(event) => {
+        const from = event.target.value
+        const next = from === '' ? undefined : filter.write({ ...condition, from }, 1)
+        setDraft(from)
+        written.current = next
+        column.setFilterValue(next)
+      }}
+    />
+  )
+}
+
+function ConditionFilter<TData extends RowData>({
+  column,
+  label,
+  kind,
+  params,
+}: {
+  column: Column<ShunyaFeatures, TData>
+  label: string
+  kind: ConditionKind
+  params: FilterParams | undefined
+}) {
+  const { filter, options, inputsOf, startType } = conditionSetup(kind, params)
   const maxConditions = Math.max(1, params?.maxNumConditions ?? 2)
   const blank: Condition = { type: startType, from: '', to: '' }
 
   const model = column.getFilterValue() as
     | { operator?: JoinOperator; conditions?: unknown[] }
     | undefined
-  const [conditions, setConditions] = useState<Condition[]>(() =>
-    model == null ? [blank] : (model.conditions ?? [model]).map((saved) => filter.read(saved)),
-  )
+  const fromModel = () =>
+    model == null ? [blank] : (model.conditions ?? [model]).map((saved) => filter.read(saved))
+  const [conditions, setConditions] = useState<Condition[]>(fromModel)
   const [operator, setOperator] = useState<JoinOperator>(
     model?.operator ?? params?.defaultJoinOperator ?? 'AND',
   )
+  // The floating filter and setFilterModel also write this filter.
+  const written = useRef<unknown>(model)
+  useEffect(() => {
+    if (model === written.current) return
+    written.current = model
+    setConditions(fromModel())
+    setOperator(model?.operator ?? params?.defaultJoinOperator ?? 'AND')
+  }, [model])
 
   const isActive = (condition: Condition) => inputsOf(condition.type) === 0 || condition.from !== ''
 
@@ -345,9 +562,10 @@ function ConditionFilter<TData extends RowData>({
       .slice(0, maxConditions)
       .filter(isActive)
       .map((condition) => filter.write(condition, inputsOf(condition.type)))
-    column.setFilterValue(
-      live.length === 0 ? undefined : live.length === 1 ? live[0] : { operator: nextOperator, conditions: live },
-    )
+    const next =
+      live.length === 0 ? undefined : live.length === 1 ? live[0] : { operator: nextOperator, conditions: live }
+    written.current = next
+    column.setFilterValue(next)
   }
 
   function update(index: number, change: Partial<Condition>) {

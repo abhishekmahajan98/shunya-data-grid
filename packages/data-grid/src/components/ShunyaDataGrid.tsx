@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../styles.css?inline'
-import type { Row, RowData } from '@tanstack/react-table'
+import type { Column, Row, RowData } from '@tanstack/react-table'
 import {
   applyCellWrite,
   createColumns,
@@ -35,17 +35,30 @@ import type { ShunyaFeatures } from '../features'
 import {
   changedSelectionIds,
   selectionFromRowClick,
+  type ColumnGroupOpenedEvent,
+  type ColumnMovedEvent,
+  type ColumnPinnedEvent,
+  type ColumnResizedEvent,
+  type ColumnRowGroupChangedEvent,
+  type ColumnState,
+  type ColumnValueChangedEvent,
+  type ColumnVisibleEvent,
+  type FilterChangedEvent,
   type GridReadyEvent,
+  type PaginationChangedEvent,
   type RowNode,
   type RowSelectedEvent,
   type RowSelectionOptions,
   type SelectionChangedEvent,
   type SelectionMap,
+  type SelectionSource,
   type SelectAllMode,
   type ShunyaGridApi,
+  type SortChangedEvent,
 } from '../rowSelection'
 import { AUTO_GROUP_COLUMN_ID, createAutoGroupColumn } from './AutoGroupColumn'
-import { ColumnFilter, ColumnMenu } from './ColumnMenu'
+import { ColumnFilter, ColumnMenu, FloatingFilter } from './ColumnMenu'
+import { createSelectionColumn, SELECTION_COLUMN_ID, type SelectionHandlers } from './SelectionColumn'
 import { themePrakash, themeStyle, type Theme } from '../theme'
 import { ColumnVisibility } from './ColumnVisibility'
 import { GlobalFilter } from './GlobalFilter'
@@ -147,6 +160,8 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   suppressRowVirtualization?: boolean
   /** Search box above the grid. */
   quickFilter?: boolean
+  /** The quick filter's text. Set it to search from your own input. The search box shows it and can still change it. */
+  quickFilterText?: string
   /** Checkbox list for showing and hiding columns. */
   columnPanel?: boolean
   /**
@@ -179,7 +194,33 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   onRowDoubleClicked?: (event: RowClickedEvent<TData>) => void
   onRowSelected?: (event: RowSelectedEvent<TData>) => void
   onSelectionChanged?: (event: SelectionChangedEvent<TData>) => void
+  onSortChanged?: (event: SortChangedEvent<TData>) => void
+  onFilterChanged?: (event: FilterChangedEvent<TData>) => void
+  /** Fires only while `pagination` is on. */
+  onPaginationChanged?: (event: PaginationChangedEvent<TData>) => void
+  /** Also fires with `source: 'flex'` when the grid fits flex columns to its width. */
+  onColumnResized?: (event: ColumnResizedEvent<TData>) => void
+  onColumnMoved?: (event: ColumnMovedEvent<TData>) => void
+  onColumnVisible?: (event: ColumnVisibleEvent<TData>) => void
+  onColumnPinned?: (event: ColumnPinnedEvent<TData>) => void
+  onColumnRowGroupChanged?: (event: ColumnRowGroupChangedEvent<TData>) => void
+  /** A column's `aggFunc` changed. */
+  onColumnValueChanged?: (event: ColumnValueChangedEvent<TData>) => void
+  /** A column group opened or closed. */
+  onColumnGroupOpened?: (event: ColumnGroupOpenedEvent<TData>) => void
   onGridReady?: (event: GridReadyEvent<TData>) => void
+}
+
+/** Calls `fire` after a render where `key` changed. Not on the first render. */
+function useChangeEvent(key: unknown, fire: () => void) {
+  const prev = useRef(key)
+  const fireRef = useRef(fire)
+  fireRef.current = fire
+  useEffect(() => {
+    if (Object.is(prev.current, key)) return
+    prev.current = key
+    fireRef.current()
+  }, [key])
 }
 
 function shownHeader(
@@ -259,6 +300,48 @@ function rowClickSuppressed<TData>(
   return suppressesMouse(cell.column, cell.getValue(), row.getIsGrouped() ? undefined : row.original)
 }
 
+/** The checkbox column stays first when other columns are pinned left. */
+function pinningWith(pinning: { start: string[]; end: string[] }, checkboxes: boolean) {
+  const start = pinning.start.filter((id) => id !== SELECTION_COLUMN_ID)
+  return { start: checkboxes && start.length > 0 ? [SELECTION_COLUMN_ID, ...start] : start, end: pinning.end }
+}
+
+/**
+ * The new order of a sort or grouping list. `on` false or null drops a column, true adds it at the end.
+ * An `index` puts that column ahead of the ones without one.
+ */
+function placeAll(
+  now: string[],
+  items: { id: string; on: boolean | null | undefined; index: number | null | undefined }[],
+) {
+  const rank = new Map(now.map((id, i) => [id, 1e6 + i]))
+  items.forEach((item, i) => {
+    if (item.on === false || item.on === null) rank.delete(item.id)
+    else if (item.on === true && !rank.has(item.id)) rank.set(item.id, 2e6 + i)
+    if (item.index != null && rank.has(item.id)) rank.set(item.id, item.index)
+  })
+  return [...rank.entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id)
+}
+
+function isInternalColumn(id: string) {
+  return id === AUTO_GROUP_COLUMN_ID || id === SELECTION_COLUMN_ID
+}
+
+/** Every leaf column in display order, grouped ones included. The table's leaf list drops a grouped column. */
+function leafColumns<TData extends RowData>(dataGrid: {
+  getAllFlatColumns: () => Column<ShunyaFeatures, TData>[]
+  state: { columnOrder: string[] }
+}) {
+  const leaves = dataGrid.getAllFlatColumns().filter((column) => column.columns.length === 0)
+  const byId = new Map(leaves.map((column) => [column.id, column]))
+  const first = dataGrid.state.columnOrder.flatMap((id) => byId.get(id) ?? [])
+  return [...first, ...leaves.filter((column) => !first.includes(column))]
+}
+
+function hasFloatingFilter(column: { columnDef: object; getCanFilter: () => boolean }) {
+  return (column.columnDef as { floatingFilter?: boolean }).floatingFilter === true && column.getCanFilter()
+}
+
 function columnEdit<TData>(column: { columnDef: object }) {
   return (column.columnDef as { meta?: EditMeta<TData> }).meta ?? {}
 }
@@ -311,7 +394,7 @@ function withGroupTotals<TData extends RowData>(
 
 /**
  * The data grid an app renders. Row selection is off until `rowSelection` is set.
- * The grid highlights selected rows. A project draws its own checkbox from the api.
+ * The grid highlights selected rows. `rowSelection.checkboxes` adds a checkbox column.
  */
 export function ShunyaDataGrid<TData extends RowData>({
   rowData,
@@ -332,6 +415,7 @@ export function ShunyaDataGrid<TData extends RowData>({
   height,
   suppressRowVirtualization = false,
   quickFilter = false,
+  quickFilterText,
   columnPanel = false,
   cellSelection = false,
   contextMenuItems,
@@ -347,6 +431,16 @@ export function ShunyaDataGrid<TData extends RowData>({
   onRowDoubleClicked,
   onRowSelected,
   onSelectionChanged,
+  onSortChanged,
+  onFilterChanged,
+  onPaginationChanged,
+  onColumnResized,
+  onColumnMoved,
+  onColumnVisible,
+  onColumnPinned,
+  onColumnRowGroupChanged,
+  onColumnValueChanged,
+  onColumnGroupOpened,
   onGridReady,
 }: ShunyaDataGridProps<TData>) {
   const selectCells = cellSelection === true || typeof cellSelection === 'object'
@@ -362,6 +456,7 @@ export function ShunyaDataGrid<TData extends RowData>({
     onCellValueChanged?.({ type: 'cellValueChanged', ...event })
   }
   const cellRuntime = useRef<CellRuntime<TData>>({ context })
+  const [aggSet, setAggSet] = useState<Record<string, ColDef<TData>['aggFunc'] | null>>({})
   const prepared = useMemo(
     () =>
       createColumns(
@@ -372,14 +467,25 @@ export function ShunyaDataGrid<TData extends RowData>({
         aggFuncs,
         commitRef,
         cellRuntime,
+        aggSet,
       ),
-    [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions, aggFuncs],
+    [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions, aggFuncs, aggSet],
   )
+  const checkboxes = rowSelection?.checkboxes === true
+  const selectionHandlers = useRef<SelectionHandlers<TData>>({ header: () => null, toggle: () => {} })
   const columns = useMemo(
-    () => [createAutoGroupColumn<TData>(), ...prepared.columns],
-    [prepared.columns],
+    () => [
+      ...(checkboxes ? [createSelectionColumn(selectionHandlers)] : []),
+      createAutoGroupColumn<TData>(),
+      ...prepared.columns,
+    ],
+    [prepared.columns, checkboxes],
   )
   const [openGroups, setOpenGroups] = useState(prepared.groupOpen)
+  const openGroupsRef = useRef(openGroups)
+  openGroupsRef.current = openGroups
+  // Set while the api is opening or closing column groups.
+  const groupSource = useRef<'api' | null>(null)
 
   const dataGrid = useShunyaDataGrid(
     {
@@ -406,8 +512,10 @@ export function ShunyaDataGrid<TData extends RowData>({
           ...prepared.columnVisibility,
           ...(prepared.grouping.length === 0 ? { [AUTO_GROUP_COLUMN_ID]: false } : {}),
         },
-        columnPinning: prepared.columnPinning,
+        columnPinning: pinningWith(prepared.columnPinning, checkboxes),
         grouping: prepared.grouping,
+        sorting: prepared.sorting,
+        ...(quickFilterText == null ? {} : { globalFilter: quickFilterText }),
       },
     },
     (state) => state,
@@ -415,6 +523,8 @@ export function ShunyaDataGrid<TData extends RowData>({
 
   const tableRef = useRef(dataGrid)
   tableRef.current = dataGrid
+  const preparedRef = useRef(prepared)
+  preparedRef.current = prepared
   const groupKey = Object.keys(prepared.groupOpen)
     .sort()
     .map((id) => `${id}:${prepared.groupOpen[id] ? 1 : 0}`)
@@ -465,7 +575,9 @@ export function ShunyaDataGrid<TData extends RowData>({
   }, [dataGrid.state.columnVisibility, prepared])
   const rowSelectionRef = useRef(rowSelection)
   rowSelectionRef.current = rowSelection
-  const sourceRef = useRef<'rowClicked' | 'api'>('api')
+  const sourceRef = useRef<SelectionSource>('api')
+  // Set while applyColumnState or resetColumnState is changing columns.
+  const columnSource = useRef<'api' | null>(null)
   const anchorRef = useRef<string | null>(null)
   const prevSelection = useRef<SelectionMap>({})
 
@@ -482,6 +594,13 @@ export function ShunyaDataGrid<TData extends RowData>({
     })
 
     const selectedRowList = () => tableRef.current.getSelectedRowModel().flatRows
+    // Marked only when a group changes, so the effect that clears it always runs.
+    const openFromApi = (next: Record<string, boolean>) => {
+      const now = openGroupsRef.current
+      if (Object.keys(next).every((id) => now[id] === next[id])) return
+      groupSource.current = 'api'
+      setOpenGroups((old) => ({ ...old, ...next }))
+    }
 
     return {
       getSelectedRows: () =>
@@ -555,10 +674,338 @@ export function ShunyaDataGrid<TData extends RowData>({
           return next
         })
       },
+      getColumnState: () => {
+        const current = tableRef.current
+        const { sorting, grouping } = current.state
+        return leafColumns(current)
+          .filter((column) => !isInternalColumn(column.id))
+          .map((column) => {
+            const pin = column.getIsPinned()
+            const sortAt = sorting.findIndex((item) => item.id === column.id)
+            const groupAt = grouping.indexOf(column.id)
+            const own = preparedRef.current.aggFuncOf[column.id]
+            const sums =
+              column.columnDef.aggregationFn === 'auto' &&
+              (column.columnDef as { cellDataType?: string }).cellDataType === 'number'
+            return {
+              colId: column.id,
+              width: column.getSize(),
+              flex: flexOff.current.has(column.id)
+                ? null
+                : (flexSet.current[column.id] ?? preparedRef.current.flex[column.id] ?? null),
+              hide: !column.getIsVisible(),
+              pinned: pin === 'start' ? 'left' : pin === 'end' ? 'right' : null,
+              sort: sortAt < 0 ? null : sorting[sortAt]!.desc ? 'desc' : 'asc',
+              sortIndex: sortAt < 0 ? null : sortAt,
+              rowGroup: groupAt >= 0,
+              rowGroupIndex: groupAt < 0 ? null : groupAt,
+              aggFunc: own === 'none' ? null : (own ?? (sums ? 'sum' : null)),
+            }
+          })
+      },
+      applyColumnState: ({ state = [], defaultState, applyOrder = false }) => {
+        const current = tableRef.current
+        const all = leafColumns(current).map((column) => column.id)
+        const ids = all.filter((id) => !isInternalColumn(id))
+        const given = new Map(state.map((item) => [item.colId, item]))
+        const items = ids.flatMap((id) => {
+          const item = given.get(id) ?? (defaultState ? { ...defaultState, colId: id } : undefined)
+          return item ? [{ ...item, colId: id }] : []
+        })
+
+        columnSource.current = 'api'
+        window.setTimeout(() => {
+          columnSource.current = null
+        }, 0)
+        const visibility = { ...current.state.columnVisibility }
+        const sizing: Record<string, number> = {}
+        const aggs: Record<string, ColDef<TData>['aggFunc'] | null> = {}
+        let pinning = current.state.columnPinning
+        for (const item of items) {
+          const id = item.colId
+          if (item.aggFunc !== undefined) aggs[id] = item.aggFunc as ColDef<TData>['aggFunc'] | null
+          if (item.hide !== undefined) visibility[id] = item.hide !== true
+          if (item.pinned !== undefined) {
+            const start = pinning.start.filter((other) => other !== id)
+            const end = pinning.end.filter((other) => other !== id)
+            if (item.pinned === 'left') start.push(id)
+            if (item.pinned === 'right') end.push(id)
+            pinning = { start, end }
+          }
+          if (typeof item.flex === 'number' && item.flex > 0) {
+            flexSet.current[id] = item.flex
+            flexOff.current.delete(id)
+          } else {
+            if (item.flex === null || (item.flex !== undefined && item.flex <= 0)) {
+              delete flexSet.current[id]
+              flexOff.current.add(id)
+            }
+            if (item.width != null) {
+              sizing[id] = item.width
+              flexOff.current.add(id)
+            }
+          }
+        }
+
+        const sortNow = current.state.sorting
+        const desc = new Map(sortNow.map((item) => [item.id, item.desc]))
+        for (const item of items) if (item.sort) desc.set(item.colId, item.sort === 'desc')
+        const sorted = placeAll(
+          sortNow.map((item) => item.id),
+          items.map((item) => ({
+            id: item.colId,
+            on: item.sort === undefined ? undefined : item.sort !== null,
+            index: item.sortIndex,
+          })),
+        )
+        const grouped = placeAll(
+          current.state.grouping,
+          items.map((item) => ({ id: item.colId, on: item.rowGroup, index: item.rowGroupIndex })),
+        )
+
+        current.setColumnVisibility(visibility)
+        current.setColumnPinning(pinningWith(pinning, all.includes(SELECTION_COLUMN_ID)))
+        current.setColumnSizing((old) => ({ ...old, ...sizing }))
+        current.setSorting(sorted.map((id) => ({ id, desc: desc.get(id) === true })))
+        current.setGrouping(grouped)
+        if (Object.keys(aggs).length > 0) setAggSet((old) => ({ ...old, ...aggs }))
+        if (applyOrder) {
+          const front = state.map((item) => item.colId).filter((id) => ids.includes(id))
+          current.setColumnOrder([
+            ...all.filter(isInternalColumn),
+            ...front,
+            ...ids.filter((id) => !front.includes(id)),
+          ])
+        }
+        return state.every((item) => ids.includes(item.colId))
+      },
+      resetColumnState: () => {
+        const current = tableRef.current
+        const defs = preparedRef.current
+        columnSource.current = 'api'
+        window.setTimeout(() => {
+          columnSource.current = null
+        }, 0)
+        setAggSet({})
+        flexOff.current = new Set()
+        flexSet.current = {}
+        userHidden.current = new Set(Object.keys(defs.hiddenByDef))
+        current.setColumnOrder([])
+        current.setColumnSizing({})
+        current.setSorting(defs.sorting)
+        current.setGrouping(defs.grouping)
+        current.setColumnPinning(
+          pinningWith(defs.columnPinning, current.getAllLeafColumns().some((column) => column.id === SELECTION_COLUMN_ID)),
+        )
+        current.setColumnVisibility({
+          ...defs.columnVisibility,
+          ...(defs.grouping.length === 0 ? { [AUTO_GROUP_COLUMN_ID]: false } : {}),
+        })
+        openFromApi(defs.groupOpen)
+      },
+      getColumnGroupState: () =>
+        Object.entries(openGroupsRef.current).map(([groupId, open]) => ({ groupId, open })),
+      setColumnGroupState: (state) => {
+        const known = preparedRef.current.groupOpen
+        openFromApi(
+          Object.fromEntries(state.filter((item) => item.groupId in known).map((item) => [item.groupId, item.open])),
+        )
+      },
+      setColumnGroupOpened: (groupId, open) => {
+        if (groupId in preparedRef.current.groupOpen) openFromApi({ [groupId]: open })
+      },
+      getSortModel: () =>
+        tableRef.current.state.sorting.map(({ id, desc }) => ({ colId: id, sort: desc ? 'desc' : 'asc' })),
+      setSortModel: (model) => {
+        const ids = new Set(tableRef.current.getAllLeafColumns().map((column) => column.id))
+        tableRef.current.setSorting(
+          model.filter((item) => ids.has(item.colId)).map(({ colId, sort }) => ({ id: colId, desc: sort === 'desc' })),
+        )
+      },
+      getFilterModel: () =>
+        Object.fromEntries(tableRef.current.state.columnFilters.map(({ id, value }) => [id, value])),
+      setFilterModel: (model) => {
+        const ids = new Set(tableRef.current.getAllLeafColumns().map((column) => column.id))
+        tableRef.current.setColumnFilters(
+          Object.entries(model ?? {})
+            .filter(([id, value]) => ids.has(id) && value != null)
+            .map(([id, value]) => ({ id, value })),
+        )
+      },
+      paginationGetCurrentPage: () => tableRef.current.state.pagination.pageIndex,
+      paginationGetTotalPages: () => tableRef.current.getPageCount(),
+      paginationGetPageSize: () => tableRef.current.state.pagination.pageSize,
+      paginationGoToPage: (page) => {
+        const last = Math.max(0, tableRef.current.getPageCount() - 1)
+        tableRef.current.setPageIndex(Math.min(Math.max(0, Math.floor(page)), last))
+      },
+      paginationGoToNextPage: () => {
+        if (tableRef.current.getCanNextPage()) tableRef.current.nextPage()
+      },
+      paginationGoToPreviousPage: () => {
+        if (tableRef.current.getCanPreviousPage()) tableRef.current.previousPage()
+      },
+      paginationGoToFirstPage: () => tableRef.current.firstPage(),
+      paginationGoToLastPage: () => tableRef.current.lastPage(),
     }
   }, [])
 
   cellRuntime.current = { api, context, components, onRowDragEnd }
+  selectionHandlers.current = {
+    header: () => {
+      const options = rowSelectionRef.current
+      if (options?.mode !== 'multiRow' || options.headerCheckbox === false) return null
+      const mode = options.selectAll ?? 'all'
+      const rows = rowsForMode(tableRef.current, mode).filter((row) => !row.getIsGrouped() && row.getCanSelect())
+      const on = rows.filter((row) => row.getIsSelected()).length
+      const checked = rows.length > 0 && on === rows.length
+      return {
+        checked,
+        mixed: on > 0 && !checked,
+        toggle: () => {
+          if (checked) api.deselectAll(mode)
+          else api.selectAll(mode)
+          sourceRef.current = 'checkboxSelected'
+        },
+      }
+    },
+    toggle: (row, shiftKey) => {
+      const options = rowSelectionRef.current
+      if (!options || !row.getCanSelect()) return
+      const current = tableRef.current
+      if (options.mode !== 'multiRow') {
+        sourceRef.current = 'checkboxSelected'
+        anchorRef.current = row.id
+        current.setRowSelection(row.getIsSelected() ? {} : { [row.id]: true })
+        return
+      }
+      const ordered = current.getRowsInDisplayOrder()
+      const result = selectionFromRowClick({
+        mode: 'multiRow',
+        enableSelectionWithoutKeys: true,
+        current: current.state.rowSelection,
+        rowId: row.id,
+        orderedIds: ordered.map((item) => item.id),
+        selectableIds: new Set(ordered.filter((item) => item.getCanSelect()).map((item) => item.id)),
+        anchorId: anchorRef.current,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey,
+      })
+      if (!result) return
+      sourceRef.current = 'checkboxSelected'
+      anchorRef.current = result.anchorId
+      current.setRowSelection(result.next)
+    },
+  }
+
+  useEffect(() => {
+    if (quickFilterText == null) return
+    if (tableRef.current.state.globalFilter !== quickFilterText) tableRef.current.setGlobalFilter(quickFilterText)
+  }, [quickFilterText])
+  useChangeEvent(dataGrid.state.sorting, () => onSortChanged?.({ type: 'sortChanged', api }))
+  useChangeEvent(dataGrid.state.columnFilters, () => onFilterChanged?.({ type: 'filterChanged', api }))
+  useChangeEvent(dataGrid.state.globalFilter, () => onFilterChanged?.({ type: 'filterChanged', api }))
+  useChangeEvent(
+    pagination ? `${dataGrid.state.pagination.pageIndex}:${dataGrid.state.pagination.pageSize}` : '',
+    () => onPaginationChanged?.({ type: 'paginationChanged', api }),
+  )
+
+  const columnEvents = useRef({
+    onColumnResized,
+    onColumnMoved,
+    onColumnVisible,
+    onColumnPinned,
+    onColumnRowGroupChanged,
+    onColumnValueChanged,
+  })
+  columnEvents.current = {
+    onColumnResized,
+    onColumnMoved,
+    onColumnVisible,
+    onColumnPinned,
+    onColumnRowGroupChanged,
+    onColumnValueChanged,
+  }
+  const onGroupOpened = useRef(onColumnGroupOpened)
+  onGroupOpened.current = onColumnGroupOpened
+  const lastOpenGroups = useRef(openGroups)
+  useEffect(() => {
+    const prev = lastOpenGroups.current
+    lastOpenGroups.current = openGroups
+    const source = groupSource.current ?? 'ui'
+    groupSource.current = null
+    if (source === 'api') {
+      // The columns this group shows or hides change next, from the api too.
+      columnSource.current = 'api'
+      window.setTimeout(() => {
+        columnSource.current = null
+      }, 0)
+    }
+    const columnGroups = Object.entries(openGroups)
+      .filter(([groupId, open]) => groupId in prev && prev[groupId] !== open)
+      .map(([groupId, open]) => ({ groupId, open }))
+    if (columnGroups.length > 0) onGroupOpened.current?.({ type: 'columnGroupOpened', columnGroups, source, api })
+  }, [openGroups, api])
+
+  const lastColumns = useRef<ColumnState[] | null>(null)
+  const lastResizing = useRef<false | string>(false)
+  const resizing = dataGrid.state.columnResizing.isResizingColumn
+  // Every column event comes from comparing getColumnState before and after a render.
+  useEffect(() => {
+    const next = api.getColumnState()
+    const prev = lastColumns.current
+    const wasResizing = lastResizing.current
+    const fromApi = columnSource.current === 'api'
+    lastColumns.current = next
+    lastResizing.current = resizing
+    columnSource.current = null
+    if (!prev) return
+    const before = new Map(prev.map((state, index) => [state.colId, { state, index }]))
+    const changed = (differs: (old: ColumnState, now: ColumnState, oldIndex: number, index: number) => boolean) =>
+      next.filter((now, index) => {
+        const old = before.get(now.colId)
+        return old ? differs(old.state, now, old.index, index) : false
+      })
+    const on = columnEvents.current
+    const source = fromApi ? 'api' : 'ui'
+
+    const resized = changed((old, now) => old.width !== now.width)
+    if (resized.length > 0 || (wasResizing && !resizing)) {
+      on.onColumnResized?.({
+        type: 'columnResized',
+        columns: resized.length > 0 ? resized : next.filter((state) => state.colId === wasResizing),
+        finished: !resizing,
+        source: resizing || wasResizing ? 'ui' : fromApi ? 'api' : 'flex',
+        api,
+      })
+    }
+    const moved = changed((_old, _now, oldIndex, index) => oldIndex !== index)
+    if (moved.length > 0) on.onColumnMoved?.({ type: 'columnMoved', columns: moved, source, api })
+    const shown = changed((old, now) => old.hide !== now.hide)
+    if (shown.length > 0) on.onColumnVisible?.({ type: 'columnVisible', columns: shown, source, api })
+    const pinned = changed((old, now) => old.pinned !== now.pinned)
+    if (pinned.length > 0) on.onColumnPinned?.({ type: 'columnPinned', columns: pinned, source, api })
+    if (changed((old, now) => old.rowGroupIndex !== now.rowGroupIndex).length > 0) {
+      on.onColumnRowGroupChanged?.({
+        type: 'columnRowGroupChanged',
+        columns: next.filter((state) => state.rowGroup).sort((a, b) => a.rowGroupIndex! - b.rowGroupIndex!),
+        source,
+        api,
+      })
+    }
+    const valued = changed((old, now) => old.aggFunc !== now.aggFunc)
+    if (valued.length > 0) on.onColumnValueChanged?.({ type: 'columnValueChanged', columns: valued, source, api })
+  }, [
+    api,
+    prepared,
+    resizing,
+    dataGrid.state.columnSizing,
+    dataGrid.state.columnOrder,
+    dataGrid.state.columnVisibility,
+    dataGrid.state.columnPinning,
+    dataGrid.state.grouping,
+  ])
 
   const ready = useRef(false)
   useEffect(() => {
@@ -669,6 +1116,8 @@ export function ShunyaDataGrid<TData extends RowData>({
   }
   // A dragged column leaves this set of flex shares and keeps the width it was given.
   const flexOff = useRef(new Set<string>())
+  // Flex set by applyColumnState, ahead of the column defs.
+  const flexSet = useRef<Record<string, number>>({})
   const flexSignature = Object.entries(prepared.flex)
     .map(([id, flex]) => `${id}:${flex}`)
     .join('|')
@@ -676,6 +1125,7 @@ export function ShunyaDataGrid<TData extends RowData>({
   if (flexSignatureRef.current !== flexSignature) {
     flexSignatureRef.current = flexSignature
     flexOff.current = new Set()
+    flexSet.current = {}
   }
 
   const fitRef = useRef(() => {})
@@ -687,7 +1137,7 @@ export function ShunyaDataGrid<TData extends RowData>({
     const shared = shareColumnWidths(
       visible.map((column) => ({
         id: column.id,
-        flex: flexOff.current.has(column.id) ? undefined : prepared.flex[column.id],
+        flex: flexOff.current.has(column.id) ? undefined : (flexSet.current[column.id] ?? prepared.flex[column.id]),
         size: column.getSize(),
         min: column.columnDef.minSize ?? 20,
         max: column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER,
@@ -801,6 +1251,7 @@ export function ShunyaDataGrid<TData extends RowData>({
     ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
     : 0
   const leafCount = dataGrid.getVisibleLeafColumns().length
+  const floatingRow = dataGrid.getVisibleLeafColumns().some(hasFloatingFilter)
   // shortcut: group total rows are skipped while rows are windowed.
   const listed = virtual
     ? shownCenter.map((row) => ({ key: row.id, row }))
@@ -1010,6 +1461,29 @@ export function ShunyaDataGrid<TData extends RowData>({
                 })}
               </tr>
             ))}
+            {floatingRow ? (
+              <tr className="st-floating-row">
+                {dataGrid.getVisibleLeafColumns().map((column) => {
+                  const pinned = column.getIsPinned()
+                  return (
+                    <th
+                      key={column.id}
+                      className={['st-th', 'st-th-floating', pinClass(pinned)].filter(Boolean).join(' ')}
+                      style={{
+                        width: column.getSize(),
+                        ...(pinned === 'start'
+                          ? pinOffset(column.getStart('start'))
+                          : pinned === 'end'
+                            ? pinOffset(column.getAfter('end'))
+                            : null),
+                      }}
+                    >
+                      {hasFloatingFilter(column) ? <FloatingFilter column={column} /> : null}
+                    </th>
+                  )
+                })}
+              </tr>
+            ) : null}
           </thead>
         </table>
       </div>
@@ -1239,7 +1713,8 @@ export function ShunyaDataGrid<TData extends RowData>({
                               },
                               cellText: shownText(event.currentTarget, value),
                               rowText: visibleCells
-                                .map((item, index) => {
+                                .flatMap((item, index) => {
+                                  if (item.column.id === SELECTION_COLUMN_ID) return []
                                   const el = rowEl?.children[index]
                                   return el instanceof HTMLElement
                                     ? shownText(el, item.getValue())
@@ -1466,6 +1941,7 @@ function gridText(
   withHeaders: boolean,
   grouped: boolean,
 ) {
+  lines = lines.map((line) => line.filter((cell) => cell.column.id !== SELECTION_COLUMN_ID))
   const values = lines.map((line) => line.map((cell) => displayOf(root, cell)))
   // shortcut: a value that contains the separator is not quoted. Quote it when a paste target needs real CSV.
   if (withHeaders && lines[0]) {

@@ -463,6 +463,53 @@ tr.st-copied > .st-td {
   margin-top: 0;
 }
 
+.st-set-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  margin-top: calc(var(--_st-spacing) * 0.75);
+  overflow: auto;
+}
+
+.st-set-list label {
+  display: flex;
+  align-items: center;
+  gap: var(--_st-spacing);
+  padding: calc(var(--_st-spacing) * 0.5) var(--_st-spacing);
+  cursor: pointer;
+  border-radius: calc(var(--_st-border-radius) * 0.5);
+}
+
+.st-set-list label:hover {
+  background: var(--_st-row-hover-color);
+}
+
+.st-set-list input,
+.st-select-box {
+  margin: 0;
+  accent-color: var(--_st-accent-color);
+  cursor: pointer;
+}
+
+.st-select-box:disabled {
+  cursor: not-allowed;
+}
+
+.st-th-floating {
+  padding-top: 0;
+}
+
+.st-floating-filter {
+  min-width: 0;
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+.st-floating-filter:read-only:not(select) {
+  color: var(--_st-muted-text-color);
+  text-overflow: ellipsis;
+}
+
 /* Data types */
 
 .st-num {
