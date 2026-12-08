@@ -27,6 +27,12 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Require a changelog note
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+        run: |
+          git fetch --no-tags origin ${{ github.base_ref }}
+          pnpm changeset status --since origin/${{ github.base_ref }}
+
       - name: Typecheck
         run: pnpm typecheck
 
