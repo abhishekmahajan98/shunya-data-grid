@@ -10,7 +10,7 @@
     "archive-docs": "node ./scripts/archive-docs.mjs"
   },
   "dependencies": {
-    "@shunyadev/data-grid": "^0.1.1",
+    "@shunyadev/data-grid": "^0.1.0",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
