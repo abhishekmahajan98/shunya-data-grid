@@ -6,21 +6,25 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
-  type ReactNode,
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../styles.css?inline'
 import type { Column, Row, RowData } from '@tanstack/react-table'
 import {
   applyCellWrite,
+  columnMeta,
   createColumns,
   CustomCell,
+  isEditable,
   resolveDataTypes,
   shareColumnWidths,
+  textOf,
   type AggFunc,
-  type CellEditorParams,
+  type CellEditor,
+  type CellProbe,
   type CellRenderer,
   type CellRuntime,
   type CellValueCommit,
@@ -28,13 +32,30 @@ import {
   type ColumnInput,
   type RowClickedEvent,
   type RowDragEndEvent,
+  type SortDirection,
 } from '../columnDefs'
-import type { DataTypeDefinitions } from '../dataTypes'
+import { joinCells, splitCells } from '../clipboard'
+import { toFilterModel, type DataTypeDefinitions, type FilterType } from '../dataTypes'
 import { useShunyaDataGrid } from '../create-shunya-data-grid'
 import type { ShunyaFeatures } from '../features'
+import { toRowNode } from '../rowNode'
 import {
   changedSelectionIds,
   selectionFromRowClick,
+  type CellChangeSource,
+  type CellEditingStartedEvent,
+  type CellEditingStoppedEvent,
+  type CellEditRequestEvent,
+  type CellPosition,
+  type ClipboardCopyParams,
+  type CutEndEvent,
+  type CutStartEvent,
+  type PasteEndEvent,
+  type PasteStartEvent,
+  type RowEditingStartedEvent,
+  type RowEditingStoppedEvent,
+  type RowGroupOpenedEvent,
+  type RowValueChangedEvent,
   type ColumnGroupOpenedEvent,
   type ColumnMovedEvent,
   type ColumnPinnedEvent,
@@ -44,6 +65,7 @@ import {
   type ColumnValueChangedEvent,
   type ColumnVisibleEvent,
   type FilterChangedEvent,
+  type FilterModel,
   type GridReadyEvent,
   type PaginationChangedEvent,
   type RowNode,
@@ -56,7 +78,14 @@ import {
   type ShunyaGridApi,
   type SortChangedEvent,
 } from '../rowSelection'
-import { AUTO_GROUP_COLUMN_ID, createAutoGroupColumn } from './AutoGroupColumn'
+import {
+  AUTO_GROUP_COLUMN_ID,
+  autoGroupLevelColumn,
+  createAutoGroupColumn,
+  GroupCell,
+  isAutoGroupColumn,
+} from './AutoGroupColumn'
+import { CellEditorHost, editorComponent, typedStart } from './CellEditors'
 import { ColumnFilter, ColumnMenu, FloatingFilter } from './ColumnMenu'
 import { createSelectionColumn, SELECTION_COLUMN_ID, type SelectionHandlers } from './SelectionColumn'
 import { themePrakash, themeStyle, type Theme } from '../theme'
@@ -109,7 +138,7 @@ export type ClipboardOptions = {
   rowSeparator?: string
 }
 
-/** Fired after an edit is kept. The row object already has the new value when `field` is set. */
+/** Fired after a cell is written. The row object already has the new value when `field` is set. */
 export type CellValueChangedEvent<TData> = {
   type: 'cellValueChanged'
   data: TData | undefined
@@ -118,6 +147,19 @@ export type CellValueChangedEvent<TData> = {
   oldValue: unknown
   newValue: unknown
   rowIndex: number
+  node: RowNode<TData>
+  source: CellChangeSource
+  api: ShunyaGridApi<TData>
+}
+
+/** A cell on its way to or from the clipboard. */
+export type ClipboardCellParams<TData> = {
+  value: unknown
+  node: RowNode<TData>
+  column: { id: string; field?: string }
+  colDef: ColDef<TData>
+  api: ShunyaGridApi<TData>
+  context: unknown
 }
 
 export type ShunyaDataGridProps<TData extends RowData> = {
@@ -154,6 +196,37 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   /** Page controls. Off until set. */
   pagination?: boolean
   paginationPageSize?: number
+  /** As many rows per page as fit in `height`. Hides the page size list. */
+  paginationAutoPageSize?: boolean
+  /** The page size list. `false` hides it. Defaults to 20, 50, and 100, plus `paginationPageSize`. */
+  paginationPageSizeSelector?: number[] | boolean
+  /** Hides the built-in page controls, so you can draw your own with the api and `onPaginationChanged`. */
+  suppressPaginationPanel?: boolean
+  /** The order a header click steps through. Defaults to `['asc', 'desc', null]`. */
+  sortingOrder?: SortDirection[]
+  /**
+   * How grouped rows show. `singleColumn`, the default, puts every level in one group column.
+   * `multipleColumns` gives each level a column. `groupRows` draws each group as a row across the grid.
+   * `custom` adds no group column: give a column `showRowGroup`.
+   */
+  groupDisplayType?: 'singleColumn' | 'multipleColumns' | 'groupRows' | 'custom'
+  /**
+   * The group column: `headerName`, `width`, `minWidth`, `maxWidth`, `resizable`, `pinned`,
+   * `field` to show on data rows, and `cellRendererParams: { suppressCount }`.
+   */
+  autoGroupColumnDef?: Partial<ColDef<TData>>
+  /** How many levels of groups start open. -1 opens all of them. Defaults to 0. */
+  groupDefaultExpanded?: number
+  /** Decides whether each group starts open. Wins over `groupDefaultExpanded`. */
+  isGroupOpenByDefault?: (params: { key: unknown; level: number; field: string | undefined; rowNode: RowNode<TData> }) => boolean
+  /**
+   * A bar above the grid listing the grouped columns. Drag a header into it to group, drag
+   * chips to reorder, and press × to ungroup. Defaults to `'onlyWhenGrouping'`.
+   */
+  rowGroupPanelShow?: 'always' | 'onlyWhenGrouping' | 'never'
+  /** For `groupRows`: `suppressCount` hides the row count. */
+  groupRowRendererParams?: { suppressCount?: boolean }
+  onRowGroupOpened?: (event: RowGroupOpenedEvent<TData>) => void
   /** Height of the grid. A number is pixels. A string is a CSS length, such as '40vh'. The header stays put and the rows scroll. Omit it and the grid grows with the rows. */
   height?: number | string
   /** Draw every row. A grid with `height` otherwise draws only the rows in view. */
@@ -162,6 +235,18 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   quickFilter?: boolean
   /** The quick filter's text. Set it to search from your own input. The search box shows it and can still change it. */
   quickFilterText?: string
+  /**
+   * Splits the quick filter text into parts. Defaults to splitting on spaces.
+   * The text arrives lowercase.
+   */
+  quickFilterParser?: (quickFilter: string) => string[]
+  /**
+   * Decides whether a row matches. `rowText` is the row's columns joined by new lines, lowercase.
+   * Defaults to every part appearing in `rowText`.
+   */
+  quickFilterMatcher?: (quickFilterParts: string[], rowText: string) => boolean
+  /** Hidden columns are searched too. */
+  includeHiddenColumnsInQuickFilter?: boolean
   /** Checkbox list for showing and hiding columns. */
   columnPanel?: boolean
   /**
@@ -174,14 +259,52 @@ export type ShunyaDataGridProps<TData extends RowData> = {
    * Pass a list and that list is the whole menu: include those names to keep them.
    */
   contextMenuItems?: readonly ContextMenuEntry<TData>[]
-  /** Separators for a copied selection. */
+  /** Separators for copied and pasted cells. */
   clipboard?: ClipboardOptions
+  /** Ctrl+C adds a line of column names. */
+  copyHeadersToClipboard?: boolean
+  /** Ctrl+C copies only selected cells, never selected rows. */
+  suppressCopyRowsToClipboard?: boolean
+  suppressClipboardPaste?: boolean
+  suppressCutToClipboard?: boolean
+  /** The text copied for one cell. Defaults to the shown value. */
+  processCellForClipboard?: (params: ClipboardCellParams<TData>) => string
+  /** The text copied for a header. */
+  processHeaderForClipboard?: (params: { column: { id: string; field?: string }; colDef: ColDef<TData> | undefined }) => string
+  /** The value pasted into one cell. Runs before `valueParser`. */
+  processCellFromClipboard?: (params: ClipboardCellParams<TData>) => unknown
+  /** Reshapes all pasted rows first. Return null to paste nothing. */
+  processDataFromClipboard?: (params: { data: string[][] }) => string[][] | null
+  /** Receives the copied text instead of the system clipboard. */
+  sendToClipboard?: (params: { data: string }) => void
+  onPasteStart?: (event: PasteStartEvent<TData>) => void
+  onPasteEnd?: (event: PasteEndEvent<TData>) => void
+  onCutStart?: (event: CutStartEvent<TData>) => void
+  onCutEnd?: (event: CutEndEvent<TData>) => void
   /** One click opens an editor. A double-click opens it until this is set. A column's `singleClickEdit` wins. */
   singleClickEdit?: boolean
+  /** Clicks open no editor. Enter, F2, typing, and the api still do. */
+  suppressClickEdit?: boolean
+  /** `'fullRow'` edits every editable cell of the row at once. Enter keeps them all. */
+  editType?: 'fullRow'
+  /** The grid writes nothing. Each change arrives as `onCellEditRequest` for you to apply to `rowData`. */
+  readOnlyEdit?: boolean
+  onCellEditRequest?: (event: CellEditRequestEvent<TData>) => void
+  /** Ctrl+Z undoes edits, pastes, and cuts. Ctrl+Shift+Z or Ctrl+Y redoes them. */
+  undoRedoCellEditing?: boolean
+  /** How many changes undo remembers. Defaults to 10. */
+  undoRedoCellEditingLimit?: number
+  /** Enter after an edit moves to the cell below. */
+  enterNavigatesVerticallyAfterEdit?: boolean
+  onCellEditingStarted?: (event: CellEditingStartedEvent<TData>) => void
+  onCellEditingStopped?: (event: CellEditingStoppedEvent<TData>) => void
+  onRowEditingStarted?: (event: RowEditingStartedEvent<TData>) => void
+  onRowEditingStopped?: (event: RowEditingStoppedEvent<TData>) => void
+  onRowValueChanged?: (event: RowValueChangedEvent<TData>) => void
   /** Passed to every custom cell as `context`. */
   context?: unknown
-  /** Named renderers. A column sets `cellRenderer` to a key. */
-  components?: Record<string, CellRenderer<TData>>
+  /** Named renderers and editors. A column sets `cellRenderer` or `cellEditor` to a key. */
+  components?: Record<string, CellRenderer<TData> | CellEditor<TData>>
   /** Draws this row as one cell. `fullWidthCellRenderer` draws that cell. */
   isFullWidthRow?: (params: { data: TData | undefined }) => boolean
   /** A function, or a name from `components`. */
@@ -273,19 +396,61 @@ function alignClass(column: { columnDef: object }, which: 'headerAlign' | 'cellA
   return align === 'left' || align === 'center' || align === 'right' ? `st-align-${align}` : ''
 }
 
-type EditMeta<TData> = {
-  editable?: boolean
-  field?: string
-  number?: boolean
-  singleClickEdit?: boolean
-  cellEditor?: (params: CellEditorParams<TData>) => ReactNode
-  suppressMouseEventHandling?: ColDef<TData>['suppressMouseEventHandling']
-}
-
 function suppressesMouse<TData>(column: { columnDef: object }, value: unknown, data: TData | undefined) {
-  const flag = (column.columnDef as { meta?: EditMeta<TData> }).meta?.suppressMouseEventHandling
+  const flag = columnMeta<TData>(column)?.colDef.suppressMouseEventHandling
   if (typeof flag === 'function') return flag({ value, data }) === true
   return flag === true
+}
+
+const defaultSortingOrder: SortDirection[] = ['asc', 'desc', null]
+
+/** The next step of a header click from `current`. */
+function nextSort(order: SortDirection[], current: SortDirection) {
+  const steps = order.length > 0 ? order : defaultSortingOrder
+  const at = steps.indexOf(current)
+  return steps[(at + 1) % steps.length] ?? null
+}
+
+type EditSession = {
+  rowId: string
+  /** The cell the caret is in. */
+  colId: string
+  /** The cells being edited: one, or every editable cell of the row. */
+  colIds: string[]
+  startColId: string
+  key: string | null
+}
+
+type CellChange = { rowId: string; colId: string; oldValue: unknown; newValue: unknown }
+
+/** A printable key with no Ctrl or Command opens the editor with that key. */
+function isTypingKey(event: ReactKeyboardEvent) {
+  return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
+}
+
+function pressedInsideControl(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(target.closest('input, textarea, select, button, a[href], [contenteditable="true"]'))
+  )
+}
+
+/** The editor a column gets when it names none. */
+function defaultEditor(base: string | undefined) {
+  if (base === 'number' || base === 'date' || base === 'dateString') return base
+  if (base === 'boolean') return 'checkbox'
+  return 'text'
+}
+
+function cellIdOf(cell: { rowId: string; colId: string }) {
+  return `${cell.rowId}_${cell.colId}`
+}
+
+/** Drops a row's remembered values after the grid writes to it, so the new value is read. */
+function forgetValues(row: object) {
+  const cached = row as { _valuesCache?: object; _groupingValuesCache?: object }
+  cached._valuesCache = Object.create(null)
+  cached._groupingValuesCache = Object.create(null)
 }
 
 function rowClickSuppressed<TData>(
@@ -324,7 +489,7 @@ function placeAll(
 }
 
 function isInternalColumn(id: string) {
-  return id === AUTO_GROUP_COLUMN_ID || id === SELECTION_COLUMN_ID
+  return isAutoGroupColumn(id) || id === SELECTION_COLUMN_ID
 }
 
 /** Every leaf column in display order, grouped ones included. The table's leaf list drops a grouped column. */
@@ -342,18 +507,39 @@ function hasFloatingFilter(column: { columnDef: object; getCanFilter: () => bool
   return (column.columnDef as { floatingFilter?: boolean }).floatingFilter === true && column.getCanFilter()
 }
 
-function columnEdit<TData>(column: { columnDef: object }) {
-  return (column.columnDef as { meta?: EditMeta<TData> }).meta ?? {}
-}
-
-function readNumber(text: string) {
-  if (text.trim() === '') return null
-  const value = Number(text)
-  return Number.isFinite(value) ? value : text
-}
-
 function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
   return row.getIsGrouped() ? undefined : row.original
+}
+
+type GridTable<TData extends RowData> = {
+  getCoreRowModel: () => { rowsById: Record<string, Row<ShunyaFeatures, TData>> }
+  getPrePaginatedRowModel: () => { rowsById: Record<string, Row<ShunyaFeatures, TData>> }
+  getGroupedRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
+}
+
+/** A data row or a group row by id, or undefined. */
+function findRow<TData extends RowData>(dataGrid: GridTable<TData>, id: string) {
+  return dataGrid.getPrePaginatedRowModel().rowsById[id] ?? dataGrid.getCoreRowModel().rowsById[id]
+}
+
+/** Every group row open, as a map, so one of them can then close. */
+function allExpanded<TData extends RowData>(dataGrid: GridTable<TData>) {
+  const open: Record<string, boolean> = {}
+  for (const row of dataGrid.getGroupedRowModel().flatRows) if (row.getIsGrouped()) open[row.id] = true
+  return open
+}
+
+/** Grid work the api calls into. Set on each render. */
+type GridActions<TData extends RowData> = {
+  focusedPosition: () => CellPosition | null
+  focus: (cell: { rowId: string; colId: string }) => void
+  startEdit: (row: Row<ShunyaFeatures, TData>, colId: string, key: string | null) => void
+  stopEdit: (cancel: boolean, refocus: boolean) => void
+  undo: () => void
+  redo: () => void
+  copy: (params: ClipboardCopyParams | undefined, what: 'any' | 'rows' | 'cells') => void
+  cut: (source: 'clipboard' | 'api') => void
+  paste: (text: string, source: 'clipboard' | 'api') => void
 }
 
 function groupTotalPlace<TData extends RowData>(
@@ -412,15 +598,54 @@ export function ShunyaDataGrid<TData extends RowData>({
   theme = themePrakash,
   pagination = false,
   paginationPageSize = 10,
+  paginationAutoPageSize = false,
+  paginationPageSizeSelector = true,
+  suppressPaginationPanel = false,
+  sortingOrder = defaultSortingOrder,
+  groupDisplayType = 'singleColumn',
+  autoGroupColumnDef,
+  groupDefaultExpanded = 0,
+  isGroupOpenByDefault,
+  rowGroupPanelShow = 'onlyWhenGrouping',
+  groupRowRendererParams,
+  onRowGroupOpened,
   height,
   suppressRowVirtualization = false,
   quickFilter = false,
   quickFilterText,
+  quickFilterParser,
+  quickFilterMatcher,
+  includeHiddenColumnsInQuickFilter = false,
   columnPanel = false,
   cellSelection = false,
   contextMenuItems,
   clipboard,
+  copyHeadersToClipboard = false,
+  suppressCopyRowsToClipboard = false,
+  suppressClipboardPaste = false,
+  suppressCutToClipboard = false,
+  processCellForClipboard,
+  processHeaderForClipboard,
+  processCellFromClipboard,
+  processDataFromClipboard,
+  sendToClipboard,
+  onPasteStart,
+  onPasteEnd,
+  onCutStart,
+  onCutEnd,
   singleClickEdit = false,
+  suppressClickEdit = false,
+  editType,
+  readOnlyEdit = false,
+  onCellEditRequest,
+  undoRedoCellEditing = false,
+  undoRedoCellEditingLimit = 10,
+  enterNavigatesVerticallyAfterEdit = false,
+  onCellEditingStarted,
+  onCellEditingStopped,
+  onRowEditingStarted,
+  onRowEditingStopped,
+  onRowValueChanged,
   context,
   components,
   isFullWidthRow,
@@ -446,15 +671,29 @@ export function ShunyaDataGrid<TData extends RowData>({
   const selectCells = cellSelection === true || typeof cellSelection === 'object'
   const rangeCells = selectCells && (cellSelection === true || cellSelection.range !== false)
   const [menu, setMenu] = useState<OpenMenu<TData> | null>(null)
-  const [editing, setEditing] = useState<{ rowId: string; colId: string } | null>(null)
+  const [editing, setEditingState] = useState<EditSession | null>(null)
+  const editingRef = useRef<EditSession | null>(null)
+  function setEditing(next: EditSession | null) {
+    editingRef.current = next
+    setEditingState(next)
+  }
+  // The open editors' drafts, by column id.
+  const drafts = useRef<Record<string, unknown>>({})
+  const [focusCell, setFocusCellState] = useState<{ rowId: string; colId: string } | null>(null)
+  const focusRef = useRef(focusCell)
+  function setFocusCell(next: { rowId: string; colId: string } | null) {
+    focusRef.current = next
+    setFocusCellState(next)
+  }
+  const undoStack = useRef<CellChange[][]>([])
+  const redoStack = useRef<CellChange[][]>([])
+  // Bumped after the grid writes cells, so they draw again.
+  const [, setWriteTick] = useState(0)
   const [copied, setCopied] = useState<{ cells: ReadonlySet<string>; rows: ReadonlySet<string> } | null>(null)
   const flashTimer = useRef(0)
   // Joined into a string so new row data only rebuilds columns when a type changes.
   const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
   const commitRef = useRef<CellValueCommit<TData> | undefined>(undefined)
-  commitRef.current = (event) => {
-    onCellValueChanged?.({ type: 'cellValueChanged', ...event })
-  }
   const cellRuntime = useRef<CellRuntime<TData>>({ context })
   const [aggSet, setAggSet] = useState<Record<string, ColDef<TData>['aggFunc'] | null>>({})
   const prepared = useMemo(
@@ -472,14 +711,23 @@ export function ShunyaDataGrid<TData extends RowData>({
     [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions, aggFuncs, aggSet],
   )
   const checkboxes = rowSelection?.checkboxes === true
-  const selectionHandlers = useRef<SelectionHandlers<TData>>({ header: () => null, toggle: () => {} })
+  const selectionHandlers = useRef<SelectionHandlers<TData>>({
+    header: () => null,
+    toggle: () => {},
+    group: () => null,
+  })
+  // The grouped columns, mirrored from the grid so `multipleColumns` can build a column for each.
+  const [groupedIds, setGroupedIds] = useState(prepared.grouping)
+  const groupedKey = groupDisplayType === 'multipleColumns' ? groupedIds.join('\0') : ''
   const columns = useMemo(
     () => [
       ...(checkboxes ? [createSelectionColumn(selectionHandlers)] : []),
-      createAutoGroupColumn<TData>(),
+      ...(groupDisplayType === 'multipleColumns'
+        ? groupedIds.map((id) => createAutoGroupColumn<TData>(autoGroupColumnDef, id))
+        : [createAutoGroupColumn<TData>(autoGroupColumnDef)]),
       ...prepared.columns,
     ],
-    [prepared.columns, checkboxes],
+    [prepared.columns, checkboxes, groupDisplayType, groupedKey, autoGroupColumnDef],
   )
   const [openGroups, setOpenGroups] = useState(prepared.groupOpen)
   const openGroupsRef = useRef(openGroups)
@@ -487,10 +735,61 @@ export function ShunyaDataGrid<TData extends RowData>({
   // Set while the api is opening or closing column groups.
   const groupSource = useRef<'api' | null>(null)
 
+  const quickRef = useRef({ quickFilterParser, quickFilterMatcher, includeHiddenColumnsInQuickFilter, context })
+  quickRef.current = { quickFilterParser, quickFilterMatcher, includeHiddenColumnsInQuickFilter, context }
+  // Called once per column for each row. The row's answer is kept, so later columns reuse it.
+  const quickFilterFn = useMemo(() => {
+    let lastRow: unknown = null
+    let lastRun: unknown = null
+    let lastResult = false
+    const fn = (row: Row<ShunyaFeatures, TData>, _columnId: string, run: { parts: string[] }) => {
+      if (row === lastRow && run === lastRun) return lastResult
+      lastRow = row
+      lastRun = run
+      const { quickFilterMatcher: matcher, includeHiddenColumnsInQuickFilter: hidden } = quickRef.current
+      const current = row.table
+      const texts: string[] = []
+      for (const column of current.getAllFlatColumns()) {
+        if (column.columns.length > 0) continue
+        if (isInternalColumn(column.id) || !column.accessorFn || column.columnDef.enableGlobalFilter === false) continue
+        if (!hidden && !column.getIsVisible() && !column.getIsGrouped()) continue
+        const meta = columnMeta<TData>(column)
+        const value = row.getValue(column.id)
+        const own = meta?.colDef.getQuickFilterText
+        texts.push(
+          own
+            ? own({
+                value,
+                data: row.original,
+                node: toRowNode(row),
+                colDef: meta!.colDef,
+                column: { id: column.id, ...(meta!.colDef.field != null ? { field: meta!.colDef.field } : {}) },
+                api: cellRuntime.current.api,
+                context: quickRef.current.context,
+              })
+            : textOf(value),
+        )
+      }
+      const rowText = texts.join('\n').toLowerCase()
+      lastResult = matcher ? matcher(run.parts, rowText) : run.parts.every((part) => rowText.includes(part))
+      return lastResult
+    }
+    return Object.assign(fn, {
+      resolveFilterValue: (text: unknown) => {
+        const lower = String(text ?? '').toLowerCase()
+        const parser = quickRef.current.quickFilterParser
+        return { parts: parser ? parser(lower) : lower.split(/\s+/).filter(Boolean) }
+      },
+    })
+  }, [])
+
+  const autoPinned = autoGroupColumnDef?.pinned
   const dataGrid = useShunyaDataGrid(
     {
       columns,
       data: rowData,
+      globalFilterFn: quickFilterFn as never,
+      autoResetExpanded: false,
       getRowId: (row, index) =>
         getRowId ? getRowId({ data: row }) : defaultGetRowId(row, index),
       enableRowSelection: !rowSelection
@@ -510,9 +809,17 @@ export function ShunyaDataGrid<TData extends RowData>({
         },
         columnVisibility: {
           ...prepared.columnVisibility,
-          ...(prepared.grouping.length === 0 ? { [AUTO_GROUP_COLUMN_ID]: false } : {}),
+          ...(prepared.grouping.length === 0 || groupDisplayType !== 'singleColumn'
+            ? { [AUTO_GROUP_COLUMN_ID]: false }
+            : {}),
         },
-        columnPinning: pinningWith(prepared.columnPinning, checkboxes),
+        columnPinning: pinningWith(
+          {
+            start: [...(autoPinned === 'left' ? [AUTO_GROUP_COLUMN_ID] : []), ...prepared.columnPinning.start],
+            end: [...prepared.columnPinning.end, ...(autoPinned === 'right' ? [AUTO_GROUP_COLUMN_ID] : [])],
+          },
+          checkboxes,
+        ),
         grouping: prepared.grouping,
         sorting: prepared.sorting,
         ...(quickFilterText == null ? {} : { globalFilter: quickFilterText }),
@@ -581,17 +888,12 @@ export function ShunyaDataGrid<TData extends RowData>({
   const anchorRef = useRef<string | null>(null)
   const prevSelection = useRef<SelectionMap>({})
 
+  const actions = useRef<GridActions<TData>>(null!)
   const api = useMemo<ShunyaGridApi<TData>>(() => {
-    const toNode = (row: Row<ShunyaFeatures, TData>): RowNode<TData> => ({
-      id: row.id,
-      data: rowDataOf(row),
-      rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
-      isSelected: () => row.getIsSelected(),
-      setSelected: (selected) => {
+    const toNode = (row: Row<ShunyaFeatures, TData>): RowNode<TData> =>
+      toRowNode(row, () => {
         sourceRef.current = 'api'
-        row.toggleSelected(selected)
-      },
-    })
+      })
 
     const selectedRowList = () => tableRef.current.getSelectedRowModel().flatRows
     // Marked only when a group changes, so the effect that clears it always runs.
@@ -823,13 +1125,17 @@ export function ShunyaDataGrid<TData extends RowData>({
         )
       },
       getFilterModel: () =>
-        Object.fromEntries(tableRef.current.state.columnFilters.map(({ id, value }) => [id, value])),
+        Object.fromEntries(tableRef.current.state.columnFilters.map(({ id, value }) => [id, value])) as FilterModel,
       setFilterModel: (model) => {
-        const ids = new Set(tableRef.current.getAllLeafColumns().map((column) => column.id))
-        tableRef.current.setColumnFilters(
-          Object.entries(model ?? {})
-            .filter(([id, value]) => ids.has(id) && value != null)
-            .map(([id, value]) => ({ id, value })),
+        const current = tableRef.current
+        const ids = new Set(current.getAllLeafColumns().map((column) => column.id))
+        current.setColumnFilters(
+          Object.entries(model ?? {}).flatMap(([id, raw]) => {
+            if (!ids.has(id)) return []
+            const type = (current.getColumn(id)?.columnDef as { filterType?: FilterType } | undefined)?.filterType
+            const value = toFilterModel(type, raw)
+            return value == null ? [] : [{ id, value }]
+          }),
         )
       },
       paginationGetCurrentPage: () => tableRef.current.state.pagination.pageIndex,
@@ -847,10 +1153,67 @@ export function ShunyaDataGrid<TData extends RowData>({
       },
       paginationGoToFirstPage: () => tableRef.current.firstPage(),
       paginationGoToLastPage: () => tableRef.current.lastPage(),
+      paginationSetPageSize: (size) => {
+        if (size > 0) tableRef.current.setPageSize(Math.floor(size))
+      },
+      paginationGetRowCount: () => tableRef.current.getPrePaginatedRowModel().rows.length,
+      getDisplayedRowCount: () => tableRef.current.getRowsInDisplayOrder().length,
+      getDisplayedRowAtIndex: (index) => {
+        const row = tableRef.current.getRowsInDisplayOrder()[index]
+        return row ? toNode(row) : undefined
+      },
+      expandAll: () => tableRef.current.toggleAllRowsExpanded(true),
+      collapseAll: () => tableRef.current.toggleAllRowsExpanded(false),
+      setRowNodeExpanded: (node, expanded, expandParents = false) => {
+        const row = findRow(tableRef.current, node.id)
+        if (!row) return
+        const open: Record<string, boolean> = { [row.id]: expanded }
+        if (expandParents) for (const parent of row.getParentRows()) open[parent.id] = true
+        tableRef.current.setExpanded((old) => {
+          if (old === true && expanded) return old
+          const base = old === true ? allExpanded(tableRef.current) : old
+          return { ...base, ...open }
+        })
+      },
+      getFocusedCell: () => actions.current.focusedPosition(),
+      setFocusedCell: (rowIndex, colKey) => {
+        const row = tableRef.current.getRowsInDisplayOrder()[rowIndex]
+        if (row && tableRef.current.getColumn(colKey)) actions.current.focus({ rowId: row.id, colId: colKey })
+      },
+      startEditingCell: ({ rowIndex, colKey, key }) => {
+        const row = tableRef.current.getRowsInDisplayOrder()[rowIndex]
+        if (row) actions.current.startEdit(row, colKey, key ?? null)
+      },
+      stopEditing: (cancel = false) => actions.current.stopEdit(cancel, false),
+      getEditingCells: () => {
+        const session = editingRef.current
+        if (!session) return []
+        const row = findRow(tableRef.current, session.rowId)
+        const rowIndex = row ? row.getDisplayIndex() : -1
+        return session.colIds.map((colId) => ({ rowIndex, colId }))
+      },
+      undoCellEditing: () => actions.current.undo(),
+      redoCellEditing: () => actions.current.redo(),
+      getCurrentUndoSize: () => undoStack.current.length,
+      getCurrentRedoSize: () => redoStack.current.length,
+      copyToClipboard: (params) => actions.current.copy(params, 'any'),
+      copySelectedRowsToClipboard: (params) => actions.current.copy(params, 'rows'),
+      copySelectedRangeToClipboard: (params) => actions.current.copy(params, 'cells'),
+      cutToClipboard: () => actions.current.cut('api'),
+      pasteFromClipboard: () => {
+        const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+        if (!clipboard?.readText) return
+        void clipboard.readText().then((text) => actions.current.paste(text, 'api'), () => {})
+      },
     }
   }, [])
 
-  cellRuntime.current = { api, context, components, onRowDragEnd }
+  cellRuntime.current = {
+    api,
+    context,
+    components: components as Record<string, CellRenderer<TData>> | undefined,
+    onRowDragEnd,
+  }
   selectionHandlers.current = {
     header: () => {
       const options = rowSelectionRef.current
@@ -896,6 +1259,29 @@ export function ShunyaDataGrid<TData extends RowData>({
       sourceRef.current = 'checkboxSelected'
       anchorRef.current = result.anchorId
       current.setRowSelection(result.next)
+    },
+    group: (row) => {
+      const options = rowSelectionRef.current
+      const mode = options?.groupSelects
+      if (options?.mode !== 'multiRow' || !mode || mode === 'self') return null
+      const leaves = groupLeaves(tableRef.current, row, mode).filter((item) => item.getCanSelect())
+      const on = leaves.filter((item) => item.getIsSelected()).length
+      const checked = leaves.length > 0 && on === leaves.length
+      return {
+        checked,
+        mixed: on > 0 && !checked,
+        toggle: () => {
+          sourceRef.current = 'checkboxSelected'
+          tableRef.current.setRowSelection((old) => {
+            const next: SelectionMap = { ...old }
+            for (const item of leaves) {
+              if (checked) delete next[item.id]
+              else next[item.id] = true
+            }
+            return next
+          })
+        },
+      }
     },
   }
 
@@ -1029,16 +1415,9 @@ export function ShunyaDataGrid<TData extends RowData>({
         type: 'rowSelected',
         data: rowDataOf(row),
         rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
-        node: {
-          id: row.id,
-          data: rowDataOf(row),
-          rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
-          isSelected: () => row.getIsSelected(),
-          setSelected: (selected) => {
-            sourceRef.current = 'api'
-            row.toggleSelected(selected)
-          },
-        },
+        node: toRowNode(row, () => {
+          sourceRef.current = 'api'
+        }),
         source,
         api,
       })
@@ -1061,42 +1440,493 @@ export function ShunyaDataGrid<TData extends RowData>({
   const columnSeparator = clipboard?.columnSeparator ?? '\t'
   const rowSeparator = clipboard?.rowSeparator ?? '\n'
   const groupedHeaders = dataGrid.state.grouping.length > 0
+
+  function columnRef(id: string, def: ColDef<TData>) {
+    return { id, ...(def.field != null ? { field: def.field } : {}) }
+  }
+  function probeOf(row: Row<ShunyaFeatures, TData>, colId: string, def: ColDef<TData>): CellProbe<TData> {
+    return { value: row.getValue(colId), data: rowDataOf(row), node: toRowNode(row), colDef: def, api, context }
+  }
+  function canEditCell(row: Row<ShunyaFeatures, TData> | undefined, colId: string) {
+    if (!row || row.getIsGrouped()) return false
+    const column = tableRef.current.getColumn(colId)
+    const meta = column ? columnMeta<TData>(column) : undefined
+    return meta ? isEditable(meta.colDef, probeOf(row, colId, meta.colDef)) : false
+  }
+  /** An edited or pasted value as the column stores it: `valueParser`, or text read for the data type. */
+  function parseIncoming(row: Row<ShunyaFeatures, TData>, colId: string, raw: unknown) {
+    const column = tableRef.current.getColumn(colId)
+    const meta = column ? columnMeta<TData>(column) : undefined
+    if (!meta) return raw
+    const def = meta.colDef
+    if (def.valueParser) {
+      return def.valueParser({
+        oldValue: row.getValue(colId),
+        newValue: raw,
+        data: rowDataOf(row),
+        node: toRowNode(row),
+        colDef: def,
+        column: columnRef(colId, def),
+        api,
+        context,
+      })
+    }
+    return typeof raw === 'string' ? meta.parseText(raw, rowDataOf(row)) : raw
+  }
+
+  /** The one path that writes a cell. Returns true when the row changed. */
+  function writeCell(
+    row: Row<ShunyaFeatures, TData>,
+    colId: string,
+    newValue: unknown,
+    source: CellChangeSource,
+    batch?: CellChange[],
+  ) {
+    const data = rowDataOf(row)
+    const column = tableRef.current.getColumn(colId)
+    const meta = column ? columnMeta<TData>(column) : undefined
+    if (data === undefined || !meta) return false
+    const def = meta.colDef
+    const oldValue = row.getValue(colId)
+    if (Object.is(oldValue, newValue)) return false
+    const node = toRowNode(row)
+    const rowIndex = node.rowIndex ?? row.index
+    if (readOnlyEdit) {
+      onCellEditRequest?.({
+        type: 'cellEditRequest',
+        data,
+        node,
+        colId,
+        field: def.field,
+        rowIndex,
+        oldValue,
+        newValue,
+        source,
+        api,
+      })
+      return false
+    }
+    const result = applyCellWrite({ data, field: def.field, oldValue, newValue, colDef: def })
+    if (!result.changed) return false
+    forgetValues(row)
+    setWriteTick((tick) => tick + 1)
+    batch?.push({ rowId: row.id, colId, oldValue, newValue })
+    onCellValueChanged?.({
+      type: 'cellValueChanged',
+      data,
+      field: def.field,
+      colId,
+      oldValue,
+      newValue,
+      rowIndex,
+      node,
+      source,
+      api,
+    })
+    return true
+  }
+  function pushUndo(batch: CellChange[]) {
+    if (!undoRedoCellEditing || readOnlyEdit || batch.length === 0) return
+    undoStack.current.push(batch)
+    while (undoStack.current.length > Math.max(1, undoRedoCellEditingLimit)) undoStack.current.shift()
+    redoStack.current = []
+  }
+  function replay(from: { current: CellChange[][] }, to: { current: CellChange[][] }, undo: boolean) {
+    if (!undoRedoCellEditing || readOnlyEdit) return
+    if (editingRef.current) stopEdit(false, false)
+    const batch = from.current.pop()
+    if (!batch) return
+    const changes = undo ? [...batch].reverse() : batch
+    for (const change of changes) {
+      const row = findRow(tableRef.current, change.rowId)
+      if (row) writeCell(row, change.colId, undo ? change.oldValue : change.newValue, undo ? 'undo' : 'redo')
+    }
+    to.current.push(batch)
+  }
+  commitRef.current = ({ row, colId, newValue, source }) => {
+    const batch: CellChange[] = []
+    writeCell(row, colId, newValue, source, batch)
+    if (source !== 'api') pushUndo(batch)
+  }
+
+  /** The editor, its props, and whether it opens in a panel, for one cell. */
+  function editorFor(row: Row<ShunyaFeatures, TData>, colId: string) {
+    const column = tableRef.current.getColumn(colId)!
+    const meta = columnMeta<TData>(column)!
+    const def = meta.colDef
+    const probe = probeOf(row, colId, def)
+    const selected = def.cellEditorSelector?.(probe)
+    const editor = selected?.component ?? def.cellEditor ?? defaultEditor(meta.base)
+    const fromColumn = typeof def.cellEditorParams === 'function' ? def.cellEditorParams(probe) : def.cellEditorParams
+    return {
+      editor,
+      probe,
+      meta,
+      extra: { ...fromColumn, ...selected?.params },
+      popup: selected?.popup ?? def.cellEditorPopup ?? editor === 'largeText',
+      position: def.cellEditorPopupPosition ?? 'over',
+    }
+  }
+
+  function startEdit(row: Row<ShunyaFeatures, TData>, colId: string, key: string | null) {
+    if (editingRef.current) stopEdit(false, false)
+    if (!canEditCell(row, colId)) return
+    const full = editType === 'fullRow'
+    const colIds = full
+      ? tableRef.current
+          .getVisibleLeafColumns()
+          .map((column) => column.id)
+          .filter((id) => canEditCell(row, id))
+      : [colId]
+    drafts.current = {}
+    for (const id of colIds) {
+      const value = row.getValue(id)
+      const typed = id === colId ? typedStart(key) : null
+      const editor = editorFor(row, id).editor
+      const typeable = editor === 'text' || editor === 'largeText' || editor === 'number'
+      drafts.current[id] = typed != null && typeable ? typed : value
+    }
+    setEditing({ rowId: row.id, colId, colIds, startColId: colId, key })
+    setFocusCell({ rowId: row.id, colId })
+    const node = toRowNode(row)
+    const rowIndex = node.rowIndex ?? row.index
+    if (full) onRowEditingStarted?.({ type: 'rowEditingStarted', rowIndex, data: node.data, node, api })
+    for (const id of colIds) {
+      onCellEditingStarted?.({
+        type: 'cellEditingStarted',
+        rowIndex,
+        colId: id,
+        data: node.data,
+        node,
+        value: row.getValue(id),
+        api,
+      })
+    }
+  }
+
+  function stopEdit(cancel: boolean, refocus: boolean) {
+    const session = editingRef.current
+    if (!session) return
+    setEditing(null)
+    const row = findRow(tableRef.current, session.rowId)
+    const values = drafts.current
+    drafts.current = {}
+    if (refocus) rootRef.current?.focus({ preventScroll: true })
+    if (!row) return
+    const batch: CellChange[] = []
+    let rowChanged = false
+    for (const id of session.colIds) {
+      const oldValue = row.getValue(id)
+      let newValue = oldValue
+      let changed = false
+      if (!cancel && !Object.is(values[id], oldValue)) {
+        newValue = parseIncoming(row, id, values[id])
+        changed = writeCell(row, id, newValue, 'edit', batch)
+      }
+      rowChanged ||= changed
+      const node = toRowNode(row)
+      onCellEditingStopped?.({
+        type: 'cellEditingStopped',
+        rowIndex: node.rowIndex ?? row.index,
+        colId: id,
+        data: node.data,
+        node,
+        value: row.getValue(id),
+        oldValue,
+        newValue,
+        valueChanged: changed,
+        api,
+      })
+    }
+    pushUndo(batch)
+    if (session.colIds.length > 1 || editType === 'fullRow') {
+      const node = toRowNode(row)
+      const rowIndex = node.rowIndex ?? row.index
+      onRowEditingStopped?.({ type: 'rowEditingStopped', rowIndex, data: node.data, node, api })
+      if (rowChanged) onRowValueChanged?.({ type: 'rowValueChanged', rowIndex, data: node.data, node, api })
+    }
+  }
+
+  /** The data rows in display order, and the columns people can reach, left to right. */
+  function cellGrid() {
+    const rows = tableRef.current.getRowsInDisplayOrder().filter((row) => !row.getIsGrouped())
+    const columnIds = tableRef.current
+      .getVisibleLeafColumns()
+      .map((column) => column.id)
+      .filter((id) => !isInternalColumn(id))
+    return { rows, columnIds }
+  }
+  function nextEditableCell(rowId: string, colId: string, backwards: boolean) {
+    const { rows, columnIds } = cellGrid()
+    let r = rows.findIndex((row) => row.id === rowId)
+    let c = columnIds.indexOf(colId)
+    if (r < 0 || c < 0) return null
+    const step = backwards ? -1 : 1
+    for (;;) {
+      c += step
+      if (c < 0 || c >= columnIds.length) {
+        r += step
+        if (r < 0 || r >= rows.length) return null
+        c = backwards ? columnIds.length - 1 : 0
+      }
+      if (canEditCell(rows[r], columnIds[c]!)) return { row: rows[r]!, colId: columnIds[c]! }
+    }
+  }
+  function onEditorKey(event: ReactKeyboardEvent, colId: string) {
+    const session = editingRef.current
+    if (!session) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      stopEdit(true, true)
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      stopEdit(false, true)
+      if (!enterNavigatesVerticallyAfterEdit) return
+      const { rows } = cellGrid()
+      const below = rows[rows.findIndex((row) => row.id === session.rowId) + 1]
+      if (below) setFocusCell({ rowId: below.id, colId })
+      return
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      const next = nextEditableCell(session.rowId, colId, event.shiftKey)
+      if (!next) {
+        stopEdit(false, true)
+        return
+      }
+      if (session.colIds.length > 1 && next.row.id === session.rowId) {
+        setEditing({ ...session, colId: next.colId })
+        setFocusCell({ rowId: session.rowId, colId: next.colId })
+        return
+      }
+      stopEdit(false, false)
+      startEdit(next.row, next.colId, null)
+    }
+  }
+  // In a full-row edit, Tab moves the caret to the next open editor.
+  useEffect(() => {
+    if (!editing || editing.colIds.length < 2) return
+    const cell = rootRef.current?.querySelector(
+      `tr[data-row="${CSS.escape(editing.rowId)}"] td[data-col="${CSS.escape(editing.colId)}"]`,
+    )
+    const control = cell?.querySelector<HTMLElement>('[data-st-editor] input, [data-st-editor] textarea, [data-st-editor] select, [data-st-editor] button')
+    if (control && !control.contains(document.activeElement)) control.focus({ preventScroll: true })
+  }, [editing])
+
+  function focusedPosition(): CellPosition | null {
+    const cell = focusRef.current
+    const row = cell ? findRow(tableRef.current, cell.rowId) : undefined
+    if (!cell || !row) return null
+    return { rowIndex: row.getDisplayIndex(), colId: cell.colId }
+  }
+
+  function cellText(cell: CopyableCell) {
+    const value = cell.getValue()
+    const meta = columnMeta<TData>(cell.column)
+    const row = findRow(tableRef.current, cell.row.id)
+    if (!meta || !row) return displayOf(rootRef.current, cell)
+    if (processCellForClipboard) {
+      return processCellForClipboard({
+        value,
+        node: toRowNode(row),
+        column: columnRef(cell.column.id, meta.colDef),
+        colDef: meta.colDef,
+        api,
+        context,
+      })
+    }
+    return meta.format(value, rowDataOf(row))
+  }
+  function headerText(column: CopyableCell['column']) {
+    if (processHeaderForClipboard) {
+      const def = columnMeta<TData>(column)?.colDef
+      return processHeaderForClipboard({ column: def ? columnRef(column.id, def) : { id: column.id }, colDef: def })
+    }
+    return shownHeader(column, groupedHeaders) ?? column.id
+  }
+  function linesText(lines: CopyableCell[][], withHeaders: boolean) {
+    const kept = lines.map((line) => line.filter((cell) => cell.column.id !== SELECTION_COLUMN_ID))
+    const values = kept.map((line) => line.map(cellText))
+    if (withHeaders && kept[0]) values.unshift(kept[0].map((cell) => headerText(cell.column)))
+    return joinCells(values, columnSeparator, rowSeparator)
+  }
+  function writeClipboard(text: string) {
+    if (sendToClipboard) sendToClipboard({ data: text })
+    else copyText(text)
+  }
+  /** The selected cells, or else the focused cell, grouped into lines. */
+  function targetCells() {
+    const selected = selectCells ? selectedCells(dataGrid) : []
+    if (selected.length > 0) return selected
+    const focus = focusRef.current
+    return focus ? cellById(dataGrid, cellIdOf(focus)) : []
+  }
   function copyCells(clickedText: string, clickedId: string, withHeaders: boolean) {
     const selected = selectCells ? selectedCells(dataGrid) : []
     const cells = selected.length > 0 ? selected : cellById(dataGrid, clickedId)
     if (cells.length === 0) {
-      copyText(clickedText)
+      writeClipboard(clickedText)
       flash([clickedId], [])
       return
     }
-    copyText(gridText(cellLines(cells), rootRef.current, columnSeparator, rowSeparator, withHeaders, groupedHeaders))
+    writeClipboard(linesText(cellLines(cells), withHeaders))
     flash(cells.map((cell) => cell.id), [])
   }
   function copyRows(clickedText: string, clickedId: string, withHeaders: boolean) {
     const selected = rowSelection ? selectedDataRows(dataGrid) : []
     const rows = selected.length > 0 ? selected : rowById(dataGrid, clickedId)
     if (rows.length === 0) {
-      copyText(clickedText)
+      writeClipboard(clickedText)
       flash([], [clickedId])
       return
     }
-    const lines = rows.map((row) => row.getVisibleCells())
-    copyText(gridText(lines, rootRef.current, columnSeparator, rowSeparator, withHeaders, groupedHeaders))
+    writeClipboard(linesText(rows.map((row) => row.getVisibleCells()), withHeaders))
     flash([], rows.map((row) => row.id))
   }
+  /** Returns false when there was nothing to copy. */
+  function copy(params: ClipboardCopyParams | undefined, what: 'any' | 'rows' | 'cells') {
+    const withHeaders = params?.includeHeaders ?? copyHeadersToClipboard
+    const cells = selectCells ? selectedCells(dataGrid) : []
+    if (what !== 'rows' && cells.length > 0) {
+      copyCells('', '', withHeaders)
+      return true
+    }
+    const rows = rowSelection ? selectedDataRows(dataGrid) : []
+    if (what !== 'cells' && rows.length > 0 && (what === 'rows' || !suppressCopyRowsToClipboard)) {
+      copyRows('', '', withHeaders)
+      return true
+    }
+    const focus = focusRef.current
+    if (what === 'any' && focus) {
+      const found = cellById(dataGrid, cellIdOf(focus))
+      if (found.length === 0) return false
+      writeClipboard(linesText([found], withHeaders))
+      flash([found[0]!.id], [])
+      return true
+    }
+    return false
+  }
+  /** Empties the editable cells among `cells`. */
+  function clearCells(cells: CopyableCell[], source: 'cut' | 'delete') {
+    const batch: CellChange[] = []
+    for (const cell of cells) {
+      const row = findRow(tableRef.current, cell.row.id)
+      if (!canEditCell(row, cell.column.id)) continue
+      writeCell(row!, cell.column.id, parseIncoming(row!, cell.column.id, ''), source, batch)
+    }
+    pushUndo(batch)
+  }
+  function cut(source: 'clipboard' | 'api') {
+    if (suppressCutToClipboard || editingRef.current) return false
+    const cells = targetCells()
+    if (cells.length === 0) return false
+    onCutStart?.({ type: 'cutStart', source, api })
+    writeClipboard(linesText(cellLines(cells), false))
+    clearCells(cells, 'cut')
+    onCutEnd?.({ type: 'cutEnd', source, api })
+    return true
+  }
+  /** Pastes from the top-left selected cell, or the focused cell. One copied value fills every selected cell. */
+  function paste(text: string, source: 'clipboard' | 'api') {
+    if (suppressClipboardPaste || editingRef.current) return false
+    let data: string[][] | null = splitCells(text, columnSeparator, rowSeparator)
+    if (processDataFromClipboard) data = processDataFromClipboard({ data })
+    if (!data || data.length === 0) return false
+    const selected = selectCells ? selectedCells(dataGrid) : []
+    const { rows, columnIds } = cellGrid()
+    const rowAt = new Map(rows.map((row, index) => [row.id, index]))
+    const targets: { row: Row<ShunyaFeatures, TData>; colId: string; text: string }[] = []
+    if (selected.length > 1 && data.length === 1 && data[0]!.length === 1) {
+      for (const cell of selected) {
+        const index = rowAt.get(cell.row.id)
+        if (index != null) targets.push({ row: rows[index]!, colId: cell.column.id, text: data[0]![0]! })
+      }
+    } else {
+      const anchor = selected[0] ? { rowId: selected[0].row.id, colId: selected[0].column.id } : focusRef.current
+      const r = anchor ? rowAt.get(anchor.rowId) : undefined
+      const c = anchor ? columnIds.indexOf(anchor.colId) : -1
+      if (r == null || c < 0) return false
+      data.forEach((line, i) => {
+        const row = rows[r + i]
+        if (!row) return
+        line.forEach((value, j) => {
+          const colId = columnIds[c + j]
+          if (colId) targets.push({ row, colId, text: value })
+        })
+      })
+    }
+    onPasteStart?.({ type: 'pasteStart', source, api })
+    const batch: CellChange[] = []
+    for (const target of targets) {
+      if (!canEditCell(target.row, target.colId)) continue
+      const meta = columnMeta<TData>(tableRef.current.getColumn(target.colId)!)!
+      const raw = processCellFromClipboard
+        ? processCellFromClipboard({
+            value: target.text,
+            node: toRowNode(target.row),
+            column: columnRef(target.colId, meta.colDef),
+            colDef: meta.colDef,
+            api,
+            context,
+          })
+        : target.text
+      writeCell(target.row, target.colId, parseIncoming(target.row, target.colId, raw), 'paste', batch)
+    }
+    pushUndo(batch)
+    flash(batch.map((change) => `${change.rowId}_${change.colId}`), [])
+    onPasteEnd?.({ type: 'pasteEnd', source, api })
+    return true
+  }
+
+  actions.current = {
+    focusedPosition,
+    focus: (cell) => setFocusCell(cell),
+    startEdit,
+    stopEdit,
+    undo: () => replay(undoStack, redoStack, true),
+    redo: () => replay(redoStack, undoStack, false),
+    copy: (params, what) => {
+      copy(params, what)
+    },
+    cut: (source) => {
+      cut(source)
+    },
+    paste: (text, source) => {
+      paste(text, source)
+    },
+  }
+
   function onRootKeyDown(event: ReactKeyboardEvent) {
-    if (event.key !== 'c' || !(event.metaKey || event.ctrlKey)) return
-    const target = event.target
-    if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return
-    if (selectCells && dataGrid.getSelectedCellCount() > 0) {
-      event.preventDefault()
-      copyCells('', '', false)
+    if (editingRef.current || pressedInsideControl(event.target)) return
+    if (event.metaKey || event.ctrlKey) {
+      const key = event.key.toLowerCase()
+      if (key === 'c' && copy({ includeHeaders: copyHeadersToClipboard }, 'any')) event.preventDefault()
+      else if (key === 'x' && cut('clipboard')) event.preventDefault()
+      else if ((key === 'z' || key === 'y') && undoRedoCellEditing && !readOnlyEdit) {
+        event.preventDefault()
+        if (key === 'y' || event.shiftKey) replay(redoStack, undoStack, false)
+        else replay(undoStack, redoStack, true)
+      }
       return
     }
-    if (!rowSelection) return
-    if (selectedDataRows(dataGrid).length === 0) return
-    event.preventDefault()
-    copyRows('', '', false)
+    const focus = focusRef.current
+    const row = focus ? findRow(tableRef.current, focus.rowId) : undefined
+    if (!focus || !row) return
+    if (event.key === 'Delete') {
+      event.preventDefault()
+      clearCells(targetCells(), 'delete')
+      return
+    }
+    if (!canEditCell(row, focus.colId)) return
+    if (event.key === 'Enter' || event.key === 'F2') {
+      event.preventDefault()
+      startEdit(row, focus.colId, null)
+    } else if (event.key === 'Backspace' || isTypingKey(event)) {
+      event.preventDefault()
+      startEdit(row, focus.colId, event.key)
+    }
   }
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
@@ -1167,14 +1997,74 @@ export function ShunyaDataGrid<TData extends RowData>({
 
   const groupingKey = dataGrid.state.grouping.join('\0')
   useEffect(() => {
-    const show = dataGrid.state.grouping.length > 0
-    const visible = dataGrid.getColumn(AUTO_GROUP_COLUMN_ID)?.getIsVisible() ?? false
-    if (visible === show) return
+    setGroupedIds((old) => (old.join('\0') === groupingKey ? old : dataGrid.state.grouping))
+    const show = dataGrid.state.grouping.length > 0 && groupDisplayType === 'singleColumn'
+    const column = dataGrid.getColumn(AUTO_GROUP_COLUMN_ID)
+    if (!column || column.getIsVisible() === show) return
     // enableHiding is false, so toggleVisibility ignores this column.
     dataGrid.setColumnVisibility((old) => ({ ...old, [AUTO_GROUP_COLUMN_ID]: show }))
-  }, [groupingKey, dataGrid])
+  }, [groupingKey, dataGrid, groupDisplayType])
+  useEffect(() => {
+    if (groupDisplayType !== 'multipleColumns' || !autoPinned) return
+    const ids = groupedIds.map((id) => `${AUTO_GROUP_COLUMN_ID}:${id}`)
+    dataGrid.setColumnPinning((old) => {
+      const start = old.start.filter((id) => !isAutoGroupColumn(id))
+      const end = old.end.filter((id) => !isAutoGroupColumn(id))
+      return autoPinned === 'left' ? { start: [...ids, ...start], end } : { start, end: [...end, ...ids] }
+    })
+  }, [groupedKey, groupDisplayType, autoPinned, dataGrid])
+
+  // Group rows open by `isGroupOpenByDefault` or `groupDefaultExpanded` the first time they appear.
+  const seenGroups = useRef(new Set<string>())
+  const defaultOpening = useRef(false)
+  const groupedModel = dataGrid.getGroupedRowModel()
+  useEffect(() => {
+    const open: Record<string, boolean> = {}
+    for (const row of groupedModel.flatRows) {
+      if (!row.getIsGrouped() || seenGroups.current.has(row.id)) continue
+      seenGroups.current.add(row.id)
+      const opens = isGroupOpenByDefault
+        ? isGroupOpenByDefault({ key: row.groupingValue, level: row.depth, field: row.groupingColumnId, rowNode: toRowNode(row) })
+        : groupDefaultExpanded === -1 || row.depth < groupDefaultExpanded
+      if (opens) open[row.id] = true
+    }
+    if (Object.keys(open).length === 0) return
+    defaultOpening.current = true
+    dataGrid.setExpanded((old) => (old === true ? old : { ...old, ...open }))
+  }, [groupedModel, groupDefaultExpanded, isGroupOpenByDefault, dataGrid])
+
+  const expanded = dataGrid.state.expanded
+  const lastExpanded = useRef(expanded)
+  useEffect(() => {
+    const prev = lastExpanded.current
+    lastExpanded.current = expanded
+    if (defaultOpening.current) {
+      defaultOpening.current = false
+      return
+    }
+    if (!onRowGroupOpened || prev === expanded) return
+    const isOpen = (state: typeof expanded, id: string) => state === true || state[id] === true
+    for (const row of tableRef.current.getGroupedRowModel().flatRows) {
+      if (!row.getIsGrouped()) continue
+      const now = isOpen(expanded, row.id)
+      if (now !== isOpen(prev, row.id)) {
+        onRowGroupOpened({ type: 'rowGroupOpened', node: toRowNode(row), expanded: now, api })
+      }
+    }
+  }, [expanded, onRowGroupOpened, api])
 
   const { pageIndex, pageSize } = dataGrid.state.pagination
+  const showPagePanel = pagination && !suppressPaginationPanel
+  const pageSizes =
+    paginationPageSizeSelector === false || (pagination && paginationAutoPageSize && height != null)
+      ? []
+      : [
+          ...new Set([
+            ...(Array.isArray(paginationPageSizeSelector) ? paginationPageSizeSelector : [20, 50, 100]),
+            paginationPageSize,
+            pageSize,
+          ]),
+        ].sort((a, b) => a - b)
   // A height grid holds every row. The DOM only draws the ones in view.
   const virtual = height != null && !pagination && !suppressRowVirtualization
   useEffect(() => {
@@ -1193,12 +2083,70 @@ export function ShunyaDataGrid<TData extends RowData>({
     overscan: 8,
     scrollMargin: topCount * rowPx,
   })
+  const autoPages = pagination && paginationAutoPageSize && height != null
   useLayoutEffect(() => {
     const root = rootRef.current
-    if (!virtual || !root) return
+    if (!(virtual || autoPages) || !root) return
     const next = parseFloat(getComputedStyle(root).getPropertyValue('--_st-row-height'))
     if (next > 0) setRowPx((old) => (old === next ? old : next))
-  }, [virtual, theme])
+  }, [virtual, autoPages, theme])
+  useLayoutEffect(() => {
+    const viewport = scrollRef.current
+    if (!autoPages || !viewport) return
+    const fit = () => {
+      const size = Math.max(1, Math.floor(viewport.clientHeight / rowPx))
+      if (tableRef.current.state.pagination.pageSize !== size) tableRef.current.setPageSize(size)
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [autoPages, rowPx])
+
+  /** The columns a header click sorts. A group column sorts the columns it groups by. */
+  function sortTargets(columnId: string) {
+    if (!isAutoGroupColumn(columnId)) return [columnId]
+    const level = autoGroupLevelColumn(columnId)
+    return level ? [level] : dataGrid.state.grouping
+  }
+  function canSortHeader(column: Column<ShunyaFeatures, TData>) {
+    if (!isAutoGroupColumn(column.id)) return column.getCanSort()
+    return autoGroupColumnDef?.sortable !== false && sortTargets(column.id).length > 0
+  }
+  function sortShown(columnId: string): SortDirection {
+    const first = sortTargets(columnId)[0]
+    const item = dataGrid.state.sorting.find((sort) => sort.id === first)
+    return item ? (item.desc ? 'desc' : 'asc') : null
+  }
+  function cycleSort(column: Column<ShunyaFeatures, TData>, multi: boolean) {
+    if (!canSortHeader(column)) return
+    const own = isAutoGroupColumn(column.id) ? autoGroupColumnDef?.sortingOrder : columnMeta<TData>(column)?.colDef.sortingOrder
+    const next = nextSort(own ?? sortingOrder, sortShown(column.id))
+    const ids = sortTargets(column.id)
+    dataGrid.setSorting((old) => {
+      const rest = multi ? old : []
+      if (next == null) return rest.filter((item) => !ids.includes(item.id))
+      const items = ids.map((id) => ({ id, desc: next === 'desc' }))
+      if (!rest.some((item) => ids.includes(item.id))) return [...rest, ...items]
+      return rest.map((item) => items.find((own) => own.id === item.id) ?? item)
+    })
+  }
+
+  // Header and chip drags into the group panel.
+  const showGroupPanel =
+    rowGroupPanelShow === 'always' || (rowGroupPanelShow === 'onlyWhenGrouping' && dataGrid.state.grouping.length > 0)
+  const dragKind = 'application/x-st-column'
+  function dropOnPanel(event: ReactDragEvent, beforeId: string | null) {
+    const id = event.dataTransfer.getData(dragKind)
+    const column = id ? dataGrid.getColumn(id) : undefined
+    if (!column || !column.getCanGroup()) return
+    event.preventDefault()
+    event.stopPropagation()
+    const rest = dataGrid.state.grouping.filter((item) => item !== id)
+    const at = beforeId ? rest.indexOf(beforeId) : -1
+    dataGrid.setGrouping(at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)])
+  }
 
   function moveColumn(columnId: string, direction: -1 | 1) {
     const visible = dataGrid.getVisibleLeafColumns().map((column) => column.id)
@@ -1337,28 +2285,68 @@ export function ShunyaDataGrid<TData extends RowData>({
       ref={rootRef}
       tabIndex={-1}
       onKeyDown={onRootKeyDown}
+      onPaste={(event) => {
+        if (editingRef.current || pressedInsideControl(event.target)) return
+        const text = event.clipboardData.getData('text/plain')
+        if (text && paste(text, 'clipboard')) event.preventDefault()
+      }}
+      onBlur={(event) => {
+        if (!editingRef.current) return
+        const next = event.relatedTarget
+        if (next instanceof Element && next.closest('[data-st-editor]') && rootRef.current?.contains(next)) return
+        stopEdit(false, false)
+      }}
       className={`st-root${height != null ? ' st-fixed' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
-      {quickFilter || columnPanel || dataGrid.state.grouping.length > 0 ? (
+      {quickFilter || columnPanel || showGroupPanel ? (
         <div className="st-bar">
           {quickFilter ? <GlobalFilter dataGrid={dataGrid} /> : null}
           {columnPanel ? <ColumnVisibility dataGrid={dataGrid} /> : null}
-          {dataGrid.state.grouping.map((id) => {
-            const column = dataGrid.getColumn(id)
-            const header = column?.columnDef.header
-            const label = typeof header === 'string' ? header : id
-            return (
-              <button
-                key={id}
-                type="button"
-                className="st-button"
-                onClick={() => column?.toggleGrouping()}
-              >
-                {label} ×
-              </button>
-            )
-          })}
+          {showGroupPanel ? (
+            <div
+              className="st-group-panel"
+              aria-label="Row groups"
+              onDragOver={(event) => {
+                if (event.dataTransfer.types.includes(dragKind)) event.preventDefault()
+              }}
+              onDrop={(event) => dropOnPanel(event, null)}
+            >
+              {dataGrid.state.grouping.length === 0 ? (
+                <span className="st-group-panel-hint">Drag a column here to group by it</span>
+              ) : null}
+              {dataGrid.state.grouping.map((id) => {
+                const column = dataGrid.getColumn(id)
+                const header = column?.columnDef.header
+                const label = typeof header === 'string' ? header : id
+                return (
+                  <span
+                    key={id}
+                    className="st-group-chip"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(dragKind, id)
+                      event.dataTransfer.effectAllowed = 'move'
+                    }}
+                    onDragOver={(event) => {
+                      if (event.dataTransfer.types.includes(dragKind)) event.preventDefault()
+                    }}
+                    onDrop={(event) => dropOnPanel(event, id)}
+                  >
+                    {label}
+                    <button
+                      type="button"
+                      className="st-group-chip-remove"
+                      aria-label={`Ungroup ${label}`}
+                      onClick={() => column?.toggleGrouping()}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="st-head" ref={headRef}>
@@ -1369,8 +2357,9 @@ export function ShunyaDataGrid<TData extends RowData>({
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   if (header.rowSpan === 0) return null
-                  const canSort = header.column.getCanSort()
-                  const sorted = header.column.getIsSorted()
+                  const canSort = canSortHeader(header.column)
+                  const sorted = sortShown(header.column.id) ?? false
+                  const draggable = showGroupPanel && header.column.getCanGroup() && !header.column.getIsGrouped()
                   const pinned = header.column.getIsPinned()
                   const group = header.column.columns.length > 0
                   const expandable = prepared.expandableGroups.includes(header.column.id)
@@ -1427,8 +2416,17 @@ export function ShunyaDataGrid<TData extends RowData>({
                         <>
                           <div className="st-header-top">
                             <div
-                              onClick={header.column.getToggleSortingHandler()}
+                              onClick={(event) => cycleSort(header.column, event.shiftKey)}
                               className={canSort ? 'st-sort st-sort-active' : 'st-sort'}
+                              draggable={draggable || undefined}
+                              onDragStart={
+                                draggable
+                                  ? (event) => {
+                                      event.dataTransfer.setData(dragKind, header.column.id)
+                                      event.dataTransfer.effectAllowed = 'move'
+                                    }
+                                  : undefined
+                              }
                             >
                               {shownHeader(header.column, dataGrid.state.grouping.length > 0) ?? (
                                 <dataGrid.FlexRender header={header} />
@@ -1524,8 +2522,11 @@ export function ShunyaDataGrid<TData extends RowData>({
                 const wideData = rowDataOf(row)
                 const wide = !row.getIsGrouped() && isFullWidthRow?.({ data: wideData }) === true
                 const wideRender =
-                  typeof fullWidthCellRenderer === 'string' ? components?.[fullWidthCellRenderer] : fullWidthCellRenderer
+                  typeof fullWidthCellRenderer === 'string'
+                    ? (components?.[fullWidthCellRenderer] as CellRenderer<TData> | undefined)
+                    : fullWidthCellRenderer
                 const wideIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
+                const groupRowWide = groupDisplayType === 'groupRows' && row.getIsGrouped()
                 return (
                   <tr
                     key={item.key}
@@ -1577,13 +2578,7 @@ export function ShunyaDataGrid<TData extends RowData>({
                               value: undefined,
                               valueFormatted: null,
                               data: wideData,
-                              node: {
-                                id: row.id,
-                                data: wideData,
-                                rowIndex: wideIndex,
-                                isSelected: () => row.getIsSelected(),
-                                setSelected: (selected) => row.toggleSelected(selected),
-                              },
+                              node: toRowNode(row),
                               colDef: {} as ColDef<TData>,
                               api,
                               context,
@@ -1607,7 +2602,10 @@ export function ShunyaDataGrid<TData extends RowData>({
                                   colId: 'full-width',
                                   oldValue: result.oldValue,
                                   newValue: next,
-                                  rowIndex: row.index,
+                                  rowIndex: wideIndex,
+                                  node: toRowNode(row),
+                                  source: 'api',
+                                  api,
                                 })
                               },
                               formatValue: (next) => (next == null ? '' : String(next)),
@@ -1615,52 +2613,55 @@ export function ShunyaDataGrid<TData extends RowData>({
                           />
                         ) : null}
                       </td>
+                    ) : groupRowWide ? (
+                      <td colSpan={visibleCells.length || 1} className="st-td st-full-width st-group-row-cell">
+                        <GroupCell
+                          row={row}
+                          dataGrid={dataGrid}
+                          suppressCount={groupRowRendererParams?.suppressCount === true}
+                        />
+                      </td>
                     ) : visibleCells.map((cell) => {
                       const columnPinned = cell.column.getIsPinned()
-                      const editInfo = columnEdit<TData>(cell.column)
-                      const canEdit = editInfo.editable === true && !row.getIsGrouped()
-                      const editingThis = editing?.rowId === row.id && editing.colId === cell.column.id
-                      const opensOnClick = editInfo.singleClickEdit ?? singleClickEdit
+                      const colId = cell.column.id
+                      const meta = columnMeta<TData>(cell.column)
+                      const canEdit = canEditCell(row, colId)
+                      const editingThis = editing?.rowId === row.id && editing.colIds.includes(colId)
+                      const focused = focusCell?.rowId === row.id && focusCell.colId === colId
+                      const opensOnClick = meta?.colDef.singleClickEdit ?? singleClickEdit
+                      const showGroup = meta?.colDef.showRowGroup
+                      const groupHere =
+                        groupDisplayType === 'custom' &&
+                        row.getIsGrouped() &&
+                        showGroup != null &&
+                        showGroup !== false &&
+                        (showGroup === true || showGroup === row.groupingColumnId)
                       const hideAgg =
                         !groupSuppressBlankHeader &&
                         row.getIsGrouped() &&
                         groupTotalPlace(row, groupTotalRow) != null &&
-                        cell.column.id !== AUTO_GROUP_COLUMN_ID
-                      function keepEdit(next: unknown) {
-                        const data = rowDataOf(row)
-                        const oldValue = cell.getValue()
-                        if (!Object.is(oldValue, next) && data && editInfo.field) {
-                          ;(data as Record<string, unknown>)[editInfo.field] = next
-                        }
-                        setEditing(null)
-                        if (Object.is(oldValue, next)) return
-                        onCellValueChanged?.({
-                          type: 'cellValueChanged',
-                          data,
-                          field: editInfo.field,
-                          colId: cell.column.id,
-                          oldValue,
-                          newValue: next,
-                          rowIndex: row.index,
-                        })
-                      }
-                      function pressedControl(target: EventTarget | null) {
-                        return target instanceof Element && Boolean(target.closest('input, textarea, button, select, a'))
-                      }
+                        !isAutoGroupColumn(colId) &&
+                        !groupHere
                       const rowData = rowDataOf(row)
                       function blocksMouse() {
                         return suppressesMouse(cell.column, cell.getValue(), rowData)
+                      }
+                      function pressedControl(target: EventTarget | null) {
+                        return target instanceof Element && Boolean(target.closest('input, textarea, button, select, a'))
                       }
                       return (
                         <td
                           key={cell.id}
                           data-cell={cell.id}
+                          data-col={colId}
                           onMouseDown={(event) => {
                             if (event.button !== 0) return
                             if (blocksMouse()) return
-                            const target = event.target
-                            if (target instanceof Element && target.closest('input, textarea, button, select, a')) return
-                            rootRef.current?.focus({ preventScroll: true })
+                            if (pressedControl(event.target)) return
+                            if (!editingThis) {
+                              rootRef.current?.focus({ preventScroll: true })
+                              setFocusCell({ rowId: row.id, colId })
+                            }
                             if (!(selectCells && cell.getCanSelect())) return
                             cellGesture.current = 1
                             cell.getSelectionStartHandler()(event)
@@ -1685,14 +2686,14 @@ export function ShunyaDataGrid<TData extends RowData>({
                               : undefined
                           }
                           onClick={(event) => {
-                            if (blocksMouse()) return
+                            if (blocksMouse() || suppressClickEdit || editingThis) return
                             if (!canEdit || !opensOnClick || pressedControl(event.target)) return
-                            setEditing({ rowId: row.id, colId: cell.column.id })
+                            startEdit(row, colId, null)
                           }}
                           onDoubleClick={(event) => {
-                            if (blocksMouse()) return
+                            if (blocksMouse() || suppressClickEdit || editingThis) return
                             if (!canEdit || opensOnClick || pressedControl(event.target)) return
-                            setEditing({ rowId: row.id, colId: cell.column.id })
+                            startEdit(row, colId, null)
                           }}
                           onContextMenu={(event) => {
                             event.preventDefault()
@@ -1732,6 +2733,8 @@ export function ShunyaDataGrid<TData extends RowData>({
                             selectCells && cell.getIsSelected() ? 'st-cell-selected' : '',
                             copied?.cells.has(cell.id) ? 'st-copied' : '',
                             canEdit ? 'st-editable' : '',
+                            focused ? 'st-cell-focus' : '',
+                            editingThis ? 'st-cell-editing' : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -1744,23 +2747,43 @@ export function ShunyaDataGrid<TData extends RowData>({
                                 : null),
                           }}
                         >
-                          {hideAgg ? null : editingThis ? (
-                            editInfo.cellEditor ? (
-                              <CustomCellEditor
-                                editor={editInfo.cellEditor}
-                                value={cell.getValue()}
-                                data={rowDataOf(row)}
-                                onCommit={keepEdit}
-                                onCancel={() => setEditing(null)}
-                              />
-                            ) : (
-                              <TextCellEditor
-                                value={cell.getValue()}
-                                number={editInfo.number === true}
-                                onCommit={keepEdit}
-                                onCancel={() => setEditing(null)}
-                              />
-                            )
+                          {hideAgg ? null : editingThis && editing ? (
+                            (() => {
+                              const setup = editorFor(row, colId)
+                              const def = setup.meta.colDef
+                              return (
+                                <CellEditorHost
+                                  key={`${editing.rowId}:${colId}`}
+                                  component={editorComponent(setup.editor, components)}
+                                  initial={drafts.current[colId]}
+                                  popup={setup.popup}
+                                  position={setup.position}
+                                  onDraft={(value) => {
+                                    drafts.current[colId] = value
+                                  }}
+                                  onKey={(event) => onEditorKey(event, colId)}
+                                  params={{
+                                    ...setup.extra,
+                                    ...setup.probe,
+                                    column: columnRef(colId, def),
+                                    eventKey: editing.startColId === colId ? editing.key : null,
+                                    cellStartedEdit: editing.colId === colId,
+                                    stopEditing: (cancel?: boolean) => stopEdit(cancel === true, true),
+                                    parseValue: (text: string) => parseIncoming(row, colId, text),
+                                    formatValue: (value: unknown) => setup.meta.format(value, rowData),
+                                  }}
+                                />
+                              )
+                            })()
+                          ) : groupHere ? (
+                            <GroupCell
+                              row={row}
+                              dataGrid={dataGrid}
+                              levelColumnId={typeof showGroup === 'string' ? showGroup : undefined}
+                              suppressCount={
+                                (meta?.colDef.cellRendererParams as { suppressCount?: boolean } | undefined)?.suppressCount === true
+                              }
+                            />
                           ) : (
                             <dataGrid.FlexRender cell={cell} />
                           )}
@@ -1775,9 +2798,9 @@ export function ShunyaDataGrid<TData extends RowData>({
       </div>
       {showGrand && grandPinned && !grandTop ? grandRow(false) : null}
 
-      {pagination || selectCells ? (
+      {showPagePanel || selectCells ? (
         <div className="st-footer">
-          {pagination ? (
+          {showPagePanel ? (
             <>
               <button
                 type="button"
@@ -1798,19 +2821,21 @@ export function ShunyaDataGrid<TData extends RowData>({
               >
                 Next
               </button>
-              <label className="st-page-size">
-                Rows per page
-                <select
-                  value={pageSize}
-                  onChange={(event) => dataGrid.setPageSize(Number(event.target.value))}
-                >
-                  {[2, 5, 10].map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {pageSizes.length > 0 ? (
+                <label className="st-page-size">
+                  Rows per page
+                  <select
+                    value={pageSize}
+                    onChange={(event) => dataGrid.setPageSize(Number(event.target.value))}
+                  >
+                    {pageSizes.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </>
           ) : null}
           {selectCells ? <span>{dataGrid.getSelectedCellCount()} cells selected</span> : null}
@@ -1845,12 +2870,6 @@ type OpenMenu<TData extends RowData> = {
   cell: CellContext<TData>
   cellText: string
   rowText: string
-}
-
-function textOf(value: unknown) {
-  if (value == null) return ''
-  if (value instanceof Date) return value.toISOString().slice(0, 10)
-  return String(value)
 }
 
 function shownText(el: HTMLElement, value: unknown) {
@@ -1931,23 +2950,6 @@ function cellLines(cells: CopyableCell[]) {
     lines[lines.length - 1]!.push(cell)
   }
   return lines
-}
-
-function gridText(
-  lines: CopyableCell[][],
-  root: HTMLElement | null,
-  columnSeparator: string,
-  rowSeparator: string,
-  withHeaders: boolean,
-  grouped: boolean,
-) {
-  lines = lines.map((line) => line.filter((cell) => cell.column.id !== SELECTION_COLUMN_ID))
-  const values = lines.map((line) => line.map((cell) => displayOf(root, cell)))
-  // shortcut: a value that contains the separator is not quoted. Quote it when a paste target needs real CSV.
-  if (withHeaders && lines[0]) {
-    values.unshift(lines[0].map((cell) => shownHeader(cell.column, grouped) ?? cell.column.id))
-  }
-  return values.map((line) => line.join(columnSeparator)).join(rowSeparator)
 }
 
 // shortcut: clipboard.writeText needs a secure context. Add a fallback when http pages have to copy.
@@ -2038,6 +3040,19 @@ function CellContextMenu<TData extends RowData>({
   )
 }
 
+/** The data rows a group row's checkbox selects. `descendants` includes rows the filters hide. */
+function groupLeaves<TData extends RowData>(
+  dataGrid: { getCoreRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] } },
+  row: Row<ShunyaFeatures, TData>,
+  mode: 'descendants' | 'filteredDescendants',
+) {
+  if (mode === 'filteredDescendants') return row.getLeafRows().filter((item) => !item.getIsGrouped())
+  const path = [...row.getParentRows(), row].filter((item) => item.groupingColumnId)
+  return dataGrid
+    .getCoreRowModel()
+    .flatRows.filter((item) => path.every((group) => Object.is(item.getGroupingValue(group.groupingColumnId!), group.groupingValue)))
+}
+
 function rowsForMode<TData extends RowData>(
   dataGrid: {
     getRowModel: () => { rows: Row<ShunyaFeatures, TData>[] }
@@ -2049,95 +3064,4 @@ function rowsForMode<TData extends RowData>(
   if (mode === 'currentPage') return dataGrid.getRowModel().rows
   if (mode === 'filtered') return dataGrid.getFilteredRowModel().flatRows
   return dataGrid.getCoreRowModel().flatRows
-}
-
-function TextCellEditor({
-  value,
-  number,
-  onCommit,
-  onCancel,
-}: {
-  value: unknown
-  number: boolean
-  onCommit: (value: unknown) => void
-  onCancel: () => void
-}) {
-  const cancel = useRef(false)
-  return (
-    <input
-      className="st-edit"
-      type={number ? 'number' : 'text'}
-      aria-label="Edit cell"
-      autoFocus
-      defaultValue={value == null ? '' : String(value)}
-      onMouseDown={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-      onDoubleClick={(event) => event.stopPropagation()}
-      onBlur={(event) => {
-        if (cancel.current) return
-        onCommit(number ? readNumber(event.target.value) : event.target.value)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          cancel.current = true
-          onCancel()
-          return
-        }
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          event.currentTarget.blur()
-        }
-      }}
-    />
-  )
-}
-
-function CustomCellEditor<TData>({
-  editor,
-  value,
-  data,
-  onCommit,
-  onCancel,
-}: {
-  editor: (params: CellEditorParams<TData>) => ReactNode
-  value: unknown
-  data: TData | undefined
-  onCommit: (value: unknown) => void
-  onCancel: () => void
-}) {
-  const draft = useRef(value)
-  const cancel = useRef(false)
-  const [, setDraft] = useState(value)
-  return (
-    <div
-      className="st-editor"
-      onMouseDown={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-      onDoubleClick={(event) => event.stopPropagation()}
-      onBlur={(event) => {
-        if (cancel.current) return
-        if (event.currentTarget.contains(event.relatedTarget as Node)) return
-        // shortcut: a popup rendered outside this cell blurs the editor and commits. Keep the popup inside the cell, or call stopEditing from the control.
-        onCommit(draft.current)
-      }}
-    >
-      {editor({
-        value: draft.current,
-        data,
-        onValueChange: (next) => {
-          draft.current = next
-          setDraft(next)
-        },
-        stopEditing: (cancelled) => {
-          if (cancelled) {
-            cancel.current = true
-            onCancel()
-            return
-          }
-          onCommit(draft.current)
-        },
-      })}
-    </div>
-  )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import type { Column, RowData, Table } from '@tanstack/react-table'
 import {
+  dateTimeText,
   optionInputs,
   type DateFilterModel,
   type FilterOption,
@@ -199,8 +200,9 @@ const conditionFilters = {
       return { type, from: filter ?? '', to: filterTo ?? '' }
     },
     write: ({ type, from, to }: Condition, inputs: number): TextFilterModel => ({
+      filterType: 'text',
       type,
-      filter: from,
+      ...(inputs > 0 ? { filter: from } : {}),
       ...(inputs === 2 && to !== '' ? { filterTo: to } : {}),
     }),
   },
@@ -219,13 +221,14 @@ const conditionFilters = {
       const { type, filter, filterTo } = model as NumberFilterModel
       return {
         type,
-        from: Number.isFinite(filter) ? String(filter) : '',
+        from: filter != null && Number.isFinite(filter) ? String(filter) : '',
         to: filterTo == null ? '' : String(filterTo),
       }
     },
     write: ({ type, from, to }: Condition, inputs: number): NumberFilterModel => ({
+      filterType: 'number',
       type,
-      filter: from === '' ? NaN : Number(from),
+      ...(inputs > 0 ? { filter: from === '' ? null : Number(from) } : {}),
       ...(inputs === 2 && to !== '' ? { filterTo: Number(to) } : {}),
     }),
   },
@@ -240,12 +243,13 @@ const conditionFilters = {
     ],
     read: (model: unknown): Condition => {
       const { type, dateFrom, dateTo } = model as DateFilterModel
-      return { type, from: dateFrom ?? '', to: dateTo ?? '' }
+      return { type, from: dateFrom?.slice(0, 10) ?? '', to: dateTo?.slice(0, 10) ?? '' }
     },
     write: ({ type, from, to }: Condition, inputs: number): DateFilterModel => ({
+      filterType: 'date',
       type,
-      dateFrom: from,
-      ...(inputs === 2 && to ? { dateTo: to } : {}),
+      dateFrom: inputs > 0 ? dateTimeText(from) : null,
+      dateTo: inputs === 2 ? dateTimeText(to) : null,
     }),
   },
 } satisfies Record<string, {
@@ -310,13 +314,13 @@ export function ColumnFilter<TData extends RowData>({
         ) : type === 'boolean' ? (
           <FilterSelect
             label={label}
-            value={String(column.getFilterValue() ?? '')}
+            value={booleanChoice(column.getFilterValue())}
             options={[
               ['', 'Any'],
               ['true', 'Yes'],
               ['false', 'No'],
             ]}
-            onChange={(value) => column.setFilterValue(value === '' ? undefined : value === 'true')}
+            onChange={(value) => column.setFilterValue(booleanModel(value))}
           />
         ) : (
           <ConditionFilter
@@ -330,20 +334,42 @@ export function ColumnFilter<TData extends RowData>({
   )
 }
 
+/** `'true'`, `'false'`, or `''` for a boolean filter value. */
+function booleanChoice(model: unknown) {
+  if (typeof model === 'boolean') return String(model)
+  const type = (model as { type?: unknown } | undefined)?.type
+  return type === 'true' || type === 'false' ? type : ''
+}
+
+function booleanModel(choice: string): TextFilterModel | undefined {
+  return choice === '' ? undefined : { filterType: 'text', type: choice }
+}
+
 const BLANK_LABEL = '(Blanks)'
 
-/** The set filter's choices: `filterParams.values`, or each distinct value in the column. Empty cells last. */
+/**
+ * The set filter's choices as keys: `filterParams.values`, or each distinct value in the column.
+ * Empty cells last. `text` shows a key with the column's formatter.
+ */
 function setChoices<TData extends RowData>(column: Column<ShunyaFeatures, TData>, params: FilterParams | undefined) {
   const label = filterDef(column).filterLabel ?? ((value: unknown) => String(value))
-  const seen = new Set<unknown>()
-  for (const value of params?.values ?? column.getFacetedUniqueValues().keys()) seen.add(setKey(value))
-  const values = [...seen]
+  const raw = new Map<string | null, unknown>()
+  for (const value of params?.values ?? column.getFacetedUniqueValues().keys()) {
+    const key = setKey(value)
+    if (!raw.has(key)) raw.set(key, value)
+  }
+  const values = [...raw.keys()]
   values.sort((a, b) => {
     if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1
-    if (typeof a === 'number' && typeof b === 'number') return a - b
-    return label(a).localeCompare(label(b))
+    const rawA = raw.get(a)
+    const rawB = raw.get(b)
+    if (typeof rawA === 'number' && typeof rawB === 'number') return rawA - rawB
+    return label(rawA).localeCompare(label(rawB))
   })
-  return { values, text: (value: unknown) => (value === null ? BLANK_LABEL : label(value)) }
+  return {
+    values,
+    text: (key: string | null) => (key === null ? BLANK_LABEL : raw.has(key) ? label(raw.get(key)) : key),
+  }
 }
 
 function SetFilter<TData extends RowData>({
@@ -358,18 +384,19 @@ function SetFilter<TData extends RowData>({
   const [search, setSearch] = useState('')
   const { values, text } = setChoices(column, params)
   const model = column.getFilterValue() as SetFilterModel | undefined
-  const chosen = model ? new Set(model.values) : null
-  const isOn = (value: unknown) => (chosen ? chosen.has(value) : true)
+  const chosen = model ? new Set(model.values.map(setKey)) : null
+  const isOn = (value: string | null) => (chosen ? chosen.has(value) : true)
   const query = search.trim().toLowerCase()
   // shortcut: every value is drawn. Add a windowed list when a column has thousands of distinct values.
   const shown = query ? values.filter((value) => text(value).toLowerCase().includes(query)) : values
   const allOn = shown.length > 0 && shown.every(isOn)
   const someOn = shown.some(isOn)
 
-  function keep(next: Set<unknown>) {
-    column.setFilterValue(values.every((value) => next.has(value)) ? undefined : { values: [...next] })
+  function keep(next: Set<string | null>) {
+    const model: SetFilterModel = { filterType: 'set', values: [...next] }
+    column.setFilterValue(values.every((value) => next.has(value)) ? undefined : model)
   }
-  function toggle(value: unknown) {
+  function toggle(value: string | null) {
     const next = new Set(chosen ?? values)
     if (next.has(value)) next.delete(value)
     else next.add(value)
@@ -423,7 +450,7 @@ function describeFilter<TData extends RowData>(column: Column<ShunyaFeatures, TD
   if (model == null) return ''
   if (type === 'set') {
     const { text } = setChoices(column, filterParams)
-    const values = (model as SetFilterModel).values
+    const values = (model as SetFilterModel).values.map(setKey)
     return `(${values.length}) ${values.map(text).join(', ')}`
   }
   const { filter, options } = conditionSetup(kindOf(type), filterParams)
@@ -445,15 +472,12 @@ export function FloatingFilter<TData extends RowData>({
   const { filterType: type, filterParams } = filterDef(column)
   const label = `Floating filter ${column.id}`
   if (type === 'boolean') {
-    const value = column.getFilterValue()
     return (
       <select
         className="st-filter st-floating-filter"
         aria-label={label}
-        value={typeof value === 'boolean' ? String(value) : ''}
-        onChange={(event) =>
-          column.setFilterValue(event.target.value === '' ? undefined : event.target.value === 'true')
-        }
+        value={booleanChoice(column.getFilterValue())}
+        onChange={(event) => column.setFilterValue(booleanModel(event.target.value))}
       >
         <option value="">Any</option>
         <option value="true">Yes</option>
@@ -563,7 +587,11 @@ function ConditionFilter<TData extends RowData>({
       .filter(isActive)
       .map((condition) => filter.write(condition, inputsOf(condition.type)))
     const next =
-      live.length === 0 ? undefined : live.length === 1 ? live[0] : { operator: nextOperator, conditions: live }
+      live.length === 0
+        ? undefined
+        : live.length === 1
+          ? live[0]
+          : { filterType: kind, operator: nextOperator, conditions: live }
     written.current = next
     column.setFilterValue(next)
   }

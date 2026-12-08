@@ -15,6 +15,8 @@ export type DataTypeDefinition<TData> = {
   valueFormatter?: ValueFormatter<TData>
   /** Lets inference pick this type. Checked before the built-in types. */
   dataTypeMatcher?: (value: unknown) => boolean
+  /** Turns edited or pasted text into this type's value. Used when the column has no `valueParser`. */
+  valueParser?: (params: { value: string; data: TData | undefined }) => unknown
 }
 
 export type DataTypeDefinitions<TData> = Record<string, DataTypeDefinition<TData>>
@@ -23,34 +25,54 @@ type TextOption = 'contains' | 'notContains' | 'equals' | 'notEqual' | 'startsWi
 type NumberOption = 'equals' | 'notEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual' | 'inRange'
 type DateOption = 'equals' | 'notEqual' | 'lessThan' | 'greaterThan' | 'inRange'
 
-/** Filter value for a text column. A plain string means `contains`. `type` may be a custom option key. */
+/**
+ * Filter value for a text column. `type` may be a custom option key.
+ * A boolean column uses this shape with `type: 'true'` or `'false'`.
+ */
 export type TextFilterModel = {
+  filterType: 'text'
   type: TextOption | (string & {})
-  filter: string
-  filterTo?: string
+  filter?: string | null
+  filterTo?: string | null
 }
 
 /** Filter value for a number column. `type` may be a custom option key. */
 export type NumberFilterModel = {
+  filterType: 'number'
   type: NumberOption | (string & {})
-  filter: number
-  filterTo?: number
+  filter?: number | null
+  filterTo?: number | null
 }
 
-/** Filter value for a date column. Dates are `YYYY-MM-DD`. `type` may be a custom option key. */
+/** Filter value for a date column. Dates are `YYYY-MM-DD hh:mm:ss`. `type` may be a custom option key. */
 export type DateFilterModel = {
+  filterType: 'date'
   type: DateOption | (string & {})
-  dateFrom: string
-  dateTo?: string
+  dateFrom: string | null
+  dateTo: string | null
 }
 
 export type JoinOperator = 'AND' | 'OR'
 
 /** Two or more conditions on one column, joined by `operator`. */
-export type CombinedFilterModel<TModel> = { operator: JoinOperator; conditions: TModel[] }
+export type CombinedFilterModel<TModel extends { filterType: string }> = {
+  filterType: TModel['filterType']
+  operator: JoinOperator
+  conditions: TModel[]
+}
 
-/** Filter value for a set filter: the cell values to keep. `null` keeps empty cells. An empty list keeps no rows. */
-export type SetFilterModel = { values: unknown[] }
+/** Filter value for a set filter: the cell values to keep, as text. `null` keeps empty cells. An empty list keeps no rows. */
+export type SetFilterModel = { filterType: 'set'; values: (string | null)[] }
+
+/** One column's filter value, as `getFilterModel` returns it. */
+export type ColumnFilterModel =
+  | TextFilterModel
+  | NumberFilterModel
+  | DateFilterModel
+  | CombinedFilterModel<TextFilterModel>
+  | CombinedFilterModel<NumberFilterModel>
+  | CombinedFilterModel<DateFilterModel>
+  | SetFilterModel
 
 /** A built-in condition key. */
 export type FilterOption = TextOption | NumberOption | DateOption
@@ -205,7 +227,8 @@ const builtinTests: Record<ConditionKind, (model: AnyCondition, raw: unknown, te
     }
   },
   number: (model, raw) => {
-    const { filter, filterTo } = model as NumberFilterModel
+    const { filterTo } = model as NumberFilterModel
+    const filter = toNumber((model as NumberFilterModel).filter)
     const value = toNumber(raw)
     if (Number.isNaN(value)) return false
     switch (model.type) {
@@ -268,7 +291,9 @@ function conditionFilter<TData extends RowData>(
     )
   }
   const normalize = (model: unknown): AnyCondition | CombinedFilterModel<AnyCondition> | undefined =>
-    typeof model === 'string' ? { type: 'contains', filter: model } : (model as AnyCondition | undefined) ?? undefined
+    typeof model === 'string'
+      ? { filterType: 'text', type: 'contains', filter: model }
+      : (model as AnyCondition | undefined) ?? undefined
 
   const filter = (row: Row<ShunyaFeatures, TData>, columnId: string, raw: unknown) => {
     const model = normalize(raw)!
@@ -289,25 +314,94 @@ function conditionFilter<TData extends RowData>(
   })
 }
 
+/** The wanted value of a boolean filter: `{ type: 'true' }`, or a plain boolean. */
+function wantedBoolean(model: unknown) {
+  if (typeof model === 'boolean') return model
+  const type = (model as { type?: unknown } | null | undefined)?.type
+  return type === 'true' ? true : type === 'false' ? false : null
+}
+
 function booleanFilter<TData extends RowData>(): Filter<TData> {
-  const filter = (row: Row<ShunyaFeatures, TData>, columnId: string, wanted: boolean) =>
-    toBoolean(row.getValue(columnId)) === wanted
+  const filter = (row: Row<ShunyaFeatures, TData>, columnId: string, model: unknown) =>
+    toBoolean(row.getValue(columnId)) === wantedBoolean(model)
   return Object.assign(filter as Filter<TData>, {
-    autoRemove: (wanted: unknown) => typeof wanted !== 'boolean',
+    autoRemove: (model: unknown) => wantedBoolean(model) === null,
   })
 }
 
-/** An empty cell is `null` in a set filter. */
-export function setKey(value: unknown) {
-  return value == null || value === '' ? null : value
+/** A cell's key in a set filter: its text, or `null` when empty. */
+export function setKey(value: unknown): string | null {
+  if (value == null || value === '') return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : builtinFormatters.date!({ value, data: undefined })
+  return String(value)
 }
 
 function setFilter<TData extends RowData>(): Filter<TData> {
-  const filter = (row: Row<ShunyaFeatures, TData>, columnId: string, model: SetFilterModel) =>
-    model.values.includes(setKey(row.getValue(columnId)))
+  const filter = (row: Row<ShunyaFeatures, TData>, columnId: string, keys: Set<string | null>) =>
+    keys.has(setKey(row.getValue(columnId)))
   return Object.assign(filter as Filter<TData>, {
+    resolveFilterValue: (model: SetFilterModel) =>
+      new Set(model.values.map((value) => (value == null ? null : setKey(value)))),
     autoRemove: (model: unknown) => !Array.isArray((model as SetFilterModel | undefined)?.values),
   })
+}
+
+/**
+ * A filter value in the shape `getFilterModel` returns. Accepts the older shapes too:
+ * a string for `contains`, a boolean, and models without `filterType`.
+ */
+export function toFilterModel(type: FilterType | undefined, value: unknown): unknown {
+  if (value == null) return value
+  if (type === 'boolean') {
+    const wanted = wantedBoolean(value)
+    return wanted === null ? undefined : { filterType: 'text', type: String(wanted) }
+  }
+  if (type === 'set') {
+    const values = (value as { values?: unknown[] }).values
+    return Array.isArray(values) ? { filterType: 'set', values: values.map(setKey) } : undefined
+  }
+  const filterType = type === 'number' || type === 'date' ? type : 'text'
+  const one = (model: unknown) => {
+    if (typeof model === 'string') return { filterType, type: 'contains', filter: model }
+    const shaped = { ...(model as object), filterType } as Record<string, unknown>
+    if (filterType === 'date') {
+      shaped.dateFrom = dateTimeText(shaped.dateFrom)
+      shaped.dateTo = dateTimeText(shaped.dateTo)
+    }
+    return shaped
+  }
+  const combined = value as { operator?: JoinOperator; conditions?: unknown[] }
+  if (Array.isArray(combined.conditions)) {
+    return { filterType, operator: combined.operator ?? 'AND', conditions: combined.conditions.map(one) }
+  }
+  return one(value)
+}
+
+/** `YYYY-MM-DD hh:mm:ss` from a date or a `YYYY-MM-DD…` string. `null` when there is no date. */
+export function dateTimeText(value: unknown): string | null {
+  const day = toDay(value)
+  if (day == null) return null
+  const date = new Date(day)
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} 00:00:00`
+}
+
+/** The built-in reading of edited or pasted text for each base type. */
+export function parseForType(base: BaseCellDataType | undefined, text: string): unknown {
+  if (base === 'number') {
+    if (text.trim() === '') return null
+    const value = Number(text)
+    return Number.isFinite(value) ? value : null
+  }
+  if (base === 'boolean') return toBoolean(text)
+  if (base === 'date') {
+    const day = toDay(text.trim())
+    return day == null ? null : new Date(day)
+  }
+  if (base === 'dateString') {
+    const day = toDay(text.trim())
+    return day == null ? null : builtinFormatters.date!({ value: new Date(day), data: undefined })
+  }
+  return text
 }
 
 /** The built-in column filters. `set` is a checkbox list of the column's values. */

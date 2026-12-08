@@ -4,6 +4,7 @@
  */
 
 import type { AggFunc } from './columnDefs'
+import type { ColumnFilterModel } from './dataTypes'
 
 export type SelectAllMode = 'all' | 'filtered' | 'currentPage'
 
@@ -20,6 +21,11 @@ export type RowSelectionOptions<TData> = {
   headerCheckbox?: boolean
   /** The rows the header checkbox selects. Defaults to `'all'`. */
   selectAll?: SelectAllMode
+  /**
+   * What a group row's checkbox selects. `'self'`, the default, gives group rows no checkbox.
+   * `'descendants'` selects every data row in the group. `'filteredDescendants'` skips rows the filters hide.
+   */
+  groupSelects?: 'self' | 'descendants' | 'filteredDescendants'
 }
 
 export type SelectionSource = 'rowClicked' | 'checkboxSelected' | 'api'
@@ -28,7 +34,7 @@ export type SelectionSource = 'rowClicked' | 'checkboxSelected' | 'api'
 export type SortModelItem = { colId: string; sort: 'asc' | 'desc' }
 
 /** Each filtered column's filter value, by column id. */
-export type FilterModel = Record<string, unknown>
+export type FilterModel = Record<string, ColumnFilterModel>
 
 /**
  * One column's layout, sort, and grouping. In `applyColumnState`, a field left out stays as it is
@@ -93,11 +99,32 @@ export type ApplyColumnStateParams = {
 
 export type RowNode<TData> = {
   id: string
+  /** Absent on a group row. */
   data: TData | undefined
   rowIndex: number | null
+  /** True on a group row. */
+  group: boolean
+  /** 0 for the outer groups and for rows when nothing is grouped. One more for each level in. */
+  level: number
+  /** The value this group row stands for. Undefined on a data row. */
+  key: unknown
+  /** The grouped column's id on a group row. */
+  field: string | undefined
+  expanded: boolean
+  setExpanded: (open: boolean) => void
+  /** Every data row inside this group. Empty on a data row. */
+  allLeafChildren: RowNode<TData>[]
+  /** The rows one level in: groups, or data rows at the last level. */
+  childrenAfterGroup: RowNode<TData>[]
+  parent: RowNode<TData> | null
   isSelected: () => boolean
   setSelected: (selected: boolean) => void
 }
+
+/** A cell, by the row's display index and the column id. */
+export type CellPosition = { rowIndex: number; colId: string }
+
+export type ClipboardCopyParams = { includeHeaders?: boolean }
 
 export type ShunyaGridApi<TData> = {
   getSelectedRows: () => TData[]
@@ -132,6 +159,37 @@ export type ShunyaGridApi<TData> = {
   paginationGoToPreviousPage: () => void
   paginationGoToFirstPage: () => void
   paginationGoToLastPage: () => void
+  paginationSetPageSize: (size: number) => void
+  /** Rows across every page, after filtering. */
+  paginationGetRowCount: () => number
+  /** The rows drawn now, top to bottom, group rows included. */
+  getDisplayedRowCount: () => number
+  getDisplayedRowAtIndex: (index: number) => RowNode<TData> | undefined
+  /** Opens every group row. */
+  expandAll: () => void
+  collapseAll: () => void
+  /** `expandParents` also opens the groups around it. */
+  setRowNodeExpanded: (node: { id: string }, expanded: boolean, expandParents?: boolean) => void
+  getFocusedCell: () => CellPosition | null
+  setFocusedCell: (rowIndex: number, colKey: string) => void
+  /** `key` is typed into the editor, as if that key had opened it. */
+  startEditingCell: (params: { rowIndex: number; colKey: string; key?: string }) => void
+  /** Keeps the edit. `true` throws it away. */
+  stopEditing: (cancel?: boolean) => void
+  getEditingCells: () => CellPosition[]
+  /** Needs `undoRedoCellEditing`. */
+  undoCellEditing: () => void
+  redoCellEditing: () => void
+  getCurrentUndoSize: () => number
+  getCurrentRedoSize: () => number
+  /** The selected cells, or else the selected rows, or else the focused cell. */
+  copyToClipboard: (params?: ClipboardCopyParams) => void
+  copySelectedRowsToClipboard: (params?: ClipboardCopyParams) => void
+  copySelectedRangeToClipboard: (params?: ClipboardCopyParams) => void
+  /** Copies the selected cells, then empties the editable ones. */
+  cutToClipboard: () => void
+  /** Reads the clipboard and pastes at the selected cells or the focused cell. */
+  pasteFromClipboard: () => void
 }
 
 export type SelectionChangedEvent<TData> = {
@@ -156,6 +214,71 @@ export type FilterChangedEvent<TData> = { type: 'filterChanged'; api: ShunyaGrid
 
 /** Fired when the page or the page size changes. */
 export type PaginationChangedEvent<TData> = { type: 'paginationChanged'; api: ShunyaGridApi<TData> }
+
+/** A group row opened or closed. */
+export type RowGroupOpenedEvent<TData> = {
+  type: 'rowGroupOpened'
+  node: RowNode<TData>
+  expanded: boolean
+  api: ShunyaGridApi<TData>
+}
+
+/** What wrote a cell. `api` is a renderer's `setValue`. */
+export type CellChangeSource = 'edit' | 'paste' | 'cut' | 'delete' | 'undo' | 'redo' | 'api'
+
+export type CellEditingStartedEvent<TData> = {
+  type: 'cellEditingStarted'
+  rowIndex: number
+  colId: string
+  data: TData | undefined
+  node: RowNode<TData>
+  value: unknown
+  api: ShunyaGridApi<TData>
+}
+
+export type CellEditingStoppedEvent<TData> = Omit<CellEditingStartedEvent<TData>, 'type'> & {
+  type: 'cellEditingStopped'
+  oldValue: unknown
+  newValue: unknown
+  /** False when the edit was cancelled or kept the same value. */
+  valueChanged: boolean
+}
+
+export type RowEditingEvent<TType extends string, TData> = {
+  type: TType
+  rowIndex: number
+  data: TData | undefined
+  node: RowNode<TData>
+  api: ShunyaGridApi<TData>
+}
+export type RowEditingStartedEvent<TData> = RowEditingEvent<'rowEditingStarted', TData>
+export type RowEditingStoppedEvent<TData> = RowEditingEvent<'rowEditingStopped', TData>
+/** A full-row edit was kept and changed at least one cell. */
+export type RowValueChangedEvent<TData> = RowEditingEvent<'rowValueChanged', TData>
+
+/** With `readOnlyEdit`, the grid asks for this change instead of writing it. */
+export type CellEditRequestEvent<TData> = {
+  type: 'cellEditRequest'
+  data: TData | undefined
+  node: RowNode<TData>
+  colId: string
+  field: string | undefined
+  rowIndex: number
+  oldValue: unknown
+  newValue: unknown
+  source: CellChangeSource
+  api: ShunyaGridApi<TData>
+}
+
+export type ClipboardEvent<TType extends string, TData> = {
+  type: TType
+  source: 'clipboard' | 'api'
+  api: ShunyaGridApi<TData>
+}
+export type PasteStartEvent<TData> = ClipboardEvent<'pasteStart', TData>
+export type PasteEndEvent<TData> = ClipboardEvent<'pasteEnd', TData>
+export type CutStartEvent<TData> = ClipboardEvent<'cutStart', TData>
+export type CutEndEvent<TData> = ClipboardEvent<'cutEnd', TData>
 
 export type GridReadyEvent<TData> = {
   type: 'gridReady'

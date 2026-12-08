@@ -60,9 +60,31 @@ A column with `sort: 'asc'` or `'desc'` starts sorted. `sortIndex` orders severa
   columnDefs={[{ field: 'name', sort: 'asc', floatingFilter: true }, { field: 'team', filter: 'set' }]}
   pagination
   quickFilterText={search}
-  onGridReady={({ api }) => api.setFilterModel({ team: { values: ['Ops'] } })}
+  onGridReady={({ api }) => api.setFilterModel({ team: { filterType: 'set', values: ['Ops'] } })}
   onFilterChanged={({ api }) => save(api.getFilterModel())}
 />
+```
+
+A filter model names its kind in `filterType`. Text and number filters are `{ filterType: 'text', type: 'contains', filter: 'ann' }` and `{ filterType: 'number', type: 'inRange', filter: 1, filterTo: 9 }`. Date filters are `{ filterType: 'date', type: 'equals', dateFrom: '2024-05-01 00:00:00', dateTo: null }`. Two conditions are `{ filterType, operator: 'AND', conditions: [a, b] }`. A set filter is `{ filterType: 'set', values: ['Ops', null] }`, with dates as `YYYY-MM-DD` and `null` for blanks. A boolean filter is `{ filterType: 'text', type: 'true' }`. `setFilterModel` also reads the older shapes without `filterType`.
+
+`getQuickFilterText` on a column returns the text the quick filter searches for that cell. `quickFilterParser` splits the search text into words, and `quickFilterMatcher(words, rowText)` decides a match. By default every word must appear somewhere in the row. `includeHiddenColumnsInQuickFilter` searches hidden columns too.
+
+`sortingOrder: ['desc', 'asc', null]`, on the data grid or a column, sets the order a header click steps through. `comparator(a, b, nodeA, nodeB, isDescending)` on a column sorts it your way.
+
+`paginationAutoPageSize` fits as many rows per page as the grid's `height` holds. `paginationPageSizeSelector` lists the page sizes to offer. `true` gives 20, 50, and 100, and `false` hides the list. `suppressPaginationPanel` hides the built-in panel, so your own controls can call `paginationGoToPage` and `paginationSetPageSize`.
+
+## Row grouping
+
+`rowGroup: true` on a column groups by it. `rowGroupPanelShow: 'always'` shows a bar above the header. Drag a header onto it to group, drag a chip to reorder, and press × to ungroup. `enableRowGroup: false` keeps a column out of it. `groupDisplayType` picks the layout: `'singleColumn'` puts every level in one group column, `'multipleColumns'` gives each level its own, `'groupRows'` draws each group as a full-width row, and `'custom'` draws the group in columns with `showRowGroup: true` or `showRowGroup: 'country'`. `autoGroupColumnDef` sets the group column's `headerName`, `width`, `pinned`, and `cellRendererParams: { suppressCount: true }`. `groupDefaultExpanded: 1` opens the first level, and `-1` opens all. `isGroupOpenByDefault` decides per group. `api.expandAll`, `collapseAll`, and `setRowNodeExpanded` open groups from code, and `onRowGroupOpened` fires for each change. `rowSelection.groupSelects: 'descendants'` gives group rows a checkbox that selects their rows, and `'filteredDescendants'` selects only the rows that pass the filters.
+
+`aggFunc` receives `{ values, rowNode, colDef, column, api, context }`. `rowNode.allLeafChildren` holds the group's rows, so a weighted average can read other fields:
+
+```tsx
+aggFunc: ({ rowNode }) => {
+  const rows = rowNode.allLeafChildren.map((node) => node.data!)
+  const units = rows.reduce((sum, row) => sum + row.units, 0)
+  return rows.reduce((sum, row) => sum + row.price * row.units, 0) / units
+}
 ```
 
 ## Checkbox column
@@ -89,15 +111,24 @@ The letters in a cell do not highlight. With `cellSelection`, press a cell and d
 />
 ```
 
+A click on a cell focuses it. Ctrl+V / Command+V pastes into the editable cells from the focused cell, or from the top-left selected cell, and one copied value fills every selected cell. Ctrl+X / Command+X cuts, and Delete clears the selected cells. `processCellForClipboard` and `processHeaderForClipboard` change copied text, `processCellFromClipboard` and `processDataFromClipboard` change pasted text, and `sendToClipboard` receives the text in place of the system clipboard. `copyHeadersToClipboard` adds the header line to every copy. `suppressClipboardPaste` and `suppressCutToClipboard` turn those off. The api has `copyToClipboard`, `copySelectedRowsToClipboard`, `copySelectedRangeToClipboard`, `cutToClipboard`, and `pasteFromClipboard`. `onPasteStart`, `onPasteEnd`, `onCutStart`, and `onCutEnd` fire around each one.
+
 ## Editing
 
-`editable: true` on a column. A double-click opens a text or number input. `singleClickEdit` on the data grid, or on that column, opens it on one click. Enter writes the value onto the row. Escape restores the old one. `onCellValueChanged` receives the row, the field, and the new value. `cellEditor` draws your own control, such as a dropdown: call `onValueChange`, then `stopEditing`. Editable cells use `editableCellBackgroundColor`.
+`editable: true` on a column, or a function of the row. A double-click, Enter, F2, or typing on a focused cell opens its editor. Typing replaces the value with the typed key, and Backspace starts empty. `singleClickEdit` on the data grid, or on that column, opens it on one click, and `suppressClickEdit` keeps clicks from opening it. Enter writes the value, Escape restores the old one, and Tab moves to the next editable cell. `enterNavigatesVerticallyAfterEdit` moves down after Enter. The editor follows the column type: `text`, `number`, `date`, `dateString`, and `checkbox`. An editable boolean column toggles on click. Set `cellEditor` to `'largeText'`, `'select'`, a name in `components`, or your own component, with `cellEditorParams` such as `{ values: ['Ops', 'Sales'] }` for a select or `{ min, max, precision }` for a number. `cellEditorSelector` picks the editor per row. `cellEditorPopup` opens it in a popup, `'over'` or `'under'` the cell. A custom editor calls `onValueChange`, then `stopEditing`.
+
+`valueParser` turns typed or pasted text into the stored value, and `valueSetter` writes it. `editType: 'fullRow'` edits a whole row at once and fires `onRowValueChanged`. `readOnlyEdit` leaves the row as it is and sends `onCellEditRequest`, so your state can apply the change. `undoRedoCellEditing` turns on Ctrl+Z and Ctrl+Shift+Z / Ctrl+Y, and keeps the last `undoRedoCellEditingLimit` changes. `onCellValueChanged` receives the row, the field, the new value, and a `source` such as `'edit'`, `'paste'`, or `'undo'`. `onCellEditingStarted` and `onCellEditingStopped` fire around each edit. The api has `startEditingCell`, `stopEditing`, `getEditingCells`, `getFocusedCell`, `setFocusedCell`, and the undo methods. Editable cells use `editableCellBackgroundColor`.
 
 ```tsx
 <ShunyaDataGrid
   rowData={people}
-  columnDefs={[{ field: 'role', headerName: 'Role', editable: true }]}
-  onCellValueChanged={({ data, field, newValue }) => console.log(data, field, newValue)}
+  undoRedoCellEditing
+  columnDefs={[
+    { field: 'name', editable: true },
+    { field: 'role', editable: true, cellEditor: 'select', cellEditorParams: { values: ['Ops', 'Sales'] } },
+    { field: 'age', editable: true, cellDataType: 'number', valueParser: ({ newValue }) => Number(newValue) },
+  ]}
+  onCellValueChanged={({ data, field, newValue, source }) => console.log(data, field, newValue, source)}
 />
 ```
 

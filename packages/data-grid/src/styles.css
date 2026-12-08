@@ -540,6 +540,80 @@ tr.st-copied > .st-td {
   accent-color: var(--_st-accent-color);
 }
 
+.st-bool.st-bool-edit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.st-root:focus-within .st-td.st-cell-focus {
+  outline: 2px solid var(--_st-accent-color);
+  outline-offset: -2px;
+}
+
+.st-td.st-cell-editing {
+  padding: 0;
+}
+
+.st-editor {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.st-editor .st-edit {
+  height: 100%;
+}
+
+.st-edit-large {
+  resize: both;
+  text-align: start;
+}
+
+.st-editor-popup {
+  margin: 0;
+  padding: 0;
+  inset: auto;
+}
+
+.st-group-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--_st-spacing);
+  min-height: calc(var(--_st-spacing) * 4);
+  padding: calc(var(--_st-spacing) * 0.5) var(--_st-spacing);
+  border: 1px dashed var(--_st-border-color);
+  border-radius: var(--_st-border-radius);
+  flex: 1 1 auto;
+}
+
+.st-group-panel-hint {
+  color: var(--_st-muted-text-color);
+}
+
+.st-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--_st-spacing) * 0.5);
+  padding: 0 var(--_st-spacing);
+  border: 1px solid var(--_st-border-color);
+  border-radius: 999px;
+  cursor: grab;
+}
+
+.st-group-chip-remove {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--_st-muted-text-color);
+  font: inherit;
+  cursor: pointer;
+}
+
+.st-group-row-cell {
+  text-align: start;
+}
+
 .st-menu {
   position: relative;
 }
