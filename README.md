@@ -26,7 +26,7 @@ pnpm dev
 
 The site opens at http://localhost:5173. Each docs page has a live grid.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. A change to the package needs a changelog note. You do not publish. Merging the **Version Packages** pull request publishes to npm.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. A change to the package needs a changelog note. You do not publish. Merging the pull request titled **Publish @shunyadev/data-grid@** plus the version publishes to npm.
 
 ## License
 
