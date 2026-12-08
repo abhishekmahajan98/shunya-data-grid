@@ -5,7 +5,8 @@
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "dev": "pnpm --filter @shunyadev/grid-webapp dev",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "archive-docs": "pnpm --filter @shunyadev/grid-webapp archive-docs"
   },
   "engines": {
     "node": ">=18"

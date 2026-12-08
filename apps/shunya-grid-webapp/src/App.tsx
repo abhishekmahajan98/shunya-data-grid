@@ -1,19 +1,26 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import logoDark from '../assets/shunya-logo-pack/svg/shunya-grid-dark.svg'
 import logoLight from '../assets/shunya-logo-pack/svg/shunya-grid-light.svg'
-import { Docs } from './Docs'
-import { examples, type ExampleId } from './examples'
-import { Home } from './Home'
-import { setTheme, useSiteTheme, type ThemeName } from './themes'
+import { Docs } from './pages/Docs'
+import { Home } from './pages/Home'
+import { examples } from './docs/examples'
+import { archives, currentDocs } from './docs/versions'
+import { setTheme, useSiteTheme, type ThemeName } from './theme/themes'
 
 const GITHUB_URL = 'https://github.com/abhishekmahajan98/shunya-data-grid'
 const NPM_URL = 'https://www.npmjs.com/package/@shunyadev/data-grid'
 
-function readRoute(): { page: 'home' } | { page: 'docs'; id: ExampleId } {
-  const [section, id] = window.location.hash.replace(/^#\/?/, '').split('/')
-  if (section !== 'docs') return { page: 'home' }
-  const example = examples.find((item) => item.id === id) ?? examples[0]
-  return { page: 'docs', id: example.id }
+function readRoute(): { page: 'home' } | { page: 'docs'; id: string; version: string | null } {
+  const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  if (parts[0] !== 'docs') return { page: 'home' }
+  const version = parts[1] === 'v' ? parts[2] : null
+  const requested = parts[1] === 'v' ? parts[3] : parts[1]
+  if (version && !archives.some((item) => item.version === version)) {
+    return { page: 'docs', id: examples[0].id, version: null }
+  }
+  const pages = currentDocs(version).pages
+  const page = pages.find((item) => item.id === requested) ?? pages[0]
+  return { page: 'docs', id: page.id, version }
 }
 
 const themeIcons: Record<ThemeName, ReactNode> = {
@@ -74,6 +81,11 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  useEffect(() => {
+    if (route.page !== 'docs' || route.version !== null || !window.location.hash.includes('/docs/v/')) return
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/docs/${route.id}`)
+  }, [route])
+
   return (
     <>
       <header className={route.page === 'home' ? 'top top-dark' : 'top'}>
@@ -103,7 +115,7 @@ export function App() {
       {route.page === 'home' ? (
         <Home githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
       ) : (
-        <Docs id={route.id} githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
+        <Docs id={route.id} version={route.version} githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
       )}
     </>
   )

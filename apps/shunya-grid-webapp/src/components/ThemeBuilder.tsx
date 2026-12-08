@@ -10,7 +10,7 @@ import {
   type ThemeParams,
 } from '@shunyadev/data-grid'
 import { CodeBlock } from './CodeBlock'
-import { people } from './data'
+import { people } from '../docs/data'
 
 type Params = Partial<ThemeParams>
 

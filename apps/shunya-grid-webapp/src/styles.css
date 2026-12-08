@@ -741,6 +741,74 @@ body:has(.docs) .top {
   padding-bottom: 32px;
 }
 
+.docs-version {
+  display: grid;
+  gap: 6px;
+  margin: 0 12px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.docs-version-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 15px var(--sans);
+  cursor: pointer;
+}
+
+.docs-version-list {
+  display: none;
+  flex-direction: column;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.docs-version-open .docs-version-list {
+  display: flex;
+}
+
+.docs-version-open .chevron {
+  transform: rotate(180deg);
+}
+
+.docs-version-list button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 15px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.docs-version-list button:hover,
+.docs-version-list button[aria-current='true'] {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+.menu-panel .docs-version {
+  margin: 6px 6px 10px;
+}
+
+.docs-archived {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
 .docs-nav {
   display: flex;
   flex-direction: column;

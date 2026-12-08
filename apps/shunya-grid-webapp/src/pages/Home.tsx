@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { ShunyaDataGrid } from '@shunyadev/data-grid'
-import { compactMathematicianColumns, mathematicianColumns, mathematicians } from './data'
-import { useSiteTheme } from './themes'
+import { compactMathematicianColumns, mathematicianColumns, mathematicians } from '../docs/data'
+import { useSiteTheme } from '../theme/themes'
 
 function usePhone() {
   return useSyncExternalStore(

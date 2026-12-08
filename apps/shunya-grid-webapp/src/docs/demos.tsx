@@ -19,8 +19,8 @@ import {
   type Product,
 } from './data'
 import type { ExampleId } from './examples'
-import { ThemeBuilder } from './ThemeBuilder'
-import { useSiteTheme } from './themes'
+import { ThemeBuilder } from '../components/ThemeBuilder'
+import { useSiteTheme } from '../theme/themes'
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
