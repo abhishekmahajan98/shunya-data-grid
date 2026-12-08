@@ -1,8 +1,8 @@
 import { useMemo, useRef } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import { columnMeta, textOf, type CellRuntime } from '../columnDefs'
-import type { ShunyaFeatures } from '../features'
-import { toRowNode } from '../rowNode'
+import { columnMeta, textOf, type CellRuntime } from '../core/columnDefs'
+import type { ShunyaFeatures } from '../core/features'
+import { toRowNode } from '../core/rowNode'
 import { isInternalColumn } from './gridHelpers'
 import type { ShunyaDataGridProps } from './ShunyaDataGrid'
 

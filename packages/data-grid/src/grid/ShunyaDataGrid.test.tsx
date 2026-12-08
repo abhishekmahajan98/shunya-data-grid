@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { ShunyaDataGrid, type ColDef, type ShunyaDataGridProps, type ShunyaGridApi } from '../index'
+import { ShunyaDataGrid, type ColDef, type ShunyaDataGridProps, type ShunyaGridApi } from '..'
 
 type Person = { id: string; name: string; team: string; age: number }
 

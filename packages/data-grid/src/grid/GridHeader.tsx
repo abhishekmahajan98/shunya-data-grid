@@ -1,11 +1,11 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { FlexRender, type Column, type RowData } from '@tanstack/react-table'
-import { columnMeta, type ColDef, type SortDirection } from '../columnDefs'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { autoGroupLevelColumn, isAutoGroupColumn } from './AutoGroupColumn'
-import { ColumnFilter, ColumnMenu, FloatingFilter } from './ColumnMenu'
+import { columnMeta, type ColDef, type SortDirection } from '../core/columnDefs'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { autoGroupLevelColumn, isAutoGroupColumn } from '../grouping/AutoGroupColumn'
+import { ColumnFilter, ColumnMenu, FloatingFilter } from '../menus/ColumnMenu'
 import { alignClass, hasFloatingFilter, nextSort, numClass, pinClass, pinOffset, shownHeader, sortIndicator } from './gridHelpers'
-import { dragKind } from './GroupPanel'
+import { dragKind } from '../grouping/GroupPanel'
 
 /** One `col` per visible column, so the header, body, and total tables line up. */
 export function ColumnCols<TData extends RowData>({ dataGrid }: { dataGrid: ShunyaTable<TData> }) {

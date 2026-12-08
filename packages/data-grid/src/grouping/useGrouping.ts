@@ -1,10 +1,10 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import type { RowData } from '@tanstack/react-table'
-import type { ShunyaTable } from '../features'
-import { toRowNode } from '../rowNode'
-import type { ShunyaGridApi } from '../rowSelection'
+import type { ShunyaTable } from '../core/features'
+import { toRowNode } from '../core/rowNode'
+import type { ShunyaGridApi } from '../core/api'
 import { AUTO_GROUP_COLUMN_ID, isAutoGroupColumn } from './AutoGroupColumn'
-import type { ShunyaDataGridProps } from './ShunyaDataGrid'
+import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
 
 /**
  * Keeps the group columns in step with the grouping, opens groups the first time they appear,

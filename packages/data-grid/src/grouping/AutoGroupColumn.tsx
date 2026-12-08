@@ -1,6 +1,6 @@
 import type { ColumnDef, Row, RowData, Table } from '@tanstack/react-table'
-import { columnMeta, textOf, type ColDef } from '../columnDefs'
-import type { ShunyaFeatures } from '../features'
+import { columnMeta, textOf, type ColDef } from '../core/columnDefs'
+import type { ShunyaFeatures } from '../core/features'
 
 /** Id of the generated group column. With `multipleColumns`, each level's column adds `:<colId>`. */
 export const AUTO_GROUP_COLUMN_ID = 'st-auto-group'

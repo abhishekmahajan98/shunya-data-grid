@@ -1,10 +1,10 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { Column, Row, RowData } from '@tanstack/react-table'
-import { columnMeta, type ColDef, type SortDirection } from '../columnDefs'
-import type { ShunyaFeatures } from '../features'
-import type { CellPosition, ClipboardCopyParams, SelectAllMode } from '../rowSelection'
-import { isAutoGroupColumn } from './AutoGroupColumn'
-import { SELECTION_COLUMN_ID } from './SelectionColumn'
+import { columnMeta, type ColDef, type SortDirection } from '../core/columnDefs'
+import type { ShunyaFeatures } from '../core/features'
+import type { CellPosition, ClipboardCopyParams, SelectAllMode } from '../core/api'
+import { isAutoGroupColumn } from '../grouping/AutoGroupColumn'
+import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
 import type { ShunyaDataGridProps } from './ShunyaDataGrid'
 
 /** Calls `fire` after a render where `key` changed. Not on the first render. */

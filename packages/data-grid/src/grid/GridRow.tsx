@@ -1,15 +1,15 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactElement } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import { classesOf, columnMeta, CustomCell, textOf, type CellProbe, type CellRenderer, type ColDef } from '../columnDefs'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { toRowNode } from '../rowNode'
-import type { ShunyaGridApi } from '../rowSelection'
-import { GroupCell, isAutoGroupColumn } from './AutoGroupColumn'
-import { defaultContextMenu, type OpenMenu } from './CellContextMenu'
-import { CellEditorHost, editorComponent } from './CellEditors'
-import type { Editing } from './editing'
+import { classesOf, columnMeta, CustomCell, textOf, type CellProbe, type CellRenderer, type ColDef } from '../core/columnDefs'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { toRowNode } from '../core/rowNode'
+import type { ShunyaGridApi } from '../core/api'
+import { GroupCell, isAutoGroupColumn } from '../grouping/AutoGroupColumn'
+import { defaultContextMenu, type OpenMenu } from '../menus/CellContextMenu'
+import { CellEditorHost, editorComponent } from '../editing/CellEditors'
+import type { Editing } from '../editing/editing'
 import { lightCell } from './flash'
-import { shownText } from './gridClipboard'
+import { shownText } from '../clipboard/gridClipboard'
 import {
   alignClass,
   columnRef,
@@ -22,7 +22,7 @@ import {
   suppressesMouse,
   type EditSession,
 } from './gridHelpers'
-import { SELECTION_COLUMN_ID } from './SelectionColumn'
+import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
 import type { ShunyaDataGridProps } from './ShunyaDataGrid'
 
 type Ref<T> = { current: T }

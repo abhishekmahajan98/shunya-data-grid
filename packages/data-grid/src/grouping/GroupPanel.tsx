@@ -1,6 +1,6 @@
 import type { DragEvent as ReactDragEvent } from 'react'
 import type { RowData } from '@tanstack/react-table'
-import type { ShunyaTable } from '../features'
+import type { ShunyaTable } from '../core/features'
 
 /** The drag data type for a column dragged from a header or a group chip. */
 export const dragKind = 'application/x-st-column'

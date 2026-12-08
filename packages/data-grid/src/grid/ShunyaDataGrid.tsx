@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import baseCss from '../styles.css?inline'
+import baseCss from '../theme/styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
 import {
   classesOf,
@@ -29,11 +29,11 @@ import {
   type ColumnInput,
   type RowClickedEvent,
   type SortDirection,
-} from '../columnDefs'
-import { type DataTypeDefinitions } from '../dataTypes'
-import { useShunyaDataGrid } from '../create-shunya-data-grid'
-import type { ShunyaFeatures } from '../features'
-import { toRowNode } from '../rowNode'
+} from '../core/columnDefs'
+import { type DataTypeDefinitions } from '../core/dataTypes'
+import { useShunyaDataGrid } from '../core/table'
+import type { ShunyaFeatures } from '../core/features'
+import { toRowNode } from '../core/rowNode'
 import {
   type CellChangeSource,
   type CellEditingStartedEvent,
@@ -51,39 +51,39 @@ import {
   type SelectionSource,
   type ShunyaGridApi,
   type SortChangedEvent,
-} from '../rowSelection'
+} from '../core/api'
 import {
   AUTO_GROUP_COLUMN_ID,
   createAutoGroupColumn,
-} from './AutoGroupColumn'
-import { createSelectionColumn, type SelectionHandlers } from './SelectionColumn'
-import { themePrakash, themeStyle, type Theme } from '../theme'
+} from '../grouping/AutoGroupColumn'
+import { createSelectionColumn, type SelectionHandlers } from '../selection/SelectionColumn'
+import { themePrakash, themeStyle, type Theme } from '../theme/theme'
 import { ColumnVisibility } from './ColumnVisibility'
 import { GlobalFilter } from './GlobalFilter'
 import { createGridApi } from './gridApi'
-import { createEditing } from './editing'
+import { createEditing } from '../editing/editing'
 import { GridFooter } from './GridFooter'
 import { ColumnCols, GridHeader } from './GridHeader'
-import { GroupPanel } from './GroupPanel'
+import { GroupPanel } from '../grouping/GroupPanel'
 import { GrandTotal, TotalCells } from './TotalRows'
 import { useColumnFit } from './useColumnFit'
 import { useColumnGroups } from './useColumnGroups'
 import { useColumnStateEvents } from './useColumnStateEvents'
-import { useGrouping } from './useGrouping'
+import { useGrouping } from '../grouping/useGrouping'
 import { useQuickFilter } from './useQuickFilter'
-import { useRowSelection } from './useRowSelection'
+import { useRowSelection } from '../selection/useRowSelection'
 import {
   CellContextMenu,
   defaultContextMenu,
   type ContextMenuEntry,
   type OpenMenu,
-} from './CellContextMenu'
+} from '../menus/CellContextMenu'
 import { lightCell } from './flash'
 import { GridRow, type RowContext } from './GridRow'
 import {
   createClipboard,
   selectedDataRows,
-} from './gridClipboard'
+} from '../clipboard/gridClipboard'
 import {
   defaultGetRowId,
   defaultSortingOrder,

@@ -5,8 +5,8 @@ export {
   type ClipboardCellParams,
   type ClipboardOptions,
   type ShunyaDataGridProps,
-} from './components/ShunyaDataGrid'
-export { type CellContext, type ContextMenuEntry, type ContextMenuItem } from './components/CellContextMenu'
+} from './grid/ShunyaDataGrid'
+export { type CellContext, type ContextMenuEntry, type ContextMenuItem } from './menus/CellContextMenu'
 export {
   type AggFunc,
   type AggFuncParams,
@@ -24,7 +24,7 @@ export {
   type RowClassParams,
   type RowClickedEvent,
   type SortDirection,
-} from './columnDefs'
+} from './core/columnDefs'
 export {
   type BaseCellDataType,
   type DataTypeDefinition,
@@ -40,7 +40,7 @@ export {
   type NumberFilterModel,
   type SetFilterModel,
   type TextFilterModel,
-} from './dataTypes'
+} from './core/dataTypes'
 export {
   type ApplyColumnStateParams,
   type CellChangeSource,
@@ -66,7 +66,7 @@ export {
   type ShunyaGridApi,
   type SortChangedEvent,
   type SortModelItem,
-} from './rowSelection'
+} from './core/api'
 export {
   createTheme,
   loadTheme,
@@ -80,4 +80,4 @@ export {
   type Theme,
   type ThemeFile,
   type ThemeParams,
-} from './theme'
+} from './theme/theme'

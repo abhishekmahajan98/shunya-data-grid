@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { RowData } from '@tanstack/react-table'
-import { shareColumnWidths, type PreparedColumns } from '../columnDefs'
-import type { ShunyaTable } from '../features'
+import { shareColumnWidths, type PreparedColumns } from '../core/columnDefs'
+import type { ShunyaTable } from '../core/features'
 import type { ShunyaDataGridProps } from './ShunyaDataGrid'
 
 type Ref<T> = { current: T }

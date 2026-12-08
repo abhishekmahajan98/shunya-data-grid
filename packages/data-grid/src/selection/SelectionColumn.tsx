@@ -1,5 +1,5 @@
 import type { ColumnDef, Row, RowData } from '@tanstack/react-table'
-import type { ShunyaFeatures } from '../features'
+import type { ShunyaFeatures } from '../core/features'
 
 /** Id of the generated checkbox column. */
 export const SELECTION_COLUMN_ID = 'st-selection'

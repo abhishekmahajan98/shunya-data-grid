@@ -1,13 +1,13 @@
 import type { Row, RowData } from '@tanstack/react-table'
-import { columnMeta, textOf } from '../columnDefs'
-import { joinCells, splitCells } from '../clipboard'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { toRowNode } from '../rowNode'
-import type { ClipboardCopyParams, ShunyaGridApi } from '../rowSelection'
-import type { Editing } from './editing'
-import { cellIdOf, columnRef, findRow, rowDataOf, shownHeader, type CellChange, type EditSession } from './gridHelpers'
-import { SELECTION_COLUMN_ID } from './SelectionColumn'
-import type { ShunyaDataGridProps } from './ShunyaDataGrid'
+import { columnMeta, textOf } from '../core/columnDefs'
+import { joinCells, splitCells } from './clipboard'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { toRowNode } from '../core/rowNode'
+import type { ClipboardCopyParams, ShunyaGridApi } from '../core/api'
+import type { Editing } from '../editing/editing'
+import { cellIdOf, columnRef, findRow, rowDataOf, shownHeader, type CellChange, type EditSession } from '../grid/gridHelpers'
+import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
+import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
 
 export function shownText(el: HTMLElement, value: unknown) {
   const text = el.innerText.trim()

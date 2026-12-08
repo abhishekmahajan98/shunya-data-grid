@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { RowData } from '@tanstack/react-table'
-import type { PreparedColumns } from '../columnDefs'
-import type { ShunyaTable } from '../features'
-import type { ColumnState, ShunyaGridApi } from '../rowSelection'
+import type { PreparedColumns } from '../core/columnDefs'
+import type { ShunyaTable } from '../core/features'
+import type { ColumnState, ShunyaGridApi } from '../core/api'
 import type { ShunyaDataGridProps } from './ShunyaDataGrid'
 
 type Ref<T> = { current: T }

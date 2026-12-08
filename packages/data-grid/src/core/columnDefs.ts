@@ -18,7 +18,7 @@ import {
 } from './dataTypes'
 import type { ShunyaFeatures } from './features'
 import { rootRowNode, toRowNode } from './rowNode'
-import type { CellChangeSource, RowNode, ShunyaGridApi } from './rowSelection'
+import type { CellChangeSource, RowNode, ShunyaGridApi } from './api'
 
 /**
  * Column definition.

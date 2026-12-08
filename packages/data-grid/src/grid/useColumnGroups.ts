@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RowData } from '@tanstack/react-table'
-import type { PreparedColumns } from '../columnDefs'
-import type { ShunyaTable } from '../features'
+import type { PreparedColumns } from '../core/columnDefs'
+import type { ShunyaTable } from '../core/features'
 
 /**
  * Which column groups are open, and the visibility of the columns they show or hide.

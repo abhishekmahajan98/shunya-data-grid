@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
-import { textOf, type CellEditor, type CellEditorName, type CellEditorParams } from '../columnDefs'
+import { textOf, type CellEditor, type CellEditorName, type CellEditorParams } from '../core/columnDefs'
 
 type Params = CellEditorParams<unknown> & Record<string, unknown>
 

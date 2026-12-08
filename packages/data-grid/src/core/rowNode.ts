@@ -1,6 +1,6 @@
 import type { Row, RowData } from '@tanstack/react-table'
 import type { ShunyaFeatures } from './features'
-import type { RowNode } from './rowSelection'
+import type { RowNode } from './api'
 
 /** The `RowNode` handed to callbacks. Children and the parent are built when read. */
 export function toRowNode<TData extends RowData>(

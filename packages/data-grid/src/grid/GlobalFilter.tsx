@@ -1,5 +1,5 @@
 import type { ReactTable, RowData } from '@tanstack/react-table'
-import type { ShunyaFeatures } from '../features'
+import type { ShunyaFeatures } from '../core/features'
 
 /** One query applied across filterable columns by the filtered row model. */
 export function GlobalFilter<TData extends RowData>({

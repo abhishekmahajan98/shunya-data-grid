@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { AUTO_GROUP_COLUMN_ID } from './AutoGroupColumn'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { AUTO_GROUP_COLUMN_ID } from '../grouping/AutoGroupColumn'
 import { ColumnCols } from './GridHeader'
 import { alignClass, numClass, pinClass, pinOffset } from './gridHelpers'
 

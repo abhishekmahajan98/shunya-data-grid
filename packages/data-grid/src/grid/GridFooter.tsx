@@ -1,5 +1,5 @@
 import type { RowData } from '@tanstack/react-table'
-import type { ShunyaTable } from '../features'
+import type { ShunyaTable } from '../core/features'
 
 /** Page controls and the selected cell count. */
 export function GridFooter<TData extends RowData>({

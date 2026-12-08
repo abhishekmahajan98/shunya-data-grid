@@ -7,10 +7,10 @@ import {
   type CellProbe,
   type CellValueCommit,
   type ColDef,
-} from '../columnDefs'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { toRowNode } from '../rowNode'
-import type { CellChangeSource, CellPosition, ShunyaGridApi } from '../rowSelection'
+} from '../core/columnDefs'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { toRowNode } from '../core/rowNode'
+import type { CellChangeSource, CellPosition, ShunyaGridApi } from '../core/api'
 import { typedStart } from './CellEditors'
 import {
   columnRef,
@@ -20,8 +20,8 @@ import {
   rowDataOf,
   type CellChange,
   type EditSession,
-} from './gridHelpers'
-import type { ShunyaDataGridProps } from './ShunyaDataGrid'
+} from '../grid/gridHelpers'
+import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
 
 type Ref<T> = { current: T }
 type FocusCell = { rowId: string; colId: string } | null

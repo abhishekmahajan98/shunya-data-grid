@@ -1,5 +1,5 @@
 import type { Column, RowData, Table } from '@tanstack/react-table'
-import type { ShunyaFeatures } from '../features'
+import type { ShunyaFeatures } from '../core/features'
 
 export function columnLabel<TData extends RowData>(
   column: Column<ShunyaFeatures, TData>,

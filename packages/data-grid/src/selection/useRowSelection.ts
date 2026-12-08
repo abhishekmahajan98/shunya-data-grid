@@ -1,18 +1,12 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { toRowNode } from '../rowNode'
-import {
-  changedSelectionIds,
-  selectionFromRowClick,
-  type RowSelectionOptions,
-  type SelectionMap,
-  type SelectionSource,
-  type ShunyaGridApi,
-} from '../rowSelection'
-import { groupLeaves, rowDataOf, rowsForMode } from './gridHelpers'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { toRowNode } from '../core/rowNode'
+import type { RowSelectionOptions, SelectionMap, SelectionSource, ShunyaGridApi } from '../core/api'
+import { changedSelectionIds, selectionFromRowClick } from './rowSelection'
+import { groupLeaves, rowDataOf, rowsForMode } from '../grid/gridHelpers'
 import type { SelectionHandlers } from './SelectionColumn'
-import type { ShunyaDataGridProps } from './ShunyaDataGrid'
+import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
 
 type Ref<T> = { current: T }
 

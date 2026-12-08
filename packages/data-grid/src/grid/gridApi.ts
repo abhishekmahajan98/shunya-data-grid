@@ -1,9 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import type { ColDef, PreparedColumns } from '../columnDefs'
-import { toFilterModel, type FilterType } from '../dataTypes'
-import type { ShunyaFeatures, ShunyaTable } from '../features'
-import { toRowNode } from '../rowNode'
+import type { ColDef, PreparedColumns } from '../core/columnDefs'
+import { toFilterModel, type FilterType } from '../core/dataTypes'
+import type { ShunyaFeatures, ShunyaTable } from '../core/features'
+import { toRowNode } from '../core/rowNode'
 import type {
   FilterModel,
   RowNode,
@@ -12,8 +12,8 @@ import type {
   SelectionMap,
   SelectionSource,
   ShunyaGridApi,
-} from '../rowSelection'
-import { AUTO_GROUP_COLUMN_ID } from './AutoGroupColumn'
+} from '../core/api'
+import { AUTO_GROUP_COLUMN_ID } from '../grouping/AutoGroupColumn'
 import {
   allExpanded,
   findRow,
@@ -27,7 +27,7 @@ import {
   type EditSession,
   type GridActions,
 } from './gridHelpers'
-import { SELECTION_COLUMN_ID } from './SelectionColumn'
+import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
 
 type Ref<T> = { current: T }
 

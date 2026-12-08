@@ -11,9 +11,9 @@ import {
   type SetFilterModel,
   type TextFilterModel,
   setKey,
-} from '../dataTypes'
-import type { ShunyaFeatures } from '../features'
-import { columnLabel } from './ColumnVisibility'
+} from '../core/dataTypes'
+import type { ShunyaFeatures } from '../core/features'
+import { columnLabel } from '../grid/ColumnVisibility'
 
 function closeMenu(event: MouseEvent<HTMLButtonElement>) {
   event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
