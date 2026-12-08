@@ -132,6 +132,28 @@ A click on a cell focuses it. Ctrl+V / Command+V pastes into the editable cells 
 />
 ```
 
+## Styling cells and rows
+
+`cellStyle` on a column is a style object, or a function of the cell that returns one. `cellClass` is a class name, a list, or a function. `cellClassRules` keeps each class on the cell while its rule returns true. Each function receives `{ value, data, node, colDef, column, rowIndex, api, context }`. On the data grid, `rowStyle` and `rowClass` apply to every row, `getRowStyle` and `getRowClass` decide per row, and `rowClassRules` works like `cellClassRules`. They receive `{ data, node, rowIndex, api, context }`. They run again on every draw, so new `rowData`, edits, pastes, and rules that read your component's state update them. When you change a row object in place, call `api.refreshCells()`. It reads those cells again and updates the ones on screen, without redrawing the grid. A custom cell re-renders only when its value changed, unless you pass `force: true`. Pass `rowNodes` and `columns` to limit which cells. `redrawRows` mounts those cells fresh.
+
+`enableCellChangeFlash: true` on a column flashes a cell when its value changes: from new `rowData` (matched by `getRowId`), an edit, a paste, or `refreshCells`. `suppressFlash: true` on `refreshCells` skips it. A change caused by a filter, such as a group total, flashes only with `allowShowChangeAfterFilter`. `cellFlashDuration` (500 ms) and `cellFadeDuration` (1000 ms) set the timing, and the `cellFlashBackgroundColor` theme param sets the color. `api.flashCells({ rowNodes, columns, flashDuration, fadeDuration })` flashes cells on demand. `api.redrawRows({ rowNodes })` builds those rows again from scratch, so custom cells mount fresh. A background in a row style paints every cell in that row. For a row class, give the cells the color: `.st-root tr.late > .st-td { background: #fde2e2 }`.
+
+```tsx
+<ShunyaDataGrid
+  rowData={orders}
+  columnDefs={[
+    { field: 'item' },
+    {
+      field: 'total',
+      cellClassRules: { 'st-low': ({ value }) => Number(value) < 10 },
+      cellStyle: ({ value }) => (Number(value) > 100 ? { color: 'green', fontWeight: 600 } : null),
+    },
+  ]}
+  getRowStyle={({ data }) => (data?.status === 'late' ? { background: '#fde2e2' } : undefined)}
+  rowClassRules={{ late: ({ data }) => data?.status === 'late' }}
+/>
+```
+
 ## Custom cells
 
 `cellRenderer` draws the cell. It receives the cell, the row, the column, the grid `api`, and `setValue`. Return a button, a list, or any other element. `setValue` writes `field` on the row and fires `onCellValueChanged`. `valueSetter` writes the value itself and the grid skips `field`. Return false to leave the cell unchanged. Put the new row into your state from `onCellValueChanged`, the same way an edit does. `cellRenderer` may be a name from `components`. `cellRendererParams` adds props, and a function there runs on each draw. `cellRendererSelector` picks a renderer for one row. `context` on the data grid is `context` on the cell. `refreshCell` draws the cell again. `setTooltip` sets the browser tooltip. `eGridCell` is the `td` after the first paint. Arrow keys move between buttons and links in the cell. `suppressMouseEventHandling` skips selecting the row, selecting cells, and editing. The row click still fires, with `isEventHandlingSuppressed`. `isFullWidthRow` draws that row as one cell, using `fullWidthCellRenderer`. `registerRowDragger` on a handle fires `onRowDragEnd` after the pointer moves. A button column has no `field`. `headerName` is the words in the header. A list that opens only while the cell is edited is `cellEditor`.

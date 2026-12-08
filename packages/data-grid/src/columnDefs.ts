@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -134,6 +135,14 @@ export type ColDef<TData> = {
   headerAlign?: 'left' | 'center' | 'right'
   /** Cell text. Left unless set. A number stays right until this is set. */
   cellAlign?: 'left' | 'center' | 'right'
+  /** Flashes a cell when its value changes, from new row data, an edit, or `refreshCells`. */
+  enableCellChangeFlash?: boolean
+  /** Inline style on each cell. A function decides per cell. */
+  cellStyle?: CSSProperties | ((params: CellClassParams<TData>) => CSSProperties | null | undefined)
+  /** Class names on each cell. A function decides per cell. */
+  cellClass?: string | string[] | ((params: CellClassParams<TData>) => string | string[] | null | undefined)
+  /** Each class is on the cell while its rule returns true. */
+  cellClassRules?: ClassRules<CellClassParams<TData>>
   /** A function, or a name from the data grid's `components`. */
   cellRenderer?: string | CellRenderer<TData>
   /** Merged into the props passed to `cellRenderer`. A function runs on each draw. */
@@ -273,6 +282,35 @@ export type CellProbe<TData> = {
   colDef: ColDef<TData>
   api: ShunyaGridApi<TData> | undefined
   context: unknown
+}
+
+/** Passed to `cellStyle`, `cellClass`, and `cellClassRules`. */
+export type CellClassParams<TData> = CellProbe<TData> & {
+  column: { id: string; field?: string }
+  rowIndex: number | null
+}
+
+/** Passed to `getRowStyle`, `getRowClass`, and `rowClassRules`. */
+export type RowClassParams<TData> = {
+  data: TData | undefined
+  node: RowNode<TData>
+  rowIndex: number | null
+  api: ShunyaGridApi<TData> | undefined
+  context: unknown
+}
+
+export type ClassRules<TParams> = Record<string, (params: TParams) => boolean>
+
+/** Joins fixed classes, computed classes, and the classes whose rules pass. */
+export function classesOf<TParams>(
+  fixed: string | string[] | ((params: TParams) => string | string[] | null | undefined) | undefined,
+  rules: ClassRules<TParams> | undefined,
+  params: TParams,
+): string {
+  const picked = typeof fixed === 'function' ? fixed(params) : fixed
+  const names = picked == null ? [] : Array.isArray(picked) ? [...picked] : [picked]
+  for (const [name, rule] of Object.entries(rules ?? {})) if (rule(params)) names.push(name)
+  return names.join(' ')
 }
 
 /** Props for `cellRenderer`. Extra keys come from `cellRendererParams`. */

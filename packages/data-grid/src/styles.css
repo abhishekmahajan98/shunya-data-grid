@@ -21,6 +21,7 @@
   --_st-row-hover-color: var(--st-row-hover-color, var(--st-theme-row-hover-color, color-mix(in srgb, var(--_st-accent-color) 7%, var(--_st-background-color))));
   --_st-selected-row-background-color: var(--st-selected-row-background-color, var(--st-theme-selected-row-background-color, color-mix(in srgb, var(--_st-accent-color) 16%, var(--_st-background-color))));
   --_st-selected-cell-background-color: var(--st-selected-cell-background-color, var(--st-theme-selected-cell-background-color, color-mix(in srgb, var(--_st-accent-color) 28%, var(--_st-background-color))));
+  --_st-cell-flash-background-color: var(--st-cell-flash-background-color, var(--st-theme-cell-flash-background-color, color-mix(in srgb, var(--_st-accent-color) 30%, transparent)));
   --_st-copied-background-color: var(--st-copied-background-color, var(--st-theme-copied-background-color, color-mix(in srgb, var(--_st-accent-color) 40%, transparent)));
   --_st-editable-cell-background-color: var(--st-editable-cell-background-color, var(--st-theme-editable-cell-background-color, color-mix(in srgb, #c4a574 28%, var(--_st-background-color))));
   --_st-font-family: var(--st-font-family, var(--st-theme-font-family, system-ui, -apple-system, "Segoe UI", sans-serif));

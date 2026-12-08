@@ -182,6 +182,28 @@ export type ShunyaGridApi<TData> = {
   redoCellEditing: () => void
   getCurrentUndoSize: () => number
   getCurrentRedoSize: () => number
+  /**
+   * Reads cells again after row data changed in place, and updates the ones on screen.
+   * The grid does not re-render. A custom cell re-renders when its value changed, or when `force` is set.
+   * Only `rowNodes` and `columns` are read again; leave either out for all of them.
+   * Changed cells in `enableCellChangeFlash` columns flash unless `suppressFlash`.
+   * `force` also redraws the cells whose value is the same.
+   */
+  refreshCells: (params?: {
+    rowNodes?: { id: string }[]
+    columns?: string[]
+    force?: boolean
+    suppressFlash?: boolean
+  }) => void
+  /** Builds the rows again from scratch, so custom cells mount fresh. Leave out `rowNodes` for every row. */
+  redrawRows: (params?: { rowNodes?: { id: string }[] }) => void
+  /** Flashes cells now. Leave out `rowNodes` or `columns` for every drawn row or column. Durations are in ms. */
+  flashCells: (params?: {
+    rowNodes?: { id: string }[]
+    columns?: string[]
+    flashDuration?: number
+    fadeDuration?: number
+  }) => void
   /** The selected cells, or else the selected rows, or else the focused cell. */
   copyToClipboard: (params?: ClipboardCopyParams) => void
   copySelectedRowsToClipboard: (params?: ClipboardCopyParams) => void

@@ -5,7 +5,9 @@ import {
   useMemo,
   useRef,
   useState,
+  Fragment,
   type CSSProperties,
+  type ReactNode,
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
@@ -15,6 +17,7 @@ import baseCss from '../styles.css?inline'
 import type { Column, Row, RowData } from '@tanstack/react-table'
 import {
   applyCellWrite,
+  classesOf,
   columnMeta,
   createColumns,
   CustomCell,
@@ -28,7 +31,9 @@ import {
   type CellRenderer,
   type CellRuntime,
   type CellValueCommit,
+  type ClassRules,
   type ColDef,
+  type RowClassParams,
   type ColumnInput,
   type RowClickedEvent,
   type RowDragEndEvent,
@@ -305,6 +310,22 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   context?: unknown
   /** Named renderers and editors. A column sets `cellRenderer` or `cellEditor` to a key. */
   components?: Record<string, CellRenderer<TData> | CellEditor<TData>>
+  /** How long a changed cell stays lit, in ms. 500 unless set. */
+  cellFlashDuration?: number
+  /** How long a lit cell takes to fade, in ms. 1000 unless set. */
+  cellFadeDuration?: number
+  /** Flashes values that changed because a filter changed, such as group totals. */
+  allowShowChangeAfterFilter?: boolean
+  /** Inline style on every row. */
+  rowStyle?: CSSProperties
+  /** Inline style per row. Merged over `rowStyle`. */
+  getRowStyle?: (params: RowClassParams<TData>) => CSSProperties | null | undefined
+  /** Class names on every row. */
+  rowClass?: string | string[]
+  /** Class names per row. Added to `rowClass`. */
+  getRowClass?: (params: RowClassParams<TData>) => string | string[] | null | undefined
+  /** Each class is on the row while its rule returns true. */
+  rowClassRules?: ClassRules<RowClassParams<TData>>
   /** Draws this row as one cell. `fullWidthCellRenderer` draws that cell. */
   isFullWidthRow?: (params: { data: TData | undefined }) => boolean
   /** A function, or a name from `components`. */
@@ -446,11 +467,113 @@ function cellIdOf(cell: { rowId: string; colId: string }) {
   return `${cell.rowId}_${cell.colId}`
 }
 
-/** Drops a row's remembered values after the grid writes to it, so the new value is read. */
+/** A value drawn in a flashing column, with the row data it came from. */
+type ShownValue = { value: unknown; data: unknown }
+
+/** Lights a cell, holds for `flash` ms, then fades over `fade` ms. */
+function lightCell(cell: HTMLElement, flash: number, fade: number) {
+  if (flash + fade <= 0 || typeof cell.animate !== 'function') return
+  const color = getComputedStyle(cell).getPropertyValue('--_st-cell-flash-background-color').trim()
+  const lit = `inset 0 0 0 999px ${color}`
+  cell.animate(
+    [{ boxShadow: lit }, { boxShadow: lit, offset: flash / (flash + fade) }, { boxShadow: 'inset 0 0 0 999px transparent' }],
+    { duration: flash + fade },
+  )
+}
+
 function forgetValues(row: object) {
   const cached = row as { _valuesCache?: object; _groupingValuesCache?: object }
   cached._valuesCache = Object.create(null)
   cached._groupingValuesCache = Object.create(null)
+}
+
+/** Drops some remembered values. `keep` stays, so a cell being edited still has its old value. */
+function dropCached(row: object, columns: Set<string> | null, keep: ReadonlySet<string> | null) {
+  if (!columns && (keep == null || keep.size === 0)) {
+    forgetValues(row)
+    return
+  }
+  const cache = (row as { _valuesCache?: Record<string, unknown> })._valuesCache
+  if (!cache) return
+  for (const id of columns ?? Object.keys(cache)) if (!keep?.has(id)) delete cache[id]
+}
+
+function readCell(row: { getValue: (id: string) => unknown }, colId: string) {
+  try {
+    return { ok: true as const, value: row.getValue(colId) }
+  } catch {
+    return { ok: false as const, value: undefined }
+  }
+}
+
+function markedList(el: HTMLElement, marker: string, split: string) {
+  return (el.getAttribute(marker) ?? '').split(split).filter(Boolean)
+}
+
+/** Replaces the classes this marker owns, and leaves the cell's own classes in place. */
+function swapMarkedClasses(el: HTMLElement, marker: string, next: string) {
+  for (const name of markedList(el, marker, ' ')) el.classList.remove(name)
+  const names = next.split(' ').filter(Boolean)
+  for (const name of names) el.classList.add(name)
+  el.setAttribute(marker, names.join(' '))
+}
+
+function clearMarkedStyle(el: HTMLElement, marker: string) {
+  const style = el.style as CSSStyleDeclaration & Record<string, string>
+  for (const key of markedList(el, marker, ',')) style[key] = ''
+}
+
+function writeMarkedStyle(el: HTMLElement, marker: string, next: CSSProperties | null | undefined) {
+  const style = el.style as CSSStyleDeclaration & Record<string, string>
+  const keys: string[] = []
+  for (const [key, value] of Object.entries(next ?? {})) {
+    if (value == null || value === '' || typeof value === 'object') continue
+    style[key] = String(value)
+    keys.push(key)
+  }
+  el.setAttribute(marker, keys.join(','))
+}
+
+type SlotHandle = { refresh: () => void; remount: () => void }
+
+type CellRefresh = {
+  rowNodes?: { id: string }[]
+  columns?: string[]
+  force?: boolean
+  suppressFlash?: boolean
+  /** Mounts the cells fresh instead of drawing them again. */
+  remount?: boolean
+}
+
+/**
+ * Draws one cell. `refresh` draws it again from the current row value; `remount` starts it fresh.
+ * The grid itself does not re-render.
+ */
+function CellSlot({
+  cellId,
+  slots,
+  draw,
+}: {
+  cellId: string
+  slots: { readonly current: Map<string, SlotHandle> }
+  draw: () => ReactNode
+}) {
+  const drawRef = useRef(draw)
+  drawRef.current = draw
+  const [version, setVersion] = useState(0)
+  const [mount, setMount] = useState(0)
+  useLayoutEffect(() => {
+    const handle: SlotHandle = {
+      refresh: () => setVersion((n) => n + 1),
+      remount: () => setMount((n) => n + 1),
+    }
+    slots.current.set(cellId, handle)
+    return () => {
+      if (slots.current.get(cellId) === handle) slots.current.delete(cellId)
+    }
+  }, [cellId, slots])
+  void version
+  return <Fragment key={mount}>{drawRef.current()}</Fragment>
 }
 
 function rowClickSuppressed<TData>(
@@ -648,6 +771,14 @@ export function ShunyaDataGrid<TData extends RowData>({
   onRowValueChanged,
   context,
   components,
+  cellFlashDuration = 500,
+  cellFadeDuration = 1000,
+  allowShowChangeAfterFilter = false,
+  rowStyle,
+  getRowStyle,
+  rowClass,
+  getRowClass,
+  rowClassRules,
   isFullWidthRow,
   fullWidthCellRenderer,
   onRowDragEnd,
@@ -689,6 +820,108 @@ export function ShunyaDataGrid<TData extends RowData>({
   const redoStack = useRef<CellChange[][]>([])
   // Bumped after the grid writes cells, so they draw again.
   const [, setWriteTick] = useState(0)
+  // Values in `enableCellChangeFlash` columns: drawn this render, and as last shown.
+  const drawnValues = useRef(new Map<string, ShownValue>())
+  const shownValues = useRef(new Map<string, ShownValue>())
+  const skipFlash = useRef(false)
+  const flashTimes = useRef({ flash: cellFlashDuration, fade: cellFadeDuration })
+  flashTimes.current = { flash: cellFlashDuration, fade: cellFadeDuration }
+  const cellSlots = useRef(new Map<string, SlotHandle>())
+  const refreshRef = useRef<(params?: CellRefresh) => void>(() => {})
+  /**
+   * Reads the named cells again and updates the ones on screen. The grid does not re-render.
+   * Group rows always update, so their totals follow the rows that changed.
+   */
+  function refreshMounted(params?: CellRefresh) {
+    const ids = params?.rowNodes ? new Set(params.rowNodes.map((node) => node.id)) : null
+    const columns = params?.columns ? new Set(params.columns) : null
+    const current = tableRef.current
+    const root = rootRef.current
+    const wanted = (row: { id: string; getIsGrouped: () => boolean }) =>
+      row.getIsGrouped() || ids == null || ids.has(row.id)
+    const session = editingRef.current
+    const oldValues = new Map<string, unknown>()
+    if (root) {
+      for (const tr of root.querySelectorAll<HTMLElement>('tbody tr[data-row]')) {
+        const row = findRow(current, tr.dataset.row ?? '')
+        if (!row || !wanted(row)) continue
+        for (const td of tr.querySelectorAll<HTMLElement>(':scope > td[data-cell]')) {
+          const colId = td.dataset.col
+          const cellId = td.dataset.cell
+          if (!colId || !cellId) continue
+          if (!row.getIsGrouped() && columns && !columns.has(colId)) continue
+          const read = readCell(row, colId)
+          if (read.ok) oldValues.set(cellId, read.value)
+        }
+      }
+    }
+    for (const row of [...current.getCoreRowModel().flatRows, ...current.getGroupedRowModel().flatRows]) {
+      if (!wanted(row)) continue
+      const keep = session?.rowId === row.id ? new Set(session.colIds) : null
+      if (row.getIsGrouped()) forgetValues(row)
+      else dropCached(row, columns, keep)
+    }
+    const remember = (row: Row<ShunyaFeatures, TData>, colId: string, cellId: string) => {
+      const column = current.getColumn(colId)
+      const meta = column ? columnMeta<TData>(column) : undefined
+      if (!meta?.colDef.enableCellChangeFlash) return
+      const read = readCell(row, colId)
+      if (read.ok) shownValues.current.set(cellId, { value: read.value, data: rowDataOf(row) })
+    }
+    if (root) {
+      for (const tr of root.querySelectorAll<HTMLElement>('tbody tr[data-row]')) {
+        const row = findRow(current, tr.dataset.row ?? '')
+        if (!row || !wanted(row)) continue
+        paintRow(tr, row)
+        for (const td of tr.querySelectorAll<HTMLElement>(':scope > td[data-col]')) {
+          const colId = td.dataset.col ?? ''
+          if (!row.getIsGrouped() && columns && !columns.has(colId)) continue
+          const editingCell = session?.rowId === row.id && session.colIds.includes(colId)
+          const cellId = td.dataset.cell
+          const read = readCell(row, colId)
+          const changed = cellId != null && oldValues.has(cellId) && read.ok && !Object.is(oldValues.get(cellId), read.value)
+          if (!editingCell && cellId) {
+            const handle = cellSlots.current.get(cellId)
+            if (params?.remount) handle?.remount()
+            else if (params?.force || changed) handle?.refresh()
+            if (changed) remember(row, colId, cellId)
+            if (changed && !params?.suppressFlash && !params?.remount) {
+              const column = current.getColumn(colId)
+              const meta = column ? columnMeta<TData>(column) : undefined
+              if (meta?.colDef.enableCellChangeFlash) lightCell(td, flashTimes.current.flash, flashTimes.current.fade)
+            }
+          }
+        }
+        const wide = cellSlots.current.get(`${row.id}__wide`)
+        if (params?.remount) wide?.remount()
+        else wide?.refresh()
+      }
+    }
+    for (const [cellId, handle] of cellSlots.current) {
+      if (!cellId.startsWith('st-total:')) continue
+      const colId = cellId.slice(cellId.lastIndexOf(':') + 1)
+      if (columns && !columns.has(colId)) continue
+      if (params?.remount) handle.remount()
+      else handle.refresh()
+    }
+  }
+  refreshRef.current = refreshMounted
+  function flashCells(params?: Parameters<ShunyaGridApi<TData>['flashCells']>[0]) {
+    const root = rootRef.current
+    if (!root) return
+    const rowIds = params?.rowNodes ? new Set(params.rowNodes.map((node) => node.id)) : null
+    const colIds = params?.columns ? new Set(params.columns) : null
+    const flash = params?.flashDuration ?? flashTimes.current.flash
+    const fade = params?.fadeDuration ?? flashTimes.current.fade
+    for (const tr of root.querySelectorAll<HTMLElement>('tbody tr[data-row]')) {
+      if (rowIds && !rowIds.has(tr.dataset.row!)) continue
+      for (const td of tr.querySelectorAll<HTMLElement>(':scope > td[data-col]')) {
+        if (colIds && !colIds.has(td.dataset.col!)) continue
+        if (isInternalColumn(td.dataset.col!)) continue
+        lightCell(td, flash, fade)
+      }
+    }
+  }
   const [copied, setCopied] = useState<{ cells: ReadonlySet<string>; rows: ReadonlySet<string> } | null>(null)
   const flashTimer = useRef(0)
   // Joined into a string so new row data only rebuilds columns when a type changes.
@@ -1196,6 +1429,9 @@ export function ShunyaDataGrid<TData extends RowData>({
       redoCellEditing: () => actions.current.redo(),
       getCurrentUndoSize: () => undoStack.current.length,
       getCurrentRedoSize: () => redoStack.current.length,
+      refreshCells: (params) => refreshRef.current(params),
+      redrawRows: (params) => refreshRef.current({ rowNodes: params?.rowNodes, remount: true, suppressFlash: true }),
+      flashCells: (params) => flashCells(params),
       copyToClipboard: (params) => actions.current.copy(params, 'any'),
       copySelectedRowsToClipboard: (params) => actions.current.copy(params, 'rows'),
       copySelectedRangeToClipboard: (params) => actions.current.copy(params, 'cells'),
@@ -1446,6 +1682,54 @@ export function ShunyaDataGrid<TData extends RowData>({
   }
   function probeOf(row: Row<ShunyaFeatures, TData>, colId: string, def: ColDef<TData>): CellProbe<TData> {
     return { value: row.getValue(colId), data: rowDataOf(row), node: toRowNode(row), colDef: def, api, context }
+  }
+  function rowLook(row: Row<ShunyaFeatures, TData>) {
+    const rowIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
+    const params =
+      getRowStyle || getRowClass || rowClassRules
+        ? { data: rowDataOf(row), node: toRowNode(row), rowIndex, api, context }
+        : null
+    const style: CSSProperties = { ...rowStyle, ...(params && getRowStyle?.(params)) }
+    const className = [classesOf(rowClass, undefined, params), params ? classesOf(getRowClass, rowClassRules, params) : '']
+      .filter(Boolean)
+      .join(' ')
+    const paint: CSSProperties = {
+      ...(style.background != null ? { background: style.background } : null),
+      ...(style.backgroundColor != null ? { backgroundColor: style.backgroundColor } : null),
+    }
+    return { className, style, paint }
+  }
+  function cellLook(row: Row<ShunyaFeatures, TData>, colId: string) {
+    const column = tableRef.current.getColumn(colId)
+    const def = column ? columnMeta<TData>(column)?.colDef : undefined
+    if (!def || !(def.cellStyle || def.cellClass || def.cellClassRules)) return { className: '', style: {} as CSSProperties }
+    const params = {
+      ...probeOf(row, colId, def),
+      column: columnRef(colId, def),
+      rowIndex: row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index,
+    }
+    const style = typeof def.cellStyle === 'function' ? def.cellStyle(params) : def.cellStyle
+    return { className: classesOf(def.cellClass, def.cellClassRules, params), style: style ?? {} }
+  }
+  /** Writes the row and cell classes and styles onto the elements already on screen. */
+  function paintRow(tr: HTMLElement, row: Row<ShunyaFeatures, TData>) {
+    const look = rowLook(row)
+    swapMarkedClasses(tr, 'data-st-row-class', look.className)
+    clearMarkedStyle(tr, 'data-st-row-style')
+    writeMarkedStyle(tr, 'data-st-row-style', look.style)
+    for (const td of tr.querySelectorAll<HTMLElement>(':scope > td')) {
+      clearMarkedStyle(td, 'data-st-row-paint')
+      clearMarkedStyle(td, 'data-st-cell-style')
+      writeMarkedStyle(td, 'data-st-row-paint', look.paint)
+      const colId = td.dataset.col
+      if (!colId) {
+        writeMarkedStyle(td, 'data-st-cell-style', {})
+        continue
+      }
+      const cell = cellLook(row, colId)
+      swapMarkedClasses(td, 'data-st-cell-class', cell.className)
+      writeMarkedStyle(td, 'data-st-cell-style', cell.style)
+    }
   }
   function canEditCell(row: Row<ShunyaFeatures, TData> | undefined, colId: string) {
     if (!row || row.getIsGrouped()) return false
@@ -2054,6 +2338,32 @@ export function ShunyaDataGrid<TData extends RowData>({
   }, [expanded, onRowGroupOpened, api])
 
   const { pageIndex, pageSize } = dataGrid.state.pagination
+  const drawnNow = new Map<string, ShownValue>()
+  drawnValues.current = drawnNow
+  const filterState = dataGrid.state.columnFilters
+  const quickState = dataGrid.state.globalFilter
+  const lastFilters = useRef({ filterState, quickState })
+  // Lights cells in `enableCellChangeFlash` columns whose value changed since they were last drawn.
+  // A new row object only counts under `getRowId`, since without it new data means new rows.
+  useLayoutEffect(() => {
+    const before = shownValues.current
+    const now = drawnValues.current
+    shownValues.current = now
+    const filtered =
+      lastFilters.current.filterState !== filterState || lastFilters.current.quickState !== quickState
+    lastFilters.current = { filterState, quickState }
+    const skip = skipFlash.current || (filtered && !allowShowChangeAfterFilter)
+    skipFlash.current = false
+    if (skip || before.size === 0) return
+    const root = rootRef.current
+    for (const [id, shown] of now) {
+      const old = before.get(id)
+      if (!old || Object.is(old.value, shown.value)) continue
+      if (getRowId == null && old.data !== shown.data) continue
+      const cell = root?.querySelector<HTMLElement>(`td[data-cell="${CSS.escape(id)}"]`)
+      if (cell) lightCell(cell, flashTimes.current.flash, flashTimes.current.fade)
+    }
+  })
   const showPagePanel = pagination && !suppressPaginationPanel
   const pageSizes =
     paginationPageSizeSelector === false || (pagination && paginationAutoPageSize && height != null)
@@ -2225,19 +2535,6 @@ export function ShunyaDataGrid<TData extends RowData>({
   function totalCells(source: 'grand' | Row<ShunyaFeatures, TData>) {
     return dataGrid.getVisibleLeafColumns().map((column) => {
       const pinned = column.getIsPinned()
-      let text = ''
-      if (column.id === AUTO_GROUP_COLUMN_ID) {
-        text = source === 'grand' ? totalLabel(-1, undefined) : totalLabel(source.depth, source.groupingValue)
-      } else if (source === 'grand') {
-        const fn = column.columnDef.aggregationFn
-        if (fn != null && fn !== 'auto') {
-          const value = column.getAggregationValue()
-          text = value == null ? '' : String(value)
-        }
-      } else {
-        const value = source.getValue(column.id)
-        text = value == null ? '' : String(value)
-      }
       return (
         <td
           key={column.id}
@@ -2251,11 +2548,30 @@ export function ShunyaDataGrid<TData extends RowData>({
                 : null),
           }}
         >
-          {column.id === AUTO_GROUP_COLUMN_ID && source !== 'grand' ? (
-            <div style={{ paddingLeft: source.depth * 16 }}>{text}</div>
-          ) : (
-            text
-          )}
+          <CellSlot
+            cellId={`st-total:${source === 'grand' ? 'grand' : source.id}:${column.id}`}
+            slots={cellSlots}
+            draw={() => {
+              let next = ''
+              if (column.id === AUTO_GROUP_COLUMN_ID) {
+                next = source === 'grand' ? totalLabel(-1, undefined) : totalLabel(source.depth, source.groupingValue)
+              } else if (source === 'grand') {
+                const fn = column.columnDef.aggregationFn
+                if (fn != null && fn !== 'auto') {
+                  const value = column.getAggregationValue()
+                  next = value == null ? '' : String(value)
+                }
+              } else {
+                const value = source.getValue(column.id)
+                next = value == null ? '' : String(value)
+              }
+              return column.id === AUTO_GROUP_COLUMN_ID && source !== 'grand' ? (
+                <div style={{ paddingLeft: source.depth * 16 }}>{next}</div>
+              ) : (
+                next
+              )
+            }}
+          />
         </td>
       )
     })
@@ -2527,22 +2843,44 @@ export function ShunyaDataGrid<TData extends RowData>({
                     : fullWidthCellRenderer
                 const wideIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
                 const groupRowWide = groupDisplayType === 'groupRows' && row.getIsGrouped()
+                const rowParams: RowClassParams<TData> | null =
+                  getRowStyle || getRowClass || rowClassRules
+                    ? { data: wideData, node: toRowNode(row), rowIndex: wideIndex, api, context }
+                    : null
+                const customRowStyle: CSSProperties = { ...rowStyle, ...(rowParams && getRowStyle?.(rowParams)) }
+                const rowClassName = [
+                  classesOf(rowClass, undefined, rowParams),
+                  rowParams ? classesOf(getRowClass, rowClassRules, rowParams) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+                // Cells paint their own background, so a row background is drawn on each cell.
+                const rowPaint: CSSProperties = {
+                  ...(customRowStyle.background != null ? { background: customRowStyle.background } : null),
+                  ...(customRowStyle.backgroundColor != null
+                    ? { backgroundColor: customRowStyle.backgroundColor }
+                    : null),
+                }
                 return (
                   <tr
                     key={item.key}
                     data-row={row.id}
+                    data-st-row-class={rowClassName}
+                    data-st-row-style={Object.keys(customRowStyle).join(',')}
                     className={[
                       pinClass(pinned),
                       row.getIsGrouped() ? 'st-group-row' : '',
                       copied?.rows.has(row.id) ? 'st-copied' : '',
+                      rowClassName,
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    style={
-                      pinned === 'top' || pinned === 'bottom'
+                    style={{
+                      ...customRowStyle,
+                      ...(pinned === 'top' || pinned === 'bottom'
                         ? pinOffset(row.getPinnedIndex() * PINNED_ROW_HEIGHT)
-                        : undefined
-                    }
+                        : null),
+                    }}
                     onClick={(event) => {
                       if (cellGesture.current === 2) {
                         cellGesture.current = 0
@@ -2569,8 +2907,16 @@ export function ShunyaDataGrid<TData extends RowData>({
                     }
                   >
                     {wide ? (
-                      <td colSpan={visibleCells.length || 1} className="st-td st-full-width">
+                      <td
+                        colSpan={visibleCells.length || 1}
+                        className="st-td st-full-width"
+                        data-st-row-paint={Object.keys(rowPaint).join(',')}
+                      >
                         {wideRender ? (
+                          <CellSlot
+                            cellId={`${row.id}__wide`}
+                            slots={cellSlots}
+                            draw={() => (
                           <CustomCell
                             render={wideRender}
                             onDragEnd={onRowDragEnd}
@@ -2611,14 +2957,26 @@ export function ShunyaDataGrid<TData extends RowData>({
                               formatValue: (next) => (next == null ? '' : String(next)),
                             }}
                           />
+                            )}
+                          />
                         ) : null}
                       </td>
                     ) : groupRowWide ? (
-                      <td colSpan={visibleCells.length || 1} className="st-td st-full-width st-group-row-cell">
-                        <GroupCell
-                          row={row}
-                          dataGrid={dataGrid}
-                          suppressCount={groupRowRendererParams?.suppressCount === true}
+                      <td
+                        colSpan={visibleCells.length || 1}
+                        className="st-td st-full-width st-group-row-cell"
+                        data-st-row-paint={Object.keys(rowPaint).join(',')}
+                      >
+                        <CellSlot
+                          cellId={`${row.id}__wide`}
+                          slots={cellSlots}
+                          draw={() => (
+                            <GroupCell
+                              row={row}
+                              dataGrid={dataGrid}
+                              suppressCount={groupRowRendererParams?.suppressCount === true}
+                            />
+                          )}
                         />
                       </td>
                     ) : visibleCells.map((cell) => {
@@ -2643,6 +3001,21 @@ export function ShunyaDataGrid<TData extends RowData>({
                         !isAutoGroupColumn(colId) &&
                         !groupHere
                       const rowData = rowDataOf(row)
+                      const def = meta?.colDef
+                      if (def?.enableCellChangeFlash) drawnNow.set(cell.id, { value: cell.getValue(), data: rowData })
+                      const styled = def && (def.cellStyle || def.cellClass || def.cellClassRules)
+                      const cellParams =
+                        styled && def
+                          ? { ...probeOf(row, colId, def), column: columnRef(colId, def), rowIndex: wideIndex }
+                          : null
+                      const cellClassName =
+                        cellParams && def ? classesOf(def.cellClass, def.cellClassRules, cellParams) : ''
+                      const customCellStyle =
+                        cellParams && def
+                          ? typeof def.cellStyle === 'function'
+                            ? def.cellStyle(cellParams)
+                            : def.cellStyle
+                          : undefined
                       function blocksMouse() {
                         return suppressesMouse(cell.column, cell.getValue(), rowData)
                       }
@@ -2654,6 +3027,9 @@ export function ShunyaDataGrid<TData extends RowData>({
                           key={cell.id}
                           data-cell={cell.id}
                           data-col={colId}
+                          data-st-cell-class={cellClassName}
+                          data-st-cell-style={Object.keys(customCellStyle ?? {}).join(',')}
+                          data-st-row-paint={Object.keys(rowPaint).join(',')}
                           onMouseDown={(event) => {
                             if (event.button !== 0) return
                             if (blocksMouse()) return
@@ -2735,10 +3111,13 @@ export function ShunyaDataGrid<TData extends RowData>({
                             canEdit ? 'st-editable' : '',
                             focused ? 'st-cell-focus' : '',
                             editingThis ? 'st-cell-editing' : '',
+                            cellClassName,
                           ]
                             .filter(Boolean)
                             .join(' ')}
                           style={{
+                            ...rowPaint,
+                            ...customCellStyle,
                             width: cell.column.getSize(),
                             ...(columnPinned === 'start'
                               ? pinOffset(cell.column.getStart('start'))
@@ -2775,17 +3154,26 @@ export function ShunyaDataGrid<TData extends RowData>({
                                 />
                               )
                             })()
-                          ) : groupHere ? (
-                            <GroupCell
-                              row={row}
-                              dataGrid={dataGrid}
-                              levelColumnId={typeof showGroup === 'string' ? showGroup : undefined}
-                              suppressCount={
-                                (meta?.colDef.cellRendererParams as { suppressCount?: boolean } | undefined)?.suppressCount === true
+                          ) : (
+                            <CellSlot
+                              cellId={cell.id}
+                              slots={cellSlots}
+                              draw={() =>
+                                groupHere ? (
+                                  <GroupCell
+                                    row={row}
+                                    dataGrid={dataGrid}
+                                    levelColumnId={typeof showGroup === 'string' ? showGroup : undefined}
+                                    suppressCount={
+                                      (meta?.colDef.cellRendererParams as { suppressCount?: boolean } | undefined)
+                                        ?.suppressCount === true
+                                    }
+                                  />
+                                ) : (
+                                  <dataGrid.FlexRender cell={cell} />
+                                )
                               }
                             />
-                          ) : (
-                            <dataGrid.FlexRender cell={cell} />
                           )}
                         </td>
                       )
