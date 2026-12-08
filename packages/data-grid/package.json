@@ -2,6 +2,10 @@
   "name": "@shunyadev/data-grid",
   "version": "0.1.1",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abhishekmahajan98/shunya-data-grid.git"
+  },
   "type": "module",
   "files": ["dist"],
   "main": "./src/index.ts",
