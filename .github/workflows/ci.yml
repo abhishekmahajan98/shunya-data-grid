@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The changelog check needs this pull request and the main commit it came from. Two levels is enough, and older history stays put.
+          fetch-depth: 2
 
       - uses: pnpm/action-setup@v4
         with:
