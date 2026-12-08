@@ -80,6 +80,46 @@ The letters in a cell do not highlight. With `cellSelection`, press a cell and d
 />
 ```
 
+## Custom cells
+
+`cellRenderer` draws the cell. It receives the cell, the row, the column, the grid `api`, and `setValue`. Return a button, a list, or any other element. `setValue` writes `field` on the row and fires `onCellValueChanged`. `valueSetter` writes the value itself and the grid skips `field`. Return false to leave the cell unchanged. Put the new row into your state from `onCellValueChanged`, the same way an edit does. `cellRenderer` may be a name from `components`. `cellRendererParams` adds props, and a function there runs on each draw. `cellRendererSelector` picks a renderer for one row. `context` on the data grid is `context` on the cell. `refreshCell` draws the cell again. `setTooltip` sets the browser tooltip. `eGridCell` is the `td` after the first paint. Arrow keys move between buttons and links in the cell. `suppressMouseEventHandling` skips selecting the row, selecting cells, and editing. The row click still fires, with `isEventHandlingSuppressed`. `isFullWidthRow` draws that row as one cell, using `fullWidthCellRenderer`. `registerRowDragger` on a handle fires `onRowDragEnd` after the pointer moves. A button column has no `field`. `headerName` is the words in the header. A list that opens only while the cell is edited is `cellEditor`.
+
+```tsx
+const columnDefs = [
+  {
+    field: 'department',
+    headerName: 'Department',
+    suppressMouseEventHandling: true,
+    cellRenderer: ({ data, setValue }) => (
+      <select
+        aria-label="Department"
+        value={data?.department ?? ''}
+        onChange={(event) => setValue(event.target.value)}
+      >
+        <option value="Engineering">Engineering</option>
+        <option value="Research">Research</option>
+      </select>
+    ),
+  },
+  {
+    headerName: 'Open',
+    sortable: false,
+    suppressMouseEventHandling: true,
+    cellRenderer: ({ data }) => (
+      <button type="button" onClick={() => open(data)}>Open</button>
+    ),
+  },
+]
+
+<ShunyaDataGrid
+  rowData={people}
+  columnDefs={columnDefs}
+  onCellValueChanged={({ data, field, newValue }) => {
+    setPeople((current) => current.map((row) => (row === data ? { ...row, [field]: newValue } : row)))
+  }}
+/>
+```
+
 ## Themes
 
 Three themes are built in: `themePrakash` ("light", the default, plum accent), `themeRatri` ("night", neutral black, light accent), and `themeJamuni` (jamun purple: plum-black, lighter plum accent). Pass `theme={themeRatri}`, adjust one with `themePrakash.withParams({ accentColor: '#22c55e' })`, or make your own with `createTheme`. `spacing` sets the menus and the default padding. `headerSpacing` is the header. `cellSpacing` is the body and the total rows. Each follows `spacing` when unset. `selectedRowBackgroundColor`, `selectedCellBackgroundColor`, and `copiedBackgroundColor` are the selected row, the selected cell, and the copy flash. Each is mixed from the accent until you set it. `editableCellBackgroundColor` is a muted gold wash on the background, so an editable column stands out. Any `--st-*` variable set in your CSS, such as `--st-accent-color`, wins over the theme.

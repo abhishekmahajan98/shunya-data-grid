@@ -14,14 +14,20 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
 import {
+  applyCellWrite,
   createColumns,
+  CustomCell,
   resolveDataTypes,
   shareColumnWidths,
   type AggFunc,
   type CellEditorParams,
+  type CellRenderer,
+  type CellRuntime,
+  type CellValueCommit,
   type ColDef,
   type ColumnInput,
   type RowClickedEvent,
+  type RowDragEndEvent,
 } from '../columnDefs'
 import type { DataTypeDefinitions } from '../dataTypes'
 import { useShunyaDataGrid } from '../create-shunya-data-grid'
@@ -157,6 +163,16 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   clipboard?: ClipboardOptions
   /** One click opens an editor. A double-click opens it until this is set. A column's `singleClickEdit` wins. */
   singleClickEdit?: boolean
+  /** Passed to every custom cell as `context`. */
+  context?: unknown
+  /** Named renderers. A column sets `cellRenderer` to a key. */
+  components?: Record<string, CellRenderer<TData>>
+  /** Draws this row as one cell. `fullWidthCellRenderer` draws that cell. */
+  isFullWidthRow?: (params: { data: TData | undefined }) => boolean
+  /** A function, or a name from `components`. */
+  fullWidthCellRenderer?: string | CellRenderer<TData>
+  /** Fired when a `registerRowDragger` handle is dropped on a row. */
+  onRowDragEnd?: (event: RowDragEndEvent<TData>) => void
   /** Fired when an edit is kept. */
   onCellValueChanged?: (event: CellValueChangedEvent<TData>) => void
   onRowClicked?: (event: RowClickedEvent<TData>) => void
@@ -222,6 +238,25 @@ type EditMeta<TData> = {
   number?: boolean
   singleClickEdit?: boolean
   cellEditor?: (params: CellEditorParams<TData>) => ReactNode
+  suppressMouseEventHandling?: ColDef<TData>['suppressMouseEventHandling']
+}
+
+function suppressesMouse<TData>(column: { columnDef: object }, value: unknown, data: TData | undefined) {
+  const flag = (column.columnDef as { meta?: EditMeta<TData> }).meta?.suppressMouseEventHandling
+  if (typeof flag === 'function') return flag({ value, data }) === true
+  return flag === true
+}
+
+function rowClickSuppressed<TData>(
+  event: { target: EventTarget | null },
+  row: { getIsGrouped: () => boolean; original: TData },
+  cells: { id: string; column: { columnDef: object }; getValue: () => unknown }[],
+) {
+  const td = event.target instanceof Element ? event.target.closest('td') : null
+  const id = td?.getAttribute('data-cell')
+  const cell = id ? cells.find((item) => item.id === id) : undefined
+  if (!cell) return false
+  return suppressesMouse(cell.column, cell.getValue(), row.getIsGrouped() ? undefined : row.original)
 }
 
 function columnEdit<TData>(column: { columnDef: object }) {
@@ -302,6 +337,11 @@ export function ShunyaDataGrid<TData extends RowData>({
   contextMenuItems,
   clipboard,
   singleClickEdit = false,
+  context,
+  components,
+  isFullWidthRow,
+  fullWidthCellRenderer,
+  onRowDragEnd,
   onCellValueChanged,
   onRowClicked,
   onRowDoubleClicked,
@@ -317,8 +357,22 @@ export function ShunyaDataGrid<TData extends RowData>({
   const flashTimer = useRef(0)
   // Joined into a string so new row data only rebuilds columns when a type changes.
   const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
+  const commitRef = useRef<CellValueCommit<TData> | undefined>(undefined)
+  commitRef.current = (event) => {
+    onCellValueChanged?.({ type: 'cellValueChanged', ...event })
+  }
+  const cellRuntime = useRef<CellRuntime<TData>>({ context })
   const prepared = useMemo(
-    () => createColumns(columnDefs, defaultColDef, dataTypesKey.split('\0'), dataTypeDefinitions, aggFuncs),
+    () =>
+      createColumns(
+        columnDefs,
+        defaultColDef,
+        dataTypesKey.split('\0'),
+        dataTypeDefinitions,
+        aggFuncs,
+        commitRef,
+        cellRuntime,
+      ),
     [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions, aggFuncs],
   )
   const columns = useMemo(
@@ -503,6 +557,8 @@ export function ShunyaDataGrid<TData extends RowData>({
       },
     }
   }, [])
+
+  cellRuntime.current = { api, context, components, onRowDragEnd }
 
   const ready = useRef(false)
   useEffect(() => {
@@ -991,6 +1047,11 @@ export function ShunyaDataGrid<TData extends RowData>({
               const pinned = row.getIsPinned()
                 const selected = row.getIsSelected()
                 const visibleCells = row.getVisibleCells()
+                const wideData = rowDataOf(row)
+                const wide = !row.getIsGrouped() && isFullWidthRow?.({ data: wideData }) === true
+                const wideRender =
+                  typeof fullWidthCellRenderer === 'string' ? components?.[fullWidthCellRenderer] : fullWidthCellRenderer
+                const wideIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
                 return (
                   <tr
                     key={item.key}
@@ -1012,12 +1073,14 @@ export function ShunyaDataGrid<TData extends RowData>({
                         cellGesture.current = 0
                         return
                       }
-                      selectFromClick(event, row)
+                      const suppressed = rowClickSuppressed(event, row, visibleCells)
+                      if (!suppressed) selectFromClick(event, row)
                       onRowClicked?.({
                         type: 'rowClicked',
                         data: rowDataOf(row),
                         rowIndex: row.index,
                         event,
+                        isEventHandlingSuppressed: suppressed,
                       })
                     }}
                     onDoubleClick={(event) =>
@@ -1026,10 +1089,59 @@ export function ShunyaDataGrid<TData extends RowData>({
                         data: rowDataOf(row),
                         rowIndex: row.index,
                         event,
+                        isEventHandlingSuppressed: rowClickSuppressed(event, row, visibleCells),
                       })
                     }
                   >
-                    {visibleCells.map((cell) => {
+                    {wide ? (
+                      <td colSpan={visibleCells.length || 1} className="st-td st-full-width">
+                        {wideRender ? (
+                          <CustomCell
+                            render={wideRender}
+                            onDragEnd={onRowDragEnd}
+                            params={{
+                              value: undefined,
+                              valueFormatted: null,
+                              data: wideData,
+                              node: {
+                                id: row.id,
+                                data: wideData,
+                                rowIndex: wideIndex,
+                                isSelected: () => row.getIsSelected(),
+                                setSelected: (selected) => row.toggleSelected(selected),
+                              },
+                              colDef: {} as ColDef<TData>,
+                              api,
+                              context,
+                              column: { id: 'full-width' },
+                              pinned: null,
+                              fullWidth: true,
+                              getValue: () => undefined,
+                              setValue: (next) => {
+                                const result = applyCellWrite({
+                                  data: wideData,
+                                  field: undefined,
+                                  oldValue: undefined,
+                                  newValue: next,
+                                  colDef: {} as ColDef<TData>,
+                                })
+                                if (!result.changed) return
+                                onCellValueChanged?.({
+                                  type: 'cellValueChanged',
+                                  data: wideData,
+                                  field: undefined,
+                                  colId: 'full-width',
+                                  oldValue: result.oldValue,
+                                  newValue: next,
+                                  rowIndex: row.index,
+                                })
+                              },
+                              formatValue: (next) => (next == null ? '' : String(next)),
+                            }}
+                          />
+                        ) : null}
+                      </td>
+                    ) : visibleCells.map((cell) => {
                       const columnPinned = cell.column.getIsPinned()
                       const editInfo = columnEdit<TData>(cell.column)
                       const canEdit = editInfo.editable === true && !row.getIsGrouped()
@@ -1061,12 +1173,17 @@ export function ShunyaDataGrid<TData extends RowData>({
                       function pressedControl(target: EventTarget | null) {
                         return target instanceof Element && Boolean(target.closest('input, textarea, button, select, a'))
                       }
+                      const rowData = rowDataOf(row)
+                      function blocksMouse() {
+                        return suppressesMouse(cell.column, cell.getValue(), rowData)
+                      }
                       return (
                         <td
                           key={cell.id}
                           data-cell={cell.id}
                           onMouseDown={(event) => {
                             if (event.button !== 0) return
+                            if (blocksMouse()) return
                             const target = event.target
                             if (target instanceof Element && target.closest('input, textarea, button, select, a')) return
                             rootRef.current?.focus({ preventScroll: true })
@@ -1094,10 +1211,12 @@ export function ShunyaDataGrid<TData extends RowData>({
                               : undefined
                           }
                           onClick={(event) => {
+                            if (blocksMouse()) return
                             if (!canEdit || !opensOnClick || pressedControl(event.target)) return
                             setEditing({ rowId: row.id, colId: cell.column.id })
                           }}
                           onDoubleClick={(event) => {
+                            if (blocksMouse()) return
                             if (!canEdit || opensOnClick || pressedControl(event.target)) return
                             setEditing({ rowId: row.id, colId: cell.column.id })
                           }}

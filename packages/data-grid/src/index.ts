@@ -18,10 +18,14 @@ export {
   type AggFunc,
   type AggFuncParams,
   type CellEditorParams,
+  type CellProbe,
+  type CellRenderer,
+  type CellRendererParams,
   type ColDef,
   type ColGroupDef,
   type ColumnInput,
   type RowClickedEvent,
+  type RowDragEndEvent,
 } from './columnDefs'
 export {
   type BaseCellDataType,

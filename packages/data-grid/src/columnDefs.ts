@@ -1,4 +1,13 @@
-import { createElement, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import {
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react'
 import type { ColumnDef, RowData } from '@tanstack/react-table'
 import {
   columnBehavior,
@@ -10,7 +19,7 @@ import {
   type FilterType,
 } from './dataTypes'
 import type { ShunyaFeatures } from './features'
-import type { RowNode } from './rowSelection'
+import type { RowNode, ShunyaGridApi } from './rowSelection'
 
 /**
  * Column definition.
@@ -80,11 +89,35 @@ export type ColDef<TData> = {
   headerAlign?: 'left' | 'center' | 'right'
   /** Cell text. Left unless set. A number stays right until this is set. */
   cellAlign?: 'left' | 'center' | 'right'
-  cellRenderer?: (params: {
-    value: unknown
+  /** A function, or a name from the data grid's `components`. */
+  cellRenderer?: string | CellRenderer<TData>
+  /** Merged into the props passed to `cellRenderer`. A function runs on each draw. */
+  cellRendererParams?: object | ((params: CellProbe<TData>) => object)
+  /**
+   * Picks the renderer for this row. `undefined` uses `cellRenderer`.
+   * `params` on the result are merged after `cellRendererParams`.
+   */
+  cellRendererSelector?: (
+    params: CellProbe<TData>,
+  ) => { component?: string | CellRenderer<TData>; params?: object } | undefined
+  /**
+   * Writes the new value. Return false to leave the cell unchanged.
+   * When this is set, the grid does not also write `field`.
+   */
+  valueSetter?: (params: {
     data: TData | undefined
-    node: RowNode<TData>
-  }) => ReactNode
+    oldValue: unknown
+    newValue: unknown
+    colDef: ColDef<TData>
+  }) => boolean
+  /**
+   * A press in this cell does not select the row, select cells, or open the editor.
+   * The row click still fires, with `isEventHandlingSuppressed`.
+   * A function receives the cell and the row, and returns true to do that for that row.
+   */
+  suppressMouseEventHandling?:
+    | boolean
+    | ((params: { value: unknown; data: TData | undefined }) => boolean)
   /** Double-click opens an editor. `singleClickEdit` opens it on one click. */
   editable?: boolean
   /** This column opens on one click. Overrides the data grid's `singleClickEdit`. */
@@ -142,6 +175,67 @@ export type RowClickedEvent<TData> = {
   data: TData | undefined
   rowIndex: number
   event: ReactMouseEvent<HTMLTableRowElement>
+  /** True when the cell's `suppressMouseEventHandling` skipped selection and editing. */
+  isEventHandlingSuppressed: boolean
+}
+
+/** The row, the cell, and the grid, before a renderer is chosen. */
+export type CellProbe<TData> = {
+  value: unknown
+  data: TData | undefined
+  node: RowNode<TData>
+  colDef: ColDef<TData>
+  api: ShunyaGridApi<TData> | undefined
+  context: unknown
+}
+
+/** Props for `cellRenderer`. Extra keys come from `cellRendererParams`. */
+export type CellRendererParams<TData> = CellProbe<TData> & {
+  /** Formatter result. Null when the column has no formatter. */
+  valueFormatted: string | null
+  /** Column id, and `field` when the column has one. */
+  column: { id: string; field?: string }
+  /** Left or right when the column is pinned. */
+  pinned: 'left' | 'right' | null
+  /** True when this row is one cell across the grid. */
+  fullWidth: boolean
+  /**
+   * The cell element. Null on the first paint, then the `td`.
+   * shortcut: the element exists after layout, read it from an effect or a click.
+   */
+  eGridCell: HTMLElement | null
+  getValue: () => unknown
+  /** Writes `field`, or calls `valueSetter`. Fires `onCellValueChanged`. The same value again does nothing. */
+  setValue: (value: unknown) => void
+  formatValue: (value: unknown) => string
+  /** Draws this cell again. */
+  refreshCell: () => void
+  /** Browser tooltip on the cell. An empty string clears it. */
+  setTooltip: (value: string) => void
+  /**
+   * Dragging this element fires `onRowDragEnd` once the pointer has moved.
+   * Call once with the handle element.
+   */
+  registerRowDragger: (element: HTMLElement) => void
+}
+
+export type CellRenderer<TData> = (params: CellRendererParams<TData>) => ReactNode
+
+/** Fired after a handle from `registerRowDragger` is dropped on another row. */
+export type RowDragEndEvent<TData> = {
+  data: TData | undefined
+  fromIndex: number
+  toIndex: number
+  /** `data-row` of the row under the pointer. */
+  overId: string
+}
+
+/** Values the cell reads when it draws, so a column built earlier still sees the latest grid. */
+export type CellRuntime<TData> = {
+  api?: ShunyaGridApi<TData>
+  context: unknown
+  components?: Record<string, CellRenderer<TData>>
+  onRowDragEnd?: (event: RowDragEndEvent<TData>) => void
 }
 
 const builtinDefault = {
@@ -182,12 +276,24 @@ export function resolveDataTypes<TData extends RowData>(
 /** Leaf columns hidden until each listed group is open. */
 export type ColumnGroupRule = { id: string; gates: string[] }
 
+/** A value written by `cellRenderer`'s `setValue`. The grid adds `type` and emits `onCellValueChanged`. */
+export type CellValueCommit<TData> = (event: {
+  data: TData | undefined
+  field: string | undefined
+  colId: string
+  oldValue: unknown
+  newValue: unknown
+  rowIndex: number
+}) => void
+
 export function createColumns<TData extends RowData>(
   columnDefs: ColumnInput<TData>[],
   defaultColDef?: Partial<ColDef<TData>>,
   dataTypes: string[] = [],
   definitions?: DataTypeDefinitions<TData>,
   aggFuncs?: Record<string, AggFunc>,
+  commit?: { current: CellValueCommit<TData> | undefined },
+  runtime?: { current: CellRuntime<TData> },
 ) {
   const hiddenByDef: Record<string, boolean> = {}
   const columnVisibility: Record<string, boolean> = {}
@@ -244,7 +350,7 @@ export function createColumns<TData extends RowData>(
       if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
       if (gatesHere.length > 0) groupRules.push({ id, gates: gatesHere })
       if (def.hide || !passes(gatesHere)) columnVisibility[id] = false
-      return toColumn(def, id, dataTypes[leafIndex++] ?? '', definitions, aggFuncs)
+      return toColumn(def, id, dataTypes[leafIndex++] ?? '', definitions, aggFuncs, commit, runtime)
     })
 
   return {
@@ -285,12 +391,134 @@ function aggregationOf(aggFunc: NonNullable<ColDef<unknown>['aggFunc']>, aggFunc
   }
 }
 
+export function chooseRenderer<TData>(
+  def: ColDef<TData>,
+  probe: CellProbe<TData>,
+  components: Record<string, CellRenderer<TData>> | undefined,
+): { render: CellRenderer<TData>; extra: object } | undefined {
+  const selected = def.cellRendererSelector?.(probe)
+  const component = selected?.component ?? def.cellRenderer
+  if (component == null) return undefined
+  const render = typeof component === 'string' ? components?.[component] : component
+  if (!render) return undefined
+  const fromColumn = typeof def.cellRendererParams === 'function' ? def.cellRendererParams(probe) : def.cellRendererParams
+  return { render, extra: { ...fromColumn, ...selected?.params } }
+}
+
+/** Writes a cell value. `valueSetter` replaces the `field` write. False from the setter leaves the cell alone. */
+export function applyCellWrite<TData>(input: {
+  data: TData | undefined
+  field: string | undefined
+  oldValue: unknown
+  newValue: unknown
+  colDef: ColDef<TData>
+}): { changed: false } | { changed: true; oldValue: unknown } {
+  const stored =
+    input.data && input.field != null ? (input.data as Record<string, unknown>)[input.field] : input.oldValue
+  if (Object.is(stored, input.newValue)) return { changed: false }
+  if (input.colDef.valueSetter) {
+    if (input.colDef.valueSetter({ data: input.data, oldValue: stored, newValue: input.newValue, colDef: input.colDef }) === false) {
+      return { changed: false }
+    }
+  } else if (input.data && input.field != null) {
+    ;(input.data as Record<string, unknown>)[input.field] = input.newValue
+  }
+  return { changed: true, oldValue: stored }
+}
+
+function moveCellFocus(event: ReactKeyboardEvent<HTMLSpanElement>) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  const target = event.target
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return
+  const root = event.currentTarget
+  const items = [...root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea')].filter(
+    (el) => !el.hasAttribute('disabled'),
+  )
+  const index = items.indexOf(target as HTMLElement)
+  if (index < 0) return
+  const next = items[index + (event.key === 'ArrowRight' ? 1 : -1)]
+  if (!next) return
+  event.preventDefault()
+  event.stopPropagation()
+  next.focus()
+}
+
+export function CustomCell<TData>({
+  render,
+  params,
+  onDragEnd,
+}: {
+  render: CellRenderer<TData>
+  params: Omit<CellRendererParams<TData>, 'eGridCell' | 'refreshCell' | 'setTooltip' | 'registerRowDragger'>
+  onDragEnd?: (event: RowDragEndEvent<TData>) => void
+}) {
+  const spanRef = useRef<HTMLSpanElement>(null)
+  const [cellEl, setCellEl] = useState<HTMLElement | null>(null)
+  const [, setTick] = useState(0)
+  const dragCleanup = useRef<(() => void) | undefined>(undefined)
+  const onDragEndRef = useRef(onDragEnd)
+  onDragEndRef.current = onDragEnd
+  useLayoutEffect(() => {
+    setCellEl(spanRef.current?.parentElement ?? null)
+  }, [])
+  useEffect(() => () => dragCleanup.current?.(), [])
+  function registerRowDragger(element: HTMLElement) {
+    if (dragCleanup.current) return
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      const startY = event.clientY
+      let moved = false
+      const move = (e: PointerEvent) => {
+        if (Math.abs(e.clientY - startY) > 4) moved = true
+      }
+      const up = (e: PointerEvent) => {
+        document.removeEventListener('pointermove', move)
+        document.removeEventListener('pointerup', up)
+        if (!moved) return
+        const hit = document.elementFromPoint(e.clientX, e.clientY)
+        const tr = hit instanceof Element ? hit.closest('tr[data-row]') : null
+        const body = spanRef.current?.closest('tbody')
+        const rows = body ? [...body.querySelectorAll('tr[data-row]')] : []
+        const toIndex = tr ? rows.indexOf(tr as HTMLTableRowElement) : -1
+        const overId = tr?.getAttribute('data-row') ?? ''
+        if (toIndex < 0 || !overId) return
+        onDragEndRef.current?.({
+          data: params.data,
+          fromIndex: params.node.rowIndex ?? toIndex,
+          toIndex,
+          overId,
+        })
+      }
+      document.addEventListener('pointermove', move)
+      document.addEventListener('pointerup', up)
+    }
+    element.addEventListener('pointerdown', down)
+    dragCleanup.current = () => element.removeEventListener('pointerdown', down)
+  }
+  return createElement(
+    'span',
+    { ref: spanRef, onKeyDown: moveCellFocus },
+    render({
+      ...params,
+      eGridCell: cellEl,
+      refreshCell: () => setTick((n) => n + 1),
+      setTooltip: (value) => {
+        const cell = spanRef.current?.parentElement
+        if (cell) cell.title = value
+      },
+      registerRowDragger,
+    }),
+  )
+}
+
 function toColumn<TData extends RowData>(
   def: ColDef<TData>,
   id: string,
   dataType: string,
   definitions: DataTypeDefinitions<TData> | undefined,
   aggFuncs: Record<string, AggFunc> | undefined,
+  commit: { current: CellValueCommit<TData> | undefined } | undefined,
+  runtime: { current: CellRuntime<TData> } | undefined,
 ): ColumnDef<ShunyaFeatures, TData> {
   const behavior = columnBehavior(dataType, definitions, def.valueFormatter, def.filter, def.filterParams)
   const typed = behavior.base ? behavior : undefined
@@ -316,6 +544,9 @@ function toColumn<TData extends RowData>(
             cellEditor: def.cellEditor,
           }
         : {}),
+      ...(def.suppressMouseEventHandling
+        ? { suppressMouseEventHandling: def.suppressMouseEventHandling }
+        : {}),
     },
     enableSorting: def.sortable !== false,
     enableColumnFilter: def.filter !== false,
@@ -337,10 +568,11 @@ function toColumn<TData extends RowData>(
       : def.field
         ? { accessorKey: def.field }
         : {}),
-    ...(def.cellRenderer || formatter || typed?.base === 'boolean'
+    ...(def.cellRenderer || def.cellRendererSelector || formatter || typed?.base === 'boolean'
       ? {
           cell: ({
             row,
+            column,
             getValue,
           }: {
             row: {
@@ -352,21 +584,56 @@ function toColumn<TData extends RowData>(
               toggleSelected: (value?: boolean) => void
               original: TData
             }
+            column: { getIsPinned: () => false | string }
             getValue: () => unknown
           }) => {
             const data = row.getIsGrouped() ? undefined : row.original
             const value = getValue()
-            if (def.cellRenderer) {
-              const rowIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
-              return def.cellRenderer({
-                value,
-                data,
-                node: {
-                  id: row.id,
+            const rowIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
+            const node: RowNode<TData> = {
+              id: row.id,
+              data,
+              rowIndex,
+              isSelected: () => row.getIsSelected(),
+              setSelected: (selected) => row.toggleSelected(selected),
+            }
+            const pin = column.getIsPinned()
+            const live = runtime?.current
+            const probe: CellProbe<TData> = {
+              value,
+              data,
+              node,
+              colDef: def,
+              api: live?.api,
+              context: live?.context,
+            }
+            const chosen = chooseRenderer(def, probe, live?.components)
+            if (chosen) {
+              const written = (next: unknown) => {
+                const result = applyCellWrite({ data, field: def.field, oldValue: value, newValue: next, colDef: def })
+                if (!result.changed) return
+                commit?.current?.({
                   data,
+                  field: def.field,
+                  colId: id,
+                  oldValue: result.oldValue,
+                  newValue: next,
                   rowIndex,
-                  isSelected: () => row.getIsSelected(),
-                  setSelected: (selected) => row.toggleSelected(selected),
+                })
+              }
+              return createElement(CustomCell<TData>, {
+                render: chosen.render,
+                onDragEnd: (event) => live?.onRowDragEnd?.(event),
+                params: {
+                  ...probe,
+                  ...chosen.extra,
+                  valueFormatted: formatter ? formatter({ value, data }) : null,
+                  column: { id, ...(def.field != null ? { field: def.field } : {}) },
+                  pinned: pin === 'left' || pin === 'start' ? 'left' : pin === 'right' || pin === 'end' ? 'right' : null,
+                  fullWidth: false,
+                  getValue,
+                  setValue: written,
+                  formatValue: (next) => (formatter ? formatter({ value: next, data }) : next == null ? '' : String(next)),
                 },
               })
             }
@@ -383,7 +650,8 @@ function toColumn<TData extends RowData>(
                     'aria-label': checked ? 'Yes' : 'No',
                   })
             }
-            return formatter!({ value, data })
+            if (formatter) return formatter({ value, data })
+            return value == null ? null : String(value)
           },
         }
       : {}),
