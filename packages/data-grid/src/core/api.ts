@@ -3,21 +3,14 @@
 import type { AggFunc } from './columnDefs'
 import type { ColumnFilterModel } from './dataTypes'
 
-export type SelectAllMode = 'all' | 'filtered' | 'currentPage'
-
 export type RowSelectionOptions<TData> = {
-  mode: 'singleRow' | 'multiRow'
-  /** Default false. `true` selects on click and deselects on Ctrl-click. */
-  enableClickSelection?: boolean | 'enableSelection' | 'enableDeselection'
-  /** Plain click toggles a row instead of replacing the selection. Multi-row only. */
-  enableSelectionWithoutKeys?: boolean
+  /** `'single'` keeps one row. `'multi'` keeps many. A click selects, Ctrl toggles, Shift extends. */
+  mode: 'single' | 'multi'
   isRowSelectable?: (params: { data: TData | undefined }) => boolean
   /** A first column of checkboxes. Shift-click a checkbox to select the rows between. */
   checkboxes?: boolean
-  /** A select-all checkbox in that column's header. Multi-row only. Defaults to true. */
+  /** A select-all checkbox in that column's header. Multi only. Defaults to true. */
   headerCheckbox?: boolean
-  /** The rows the header checkbox selects. Defaults to `'all'`. */
-  selectAll?: SelectAllMode
   /**
    * What a group row's checkbox selects. `'self'`, the default, gives group rows no checkbox.
    * `'descendants'` selects every data row in the group. `'filteredDescendants'` skips rows the filters hide.
@@ -34,38 +27,40 @@ export type SortModelItem = { colId: string; sort: 'asc' | 'desc' }
 export type FilterModel = Record<string, ColumnFilterModel>
 
 /**
- * One column's layout, sort, and grouping. In `applyColumnState`, a field left out stays as it is
- * and `null` clears it.
+ * One column's layout, sort, and grouping. `getColumnState` includes a field only when it is set.
+ * In `applyColumnState`, each object replaces that column: a field left off is turned off.
+ * A column left out of the list stays as it is.
  */
 export type ColumnState = {
   colId: string
   width?: number
   /** A share of the free width. Takes precedence over `width`. */
-  flex?: number | null
-  hide?: boolean | null
-  pinned?: 'left' | 'right' | null
-  sort?: 'asc' | 'desc' | null
+  flex?: number
+  /** Present when the column is hidden. */
+  hide?: boolean
+  pinned?: 'left' | 'right'
+  sort?: 'asc' | 'desc'
   /** Order among sorted columns, first sort first. */
-  sortIndex?: number | null
-  rowGroup?: boolean | null
+  sortIndex?: number
+  /** Present when the column is grouped. */
+  rowGroup?: boolean
   /** Order among grouped columns, outer group first. */
-  rowGroupIndex?: number | null
-  /** A built-in name, a name from `aggFuncs`, or a function. `null` turns aggregation off. */
-  aggFunc?: string | AggFunc | null
+  rowGroupIndex?: number
+  /** A built-in name, a name from `aggFuncs`, or a function. Leave it off to turn aggregation off. */
+  aggFunc?: string | AggFunc
 }
 
 /**
- * Fires after any column change: width, order, visibility, pin, sort, grouping, or `aggFunc`.
+ * Fires after a column change: width, order, visibility, pin, sort, grouping, or `aggFunc`.
  * `columns` holds each column that changed. `state` is every column, as `getColumnState` returns it.
- * `source` is `ui` for a click or drag, `api` for an api call, `flex` for the grid fitting flex columns to its width.
- * While a column edge is dragged it fires with `finished: false`, then once more with `finished: true`.
+ * `source` is `ui` for a click or a finished drag, `api` for an api call, `flex` for the grid fitting flex columns to its width.
+ * A resize fires once, when the drag ends.
  */
 export type ColumnStateChangedEvent<TData> = {
   type: 'columnStateChanged'
   columns: ColumnState[]
   state: ColumnState[]
   source: 'ui' | 'api' | 'flex'
-  finished: boolean
   api: ShunyaGridApi<TData>
 }
 
@@ -74,8 +69,6 @@ export type ColumnGroupState = { groupId: string; open: boolean }
 
 export type ApplyColumnStateParams = {
   state?: ColumnState[]
-  /** Applied to every column that `state` leaves out. */
-  defaultState?: Omit<ColumnState, 'colId'>
   /** Puts the columns in `state` order. Columns it leaves out follow, in their current order. */
   applyOrder?: boolean
 }
@@ -113,8 +106,9 @@ export type ShunyaGridApi<TData> = {
   getSelectedRows: () => TData[]
   getSelectedNodes: () => RowNode<TData>[]
   setNodesSelected: (params: { nodes: Array<{ id: string }>; newValue: boolean }) => void
-  selectAll: (mode?: SelectAllMode) => void
-  deselectAll: (mode?: SelectAllMode) => void
+  /** Selects every row. In `'single'` mode, selects the first row. */
+  selectAll: () => void
+  deselectAll: () => void
   /** Every column, in display order. The checkbox and group columns are left out. */
   getColumnState: () => ColumnState[]
   /** Returns false when a `colId` in `state` matches no column. The other columns still apply. */
@@ -132,19 +126,10 @@ export type ShunyaGridApi<TData> = {
   getFilterModel: () => FilterModel
   /** Replaces every column filter. `null` clears them. The quick filter stays. */
   setFilterModel: (model: FilterModel | null) => void
-  /** Zero-based. */
-  paginationGetCurrentPage: () => number
-  paginationGetTotalPages: () => number
-  paginationGetPageSize: () => number
-  /** Zero-based. Kept inside the pages there are. */
-  paginationGoToPage: (page: number) => void
-  paginationGoToNextPage: () => void
-  paginationGoToPreviousPage: () => void
-  paginationGoToFirstPage: () => void
-  paginationGoToLastPage: () => void
-  paginationSetPageSize: (size: number) => void
-  /** Rows across every page, after filtering. */
-  paginationGetRowCount: () => number
+  /** The current page. `page` is zero-based. */
+  page: () => Page
+  /** Moves to a page, kept inside the pages there are. `page` is zero-based. */
+  setPage: (page: number) => void
   /** The rows drawn now, top to bottom, group rows included. */
   getDisplayedRowCount: () => number
   getDisplayedRowAtIndex: (index: number) => RowNode<TData> | undefined
@@ -160,14 +145,9 @@ export type ShunyaGridApi<TData> = {
   /** Keeps the edit. `true` throws it away. */
   stopEditing: (cancel?: boolean) => void
   getEditingCells: () => CellPosition[]
-  /** Needs `undoRedoCellEditing`. */
-  undoCellEditing: () => void
-  redoCellEditing: () => void
-  getCurrentUndoSize: () => number
-  getCurrentRedoSize: () => number
   /**
    * Draws every row again from its data. Use it after changing row objects in place, or when a
-   * `valueGetter` or style reads something outside the row. Changed cells in `enableCellChangeFlash`
+   * `value` or style reads something outside the row. Changed cells in `enableCellChangeFlash`
    * columns flash unless `suppressFlash`.
    */
   refreshCells: (params?: { suppressFlash?: boolean }) => void
@@ -206,8 +186,16 @@ export type SortChangedEvent<TData> = { type: 'sortChanged'; api: ShunyaGridApi<
 /** Fired when a column filter or the quick filter changes. */
 export type FilterChangedEvent<TData> = { type: 'filterChanged'; api: ShunyaGridApi<TData> }
 
-/** Fired when the page or the page size changes. */
-export type PaginationChangedEvent<TData> = { type: 'paginationChanged'; api: ShunyaGridApi<TData> }
+/** The current page. `page` is zero-based. `rowCount` counts rows on every page, after filtering. */
+export type Page = {
+  page: number
+  pageCount: number
+  pageSize: number
+  rowCount: number
+}
+
+/** Fired when the page changes. */
+export type PageChangeEvent<TData> = Page & { api: ShunyaGridApi<TData> }
 
 /** A group row opened or closed. */
 export type RowGroupOpenedEvent<TData> = {
@@ -218,7 +206,7 @@ export type RowGroupOpenedEvent<TData> = {
 }
 
 /** What wrote a cell. `api` is a renderer's `setValue`. */
-export type CellChangeSource = 'edit' | 'paste' | 'cut' | 'delete' | 'undo' | 'redo' | 'api'
+export type CellChangeSource = 'edit' | 'paste' | 'cut' | 'delete' | 'api'
 
 export type CellEditingStartedEvent<TData> = {
   type: 'cellEditingStarted'
@@ -236,20 +224,6 @@ export type CellEditingStoppedEvent<TData> = Omit<CellEditingStartedEvent<TData>
   newValue: unknown
   /** False when the edit was cancelled or kept the same value. */
   valueChanged: boolean
-}
-
-/** With `readOnlyEdit`, the grid asks for this change instead of writing it. */
-export type CellEditRequestEvent<TData> = {
-  type: 'cellEditRequest'
-  data: TData | undefined
-  node: RowNode<TData>
-  colId: string
-  field: string | undefined
-  rowIndex: number
-  oldValue: unknown
-  newValue: unknown
-  source: CellChangeSource
-  api: ShunyaGridApi<TData>
 }
 
 export type GridReadyEvent<TData> = {

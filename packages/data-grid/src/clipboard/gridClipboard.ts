@@ -5,7 +5,7 @@ import type { ShunyaFeatures, ShunyaTable } from '../core/features'
 import { toRowNode } from '../core/rowNode'
 import type { ClipboardCopyParams, ShunyaGridApi } from '../core/api'
 import type { Editing } from '../editing/editing'
-import { cellIdOf, columnRef, findRow, rowDataOf, shownHeader, type CellChange, type EditSession } from '../grid/gridHelpers'
+import { cellIdOf, columnRef, findRow, rowDataOf, shownHeader, type EditSession } from '../grid/gridHelpers'
 import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
 import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
 
@@ -99,7 +99,7 @@ export type ClipboardContext<TData extends RowData> = Pick<
   | 'suppressClipboardPaste'
   | 'suppressCutToClipboard'
 > &
-  Pick<Editing<TData>, 'canEditCell' | 'cellGrid' | 'parseIncoming' | 'pushUndo' | 'writeCell'> & {
+  Pick<Editing<TData>, 'canEditCell' | 'cellGrid' | 'parseIncoming' | 'writeCell'> & {
     api: ShunyaGridApi<TData>
     dataGrid: ShunyaTable<TData>
     tableRef: Ref<ShunyaTable<TData>>
@@ -138,7 +138,6 @@ export function createClipboard<TData extends RowData>({
   canEditCell,
   cellGrid,
   parseIncoming,
-  pushUndo,
   writeCell,
 }: ClipboardContext<TData>) {
   function cellText(cell: CopyableCell) {
@@ -221,13 +220,11 @@ export function createClipboard<TData extends RowData>({
   }
   /** Empties the editable cells among `cells`. */
   function clearCells(cells: CopyableCell[], source: 'cut' | 'delete') {
-    const batch: CellChange[] = []
     for (const cell of cells) {
       const row = findRow(tableRef.current, cell.row.id)
       if (!canEditCell(row, cell.column.id)) continue
-      writeCell(row!, cell.column.id, parseIncoming(row!, cell.column.id, ''), source, batch)
+      writeCell(row!, cell.column.id, parseIncoming(row!, cell.column.id, ''), source)
     }
-    pushUndo(batch)
   }
   function cut() {
     if (suppressCutToClipboard || editingRef.current) return false
@@ -265,7 +262,7 @@ export function createClipboard<TData extends RowData>({
         })
       })
     }
-    const batch: CellChange[] = []
+    const flashed: string[] = []
     for (const target of targets) {
       if (!canEditCell(target.row, target.colId)) continue
       const meta = columnMeta<TData>(tableRef.current.getColumn(target.colId)!)!
@@ -279,10 +276,11 @@ export function createClipboard<TData extends RowData>({
             context,
           })
         : target.text
-      writeCell(target.row, target.colId, parseIncoming(target.row, target.colId, raw), 'paste', batch)
+      if (writeCell(target.row, target.colId, parseIncoming(target.row, target.colId, raw), 'paste')) {
+        flashed.push(cellIdOf({ rowId: target.row.id, colId: target.colId }))
+      }
     }
-    pushUndo(batch)
-    flash(batch.map((change) => `${change.rowId}_${change.colId}`), [])
+    flash(flashed, [])
     return true
   }
 

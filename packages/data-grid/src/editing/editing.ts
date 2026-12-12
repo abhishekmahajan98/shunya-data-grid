@@ -13,12 +13,10 @@ import { toRowNode } from '../core/rowNode'
 import type { CellChangeSource, CellPosition, ShunyaGridApi } from '../core/api'
 import { typedStart } from './CellEditors'
 import {
-  columnRef,
   defaultEditor,
   findRow,
   isInternalColumn,
   rowDataOf,
-  type CellChange,
   type EditSession,
 } from '../grid/gridHelpers'
 import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
@@ -29,13 +27,9 @@ type FocusCell = { rowId: string; colId: string } | null
 export type EditingContext<TData extends RowData> = Pick<
   ShunyaDataGridProps<TData>,
   | 'context'
-  | 'readOnlyEdit'
-  | 'onCellEditRequest'
   | 'onCellValueChanged'
   | 'onCellEditingStarted'
   | 'onCellEditingStopped'
-  | 'undoRedoCellEditing'
-  | 'enterNavigatesVerticallyAfterEdit'
 > & {
   api: ShunyaGridApi<TData>
   tableRef: Ref<ShunyaTable<TData>>
@@ -46,8 +40,6 @@ export type EditingContext<TData extends RowData> = Pick<
   setFocusCell: (next: FocusCell) => void
   /** The open editor's value. */
   draft: Ref<unknown>
-  undoStack: Ref<CellChange[][]>
-  redoStack: Ref<CellChange[][]>
   commitRef: Ref<CellValueCommit<TData> | undefined>
   /** The grid's newest copy of a row, which can be newer than what is drawn. */
   latest: (data: TData | undefined) => TData | undefined
@@ -56,16 +48,12 @@ export type EditingContext<TData extends RowData> = Pick<
   probeOf: (row: Row<ShunyaFeatures, TData>, colId: string, def: ColDef<TData>) => CellProbe<TData>
 }
 
-/** Editing, writing cells, and undo. Built on each render. */
+/** Editing and writing cells. Built on each render. */
 export function createEditing<TData extends RowData>({
   context,
-  readOnlyEdit,
-  onCellEditRequest,
   onCellValueChanged,
   onCellEditingStarted,
   onCellEditingStopped,
-  undoRedoCellEditing,
-  enterNavigatesVerticallyAfterEdit,
   api,
   tableRef,
   rootRef,
@@ -74,8 +62,6 @@ export function createEditing<TData extends RowData>({
   focusRef,
   setFocusCell,
   draft,
-  undoStack,
-  redoStack,
   commitRef,
   latest,
   replaceRow,
@@ -93,23 +79,14 @@ export function createEditing<TData extends RowData>({
     const meta = column ? columnMeta<TData>(column) : undefined
     return meta ? isEditable(meta.colDef, probeOf(row, colId, meta.colDef)) : false
   }
-  /** An edited or pasted value as the column stores it: `valueParser`, or text read for the data type. */
+  /** An edited or pasted value as the column stores it: `parse`, or text read for the data type. */
   function parseIncoming(row: Row<ShunyaFeatures, TData>, colId: string, raw: unknown) {
     const column = tableRef.current.getColumn(colId)
     const meta = column ? columnMeta<TData>(column) : undefined
     if (!meta) return raw
     const def = meta.colDef
-    if (def.valueParser) {
-      return def.valueParser({
-        oldValue: row.getValue(colId),
-        newValue: raw,
-        data: rowDataOf(row),
-        node: toRowNode(row),
-        colDef: def,
-        column: columnRef(colId, def),
-        api,
-        context,
-      })
+    if (def.parse) {
+      return def.parse({ value: raw, data: rowDataOf(row), context })
     }
     return typeof raw === 'string' ? meta.parseText(raw, rowDataOf(row)) : raw
   }
@@ -120,7 +97,6 @@ export function createEditing<TData extends RowData>({
     colId: string,
     newValue: unknown,
     source: CellChangeSource,
-    batch?: CellChange[],
   ) {
     const data = latest(rowDataOf(row))
     const column = tableRef.current.getColumn(colId)
@@ -130,28 +106,11 @@ export function createEditing<TData extends RowData>({
     const oldValue = valueOf(row, colId)
     if (Object.is(oldValue, newValue)) return false
     const node = toRowNode(row)
-    node.data = data
     const rowIndex = node.rowIndex ?? row.index
-    if (readOnlyEdit) {
-      onCellEditRequest?.({
-        type: 'cellEditRequest',
-        data,
-        node,
-        colId,
-        field: def.field,
-        rowIndex,
-        oldValue,
-        newValue,
-        source,
-        api,
-      })
-      return false
-    }
-    const result = applyCellWrite({ data, field: def.field, oldValue, newValue, colDef: def })
+    const result = applyCellWrite({ data, field: def.field, oldValue, newValue })
     if (!result.changed) return false
     replaceRow(data, result.data)
     node.data = result.data
-    batch?.push({ rowId: row.id, colId, oldValue, newValue })
     onCellValueChanged?.({
       type: 'cellValueChanged',
       data: result.data,
@@ -166,45 +125,21 @@ export function createEditing<TData extends RowData>({
     })
     return true
   }
-  const undoLimit = readOnlyEdit ? 0 : undoRedoCellEditing === true ? 10 : Number(undoRedoCellEditing) || 0
-  function pushUndo(batch: CellChange[]) {
-    if (undoLimit <= 0 || batch.length === 0) return
-    undoStack.current.push(batch)
-    while (undoStack.current.length > undoLimit) undoStack.current.shift()
-    redoStack.current = []
-  }
-  function replay(from: { current: CellChange[][] }, to: { current: CellChange[][] }, undo: boolean) {
-    if (undoLimit <= 0) return
-    if (editingRef.current) stopEdit(false, false)
-    const batch = from.current.pop()
-    if (!batch) return
-    const changes = undo ? [...batch].reverse() : batch
-    for (const change of changes) {
-      const row = findRow(tableRef.current, change.rowId)
-      if (row) writeCell(row, change.colId, undo ? change.oldValue : change.newValue, undo ? 'undo' : 'redo')
-    }
-    to.current.push(batch)
-  }
   commitRef.current = ({ row, colId, newValue, source }) => {
-    const batch: CellChange[] = []
-    writeCell(row, colId, newValue, source, batch)
-    if (source !== 'api') pushUndo(batch)
+    writeCell(row, colId, newValue, source)
   }
 
-  /** The editor, its props, and whether it opens in a panel, for one cell. */
+  /** The editor and its props for one cell. */
   function editorFor(row: Row<ShunyaFeatures, TData>, colId: string) {
     const column = tableRef.current.getColumn(colId)!
     const meta = columnMeta<TData>(column)!
     const def = meta.colDef
     const probe = probeOf(row, colId, def)
-    const editor = def.cellEditor ?? defaultEditor(meta.base)
     return {
-      editor,
+      editor: def.cellEditor ?? defaultEditor(meta.base),
       probe,
       meta,
       extra: typeof def.cellEditorParams === 'function' ? def.cellEditorParams(probe) : def.cellEditorParams,
-      popup: def.cellEditorPopup ?? editor === 'largeText',
-      position: def.cellEditorPopupPosition ?? 'over',
     }
   }
 
@@ -214,7 +149,7 @@ export function createEditing<TData extends RowData>({
     const value = row.getValue(colId)
     const typed = typedStart(key)
     const editor = editorFor(row, colId).editor
-    const typeable = editor === 'text' || editor === 'largeText' || editor === 'number'
+    const typeable = editor === 'text' || editor === 'number'
     draft.current = typed != null && typeable ? typed : value
     setEditing({ rowId: row.id, colId, key })
     setFocusCell({ rowId: row.id, colId })
@@ -239,13 +174,12 @@ export function createEditing<TData extends RowData>({
     if (refocus) rootRef.current?.focus({ preventScroll: true })
     if (!row) return
     const { colId } = session
-    const batch: CellChange[] = []
     const oldValue = valueOf(row, colId)
     let newValue = oldValue
     let changed = false
     if (!cancel && !Object.is(value, oldValue)) {
       newValue = parseIncoming(row, colId, value)
-      changed = writeCell(row, colId, newValue, 'edit', batch)
+      changed = writeCell(row, colId, newValue, 'edit')
     }
     const node = toRowNode(row)
     node.data = latest(node.data)
@@ -261,7 +195,6 @@ export function createEditing<TData extends RowData>({
       valueChanged: changed,
       api,
     })
-    pushUndo(batch)
   }
 
   /** The data rows in display order, and the columns people can reach, left to right. */
@@ -300,7 +233,6 @@ export function createEditing<TData extends RowData>({
     if (event.key === 'Enter') {
       event.preventDefault()
       stopEdit(false, true)
-      if (!enterNavigatesVerticallyAfterEdit) return
       const { rows } = cellGrid()
       const below = rows[rows.findIndex((row) => row.id === session.rowId) + 1]
       if (below) setFocusCell({ rowId: below.id, colId })
@@ -329,9 +261,6 @@ export function createEditing<TData extends RowData>({
     canEditCell,
     parseIncoming,
     writeCell,
-    undoLimit,
-    pushUndo,
-    replay,
     editorFor,
     startEdit,
     stopEdit,

@@ -13,12 +13,12 @@ export function changedSelectionIds(prev: SelectionMap, next: SelectionMap) {
 
 /**
  * Click rules for row selection.
- * Returns null when the click should leave the selection alone.
+ * A click selects that row. Ctrl toggles it. Shift extends from the anchor.
+ * A checkbox passes `toggle`, so a plain click toggles instead of replacing.
+ * Returns null when the row cannot be selected.
  */
 export function selectionFromRowClick(input: {
-  mode: 'singleRow' | 'multiRow'
-  enableClickSelection?: boolean | 'enableSelection' | 'enableDeselection'
-  enableSelectionWithoutKeys?: boolean
+  mode: 'single' | 'multi'
   current: SelectionMap
   rowId: string
   orderedIds: string[]
@@ -27,53 +27,31 @@ export function selectionFromRowClick(input: {
   ctrlKey: boolean
   metaKey: boolean
   shiftKey: boolean
+  toggle?: boolean
 }): { next: SelectionMap; anchorId: string | null } | null {
   if (!input.selectableIds.has(input.rowId)) return null
 
-  const click = input.enableClickSelection
-  const selectByClick = click === true || click === 'enableSelection'
-  const deselectByCtrl = click === true || click === 'enableDeselection'
   const modifier = input.ctrlKey || input.metaKey
-  const multi = input.mode === 'multiRow'
+  const multi = input.mode === 'multi'
   const selected = input.current[input.rowId] === true
-  const withoutKeys = multi && input.enableSelectionWithoutKeys === true
 
-  if (multi && input.shiftKey && (selectByClick || withoutKeys)) {
+  if (multi && input.shiftKey) {
     if (!input.anchorId) return { next: only(input.rowId), anchorId: input.rowId }
     return {
-      next: addRange(
-        input.current,
-        input.orderedIds,
-        input.anchorId,
-        input.rowId,
-        input.selectableIds,
-      ),
+      next: addRange(input.current, input.orderedIds, input.anchorId, input.rowId, input.selectableIds),
       anchorId: input.anchorId,
     }
   }
 
-  if (modifier) {
-    if (selected && (deselectByCtrl || withoutKeys)) {
-      return { next: remove(input.current, input.rowId), anchorId: input.rowId }
-    }
-    if (!selected && (selectByClick || withoutKeys)) {
-      return {
-        next: multi ? add(input.current, input.rowId) : only(input.rowId),
-        anchorId: input.rowId,
-      }
-    }
-    return null
-  }
-
-  if (withoutKeys) {
+  if (modifier || input.toggle) {
+    if (selected) return { next: remove(input.current, input.rowId), anchorId: input.rowId }
     return {
-      next: selected ? remove(input.current, input.rowId) : add(input.current, input.rowId),
+      next: multi ? add(input.current, input.rowId) : only(input.rowId),
       anchorId: input.rowId,
     }
   }
 
-  if (selectByClick) return { next: only(input.rowId), anchorId: input.rowId }
-  return null
+  return { next: only(input.rowId), anchorId: input.rowId }
 }
 
 function only(id: string): SelectionMap {

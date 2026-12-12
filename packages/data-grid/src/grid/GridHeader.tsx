@@ -1,11 +1,10 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { FlexRender, type Column, type RowData } from '@tanstack/react-table'
-import { columnMeta, type ColDef, type SortDirection } from '../core/columnDefs'
+import { type ColDef } from '../core/columnDefs'
 import type { ShunyaFeatures, ShunyaTable } from '../core/features'
 import { autoGroupLevelColumn, isAutoGroupColumn } from '../grouping/AutoGroupColumn'
-import { ColumnFilter, ColumnMenu, FloatingFilter } from '../menus/ColumnMenu'
-import { alignClass, hasFloatingFilter, nextSort, numClass, pinClass, pinOffset, shownHeader, sortIndicator } from './gridHelpers'
-import { dragKind } from '../grouping/GroupPanel'
+import { ColumnFilter, ColumnMenu } from '../menus/ColumnMenu'
+import { alignClass, nextSort, numClass, pinClass, pinOffset, shownHeader, sortIndicator } from './gridHelpers'
 
 /** One `col` per visible column, so the header, body, and total tables line up. */
 export function ColumnCols<TData extends RowData>({ dataGrid }: { dataGrid: ShunyaTable<TData> }) {
@@ -18,7 +17,7 @@ export function ColumnCols<TData extends RowData>({ dataGrid }: { dataGrid: Shun
   )
 }
 
-/** The header rows: column groups, sort, filter and menu buttons, resize handles, and floating filters. */
+/** The header rows: column groups, sort, filter and menu buttons, and resize handles. */
 export function GridHeader<TData extends RowData>({
   dataGrid,
   headRef,
@@ -26,9 +25,7 @@ export function GridHeader<TData extends RowData>({
   expandableGroups,
   openGroups,
   setOpenGroups,
-  showGroupPanel,
   autoGroupColumnDef,
-  sortingOrder,
   flexOff,
 }: {
   dataGrid: ShunyaTable<TData>
@@ -37,13 +34,9 @@ export function GridHeader<TData extends RowData>({
   expandableGroups: string[]
   openGroups: Record<string, boolean>
   setOpenGroups: Dispatch<SetStateAction<Record<string, boolean>>>
-  showGroupPanel: boolean
   autoGroupColumnDef: Partial<ColDef<TData>> | undefined
-  sortingOrder: SortDirection[]
   flexOff: { readonly current: Set<string> }
 }) {
-  const floatingRow = dataGrid.getVisibleLeafColumns().some(hasFloatingFilter)
-
   /** The columns a header click sorts. A group column sorts the columns it groups by. */
   function sortTargets(columnId: string) {
     if (!isAutoGroupColumn(columnId)) return [columnId]
@@ -54,15 +47,14 @@ export function GridHeader<TData extends RowData>({
     if (!isAutoGroupColumn(column.id)) return column.getCanSort()
     return autoGroupColumnDef?.sortable !== false && sortTargets(column.id).length > 0
   }
-  function sortShown(columnId: string): SortDirection {
+  function sortShown(columnId: string) {
     const first = sortTargets(columnId)[0]
     const item = dataGrid.state.sorting.find((sort) => sort.id === first)
     return item ? (item.desc ? 'desc' : 'asc') : null
   }
   function cycleSort(column: Column<ShunyaFeatures, TData>, multi: boolean) {
     if (!canSortHeader(column)) return
-    const own = isAutoGroupColumn(column.id) ? autoGroupColumnDef?.sortingOrder : columnMeta<TData>(column)?.colDef.sortingOrder
-    const next = nextSort(own ?? sortingOrder, sortShown(column.id))
+    const next = nextSort(sortShown(column.id))
     const ids = sortTargets(column.id)
     dataGrid.setSorting((old) => {
       const rest = multi ? old : []
@@ -97,7 +89,6 @@ export function GridHeader<TData extends RowData>({
                 if (header.rowSpan === 0) return null
                 const canSort = canSortHeader(header.column)
                 const sorted = sortShown(header.column.id) ?? false
-                const draggable = showGroupPanel && header.column.getCanGroup() && !header.column.getIsGrouped()
                 const pinned = header.column.getIsPinned()
                 const group = header.column.columns.length > 0
                 const expandable = expandableGroups.includes(header.column.id)
@@ -116,7 +107,7 @@ export function GridHeader<TData extends RowData>({
                       header.rowSpan > 1 ? 'st-th-tall' : '',
                       pinClass(pinned),
                       numClass(header.column),
-                      alignClass(header.column, 'headerAlign'),
+                      alignClass(header.column),
                     ]
                       .filter(Boolean)
                       .join(' ')}
@@ -158,15 +149,6 @@ export function GridHeader<TData extends RowData>({
                           <div
                             onClick={(event) => cycleSort(header.column, event.shiftKey)}
                             className={canSort ? 'st-sort st-sort-active' : 'st-sort'}
-                            draggable={draggable || undefined}
-                            onDragStart={
-                              draggable
-                                ? (event) => {
-                                    event.dataTransfer.setData(dragKind, header.column.id)
-                                    event.dataTransfer.effectAllowed = 'move'
-                                  }
-                                : undefined
-                            }
                           >
                             {shownHeader(header.column, dataGrid.state.grouping.length > 0) ?? (
                               <FlexRender header={header} />
@@ -199,30 +181,6 @@ export function GridHeader<TData extends RowData>({
               })}
             </tr>
           ))}
-          {floatingRow ? (
-            <tr role="row" className="st-floating-row">
-              {dataGrid.getVisibleLeafColumns().map((column) => {
-                const pinned = column.getIsPinned()
-                return (
-                  <th
-                    key={column.id}
-                    role="gridcell"
-                    className={['st-th', 'st-th-floating', pinClass(pinned)].filter(Boolean).join(' ')}
-                    style={{
-                      width: column.getSize(),
-                      ...(pinned === 'start'
-                        ? pinOffset(column.getStart('start'))
-                        : pinned === 'end'
-                          ? pinOffset(column.getAfter('end'))
-                          : null),
-                    }}
-                  >
-                    {hasFloatingFilter(column) ? <FloatingFilter column={column} /> : null}
-                  </th>
-                )
-              })}
-            </tr>
-          ) : null}
         </thead>
       </table>
     </div>

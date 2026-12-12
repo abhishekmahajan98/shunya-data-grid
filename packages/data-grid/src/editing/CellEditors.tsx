@@ -42,29 +42,6 @@ function TextEditor(params: Params) {
   )
 }
 
-function LargeTextEditor(params: Params) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    caretAtEnd(ref.current)
-  }, [])
-  return (
-    <textarea
-      ref={ref}
-      className="st-edit st-edit-large"
-      aria-label="Edit cell"
-      maxLength={typeof params.maxLength === 'number' ? params.maxLength : 200}
-      rows={typeof params.rows === 'number' ? params.rows : 10}
-      cols={typeof params.cols === 'number' ? params.cols : 60}
-      value={params.value == null ? '' : String(params.value)}
-      onChange={(event) => params.onValueChange(event.target.value)}
-      onKeyDown={(event) => {
-        // Shift+Enter starts a new line. Enter keeps the edit.
-        if (event.key === 'Enter' && event.shiftKey) event.stopPropagation()
-      }}
-    />
-  )
-}
-
 function NumberEditor(params: Params) {
   const ref = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(() => (params.value == null ? '' : String(params.value)))
@@ -101,7 +78,7 @@ function NumberEditor(params: Params) {
   )
 }
 
-function DateEditor(params: Params & { asString: boolean }) {
+function DateEditor(params: Params) {
   const ref = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true })
@@ -119,7 +96,6 @@ function DateEditor(params: Params & { asString: boolean }) {
       onChange={(event) => {
         const text = event.target.value
         if (!text) return params.onValueChange(null)
-        if (params.asString) return params.onValueChange(text)
         const [y, m, d] = text.split('-').map(Number)
         params.onValueChange(new Date(y!, m! - 1, d!))
       }}
@@ -171,57 +147,16 @@ function CheckboxEditor(params: Params) {
 
 const builtinEditors: Record<CellEditorName, (params: Params) => ReactNode> = {
   text: TextEditor,
-  largeText: LargeTextEditor,
   number: NumberEditor,
-  date: (params) => createElement(DateEditor, { ...params, asString: false }),
-  dateString: (params) => createElement(DateEditor, { ...params, asString: true }),
+  date: DateEditor,
   select: SelectEditor,
   checkbox: CheckboxEditor,
 }
 
-export function isBuiltinEditor(name: unknown): name is CellEditorName {
-  return typeof name === 'string' && name in builtinEditors
-}
-
-/** The editor component for a name or function. Unknown names fall back to `text`. */
-export function editorComponent<TData>(
-  editor: CellEditorName | string | CellEditor<TData>,
-  components: Record<string, unknown> | undefined,
-): (params: Params) => ReactNode {
+/** The editor component for a built-in name or a component. */
+export function editorComponent<TData>(editor: CellEditorName | CellEditor<TData>): (params: Params) => ReactNode {
   if (typeof editor === 'function') return editor as (params: Params) => ReactNode
-  if (isBuiltinEditor(editor)) return builtinEditors[editor]
-  const named = components?.[editor]
-  return typeof named === 'function' ? (named as (params: Params) => ReactNode) : builtinEditors.text
-}
-
-/** Places the editor over the cell, or below it, in the browser's top layer. */
-function EditorPopup({ position, children }: { position: 'over' | 'under'; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    const cell = el?.closest('td')
-    if (!el || !cell) return
-    el.showPopover()
-    const place = () => {
-      const rect = cell.getBoundingClientRect()
-      el.style.left = `${rect.left}px`
-      el.style.top = `${position === 'under' ? rect.bottom : rect.top}px`
-      el.style.minWidth = `${rect.width}px`
-    }
-    place()
-    window.addEventListener('scroll', place, true)
-    window.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('scroll', place, true)
-      window.removeEventListener('resize', place)
-      if (el.matches(':popover-open')) el.hidePopover()
-    }
-  }, [position])
-  return (
-    <div ref={ref} popover="manual" className="st-menu-panel st-editor-popup">
-      {children}
-    </div>
-  )
+  return builtinEditors[editor]
 }
 
 /**
@@ -232,16 +167,12 @@ export function CellEditorHost({
   component,
   params,
   initial,
-  popup,
-  position,
   onDraft,
   onKey,
 }: {
   component: (params: Params) => ReactNode
   params: Omit<Params, 'value' | 'onValueChange'>
   initial: unknown
-  popup: boolean
-  position: 'over' | 'under'
   onDraft: (value: unknown) => void
   onKey: (event: ReactKeyboardEvent) => void
 }) {
@@ -268,5 +199,5 @@ export function CellEditorHost({
       } as Params)}
     </div>
   )
-  return popup ? <EditorPopup position={position}>{body}</EditorPopup> : body
+  return body
 }

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { columnBehavior, inferDataType, parseForType, toFilterModel, type FilterParams, type FilterType } from './dataTypes'
+import { columnBehavior, inferDataType, parseForType, toFilterModel, type FilterType } from './dataTypes'
 
 describe('data types', () => {
-  it('infers a type from a value, custom matchers first', () => {
-    expect(inferDataType(1, undefined)).toBe('number')
-    expect(inferDataType(true, undefined)).toBe('boolean')
-    expect(inferDataType(new Date(), undefined)).toBe('date')
-    expect(inferDataType('2024-01-02', undefined)).toBe('dateString')
-    expect(inferDataType('hello', undefined)).toBe('text')
-    expect(inferDataType(5, { money: { baseDataType: 'number', dataTypeMatcher: (v) => v === 5 } })).toBe('money')
+  it('infers a type from a value', () => {
+    expect(inferDataType(1)).toBe('number')
+    expect(inferDataType(true)).toBe('boolean')
+    expect(inferDataType(new Date())).toBe('date')
+    expect(inferDataType('2024-01-02')).toBe('date')
+    expect(inferDataType('hello')).toBe('text')
+    expect(inferDataType({ name: 'Ada' })).toBe('text')
   })
 
   it('reads typed text for each type', () => {
@@ -16,14 +16,14 @@ describe('data types', () => {
     expect(parseForType('number', '')).toBeNull()
     expect(parseForType('number', 'abc')).toBeNull()
     expect(parseForType('boolean', 'TRUE')).toBe(true)
-    expect(parseForType('dateString', '2024-01-02T10:00')).toBe('2024-01-02')
+    expect(parseForType('date', '2024-01-02T10:00')).toEqual(new Date(2024, 0, 2))
     expect(parseForType('text', ' a ')).toBe(' a ')
   })
 })
 
 /** A filter function and a stand-in row for one cell value. */
-function filterFor(type: FilterType, params?: FilterParams) {
-  const fn = columnBehavior('', undefined, undefined, type, params).filterFn as unknown as ((
+function filterFor(type: FilterType) {
+  const fn = columnBehavior('', undefined, type).filterFn as unknown as ((
     row: unknown,
     id: string,
     value: unknown,
@@ -36,48 +36,31 @@ function filterFor(type: FilterType, params?: FilterParams) {
 }
 
 describe('column filters', () => {
-  it('text conditions ignore case', () => {
+  it('text contains ignores case', () => {
     const { passes } = filterFor('text')
-    expect(passes('Grace Hopper', { filterType: 'text', type: 'contains', filter: 'hop' })).toBe(true)
-    expect(passes('Grace Hopper', { filterType: 'text', type: 'notContains', filter: 'hop' })).toBe(false)
-    expect(passes('Grace', { filterType: 'text', type: 'startsWith', filter: 'gr' })).toBe(true)
+    expect(passes('Grace Hopper', { filterType: 'text', filter: 'hop' })).toBe(true)
+    expect(passes('Grace', { filterType: 'text', filter: 'zz' })).toBe(false)
   })
 
-  it('number conditions, including a range', () => {
+  it('a number range is inclusive and either bound may be open', () => {
     const { passes } = filterFor('number')
-    expect(passes(5, { filterType: 'number', type: 'inRange', filter: 1, filterTo: 9 })).toBe(true)
-    expect(passes(10, { filterType: 'number', type: 'inRange', filter: 1, filterTo: 9 })).toBe(false)
-    expect(passes(null, { filterType: 'number', type: 'lessThan', filter: 9 })).toBe(false)
+    expect(passes(5, { filterType: 'number', filter: 1, filterTo: 9 })).toBe(true)
+    expect(passes(10, { filterType: 'number', filter: 1, filterTo: 9 })).toBe(false)
+    expect(passes(10, { filterType: 'number', filter: 1, filterTo: null })).toBe(true)
+    expect(passes(null, { filterType: 'number', filter: null, filterTo: 9 })).toBe(false)
   })
 
-  it('date conditions compare days', () => {
+  it('a date range compares days', () => {
     const { passes } = filterFor('date')
-    expect(passes('2024-05-01', { filterType: 'date', type: 'lessThan', dateFrom: '2024-06-01 00:00:00', dateTo: null })).toBe(true)
-    expect(passes(new Date(2024, 4, 1, 15), { filterType: 'date', type: 'equals', dateFrom: '2024-05-01', dateTo: null })).toBe(true)
+    expect(passes('2024-05-01', { filterType: 'date', dateFrom: '2024-06-01 00:00:00', dateTo: null })).toBe(false)
+    expect(passes('2024-07-01', { filterType: 'date', dateFrom: '2024-06-01 00:00:00', dateTo: null })).toBe(true)
+    expect(passes(new Date(2024, 4, 1, 15), { filterType: 'date', dateFrom: '2024-05-01', dateTo: '2024-05-01' })).toBe(true)
   })
 
-  it('joins conditions with OR or AND', () => {
-    const { passes } = filterFor('text')
-    const either = {
-      filterType: 'text',
-      operator: 'OR',
-      conditions: [
-        { filterType: 'text', type: 'startsWith', filter: 'a' },
-        { filterType: 'text', type: 'endsWith', filter: 'ine' },
-      ],
-    }
-    expect(passes('Ada', either)).toBe(true)
-    expect(passes('Katherine', either)).toBe(true)
-    expect(passes('Grace', either)).toBe(false)
-    expect(passes('Adeline', { ...either, operator: 'AND' })).toBe(true)
-  })
-
-  it('runs a custom condition', () => {
-    const { passes } = filterFor('number', {
-      filterOptions: [{ displayKey: 'even', displayName: 'Even', numberOfInputs: 0, predicate: (_v, cell) => Number(cell) % 2 === 0 }],
-    })
-    expect(passes(4, { filterType: 'number', type: 'even' })).toBe(true)
-    expect(passes(3, { filterType: 'number', type: 'even' })).toBe(false)
+  it('a boolean filter keeps yes or no', () => {
+    const { passes } = filterFor('boolean')
+    expect(passes(true, { filterType: 'boolean', value: true })).toBe(true)
+    expect(passes(false, { filterType: 'boolean', value: true })).toBe(false)
   })
 
   it('a set filter keeps the listed values, with null for blanks', () => {
@@ -88,27 +71,22 @@ describe('column filters', () => {
     expect(passes('Sales', model)).toBe(false)
   })
 
-  it('drops a condition with no value', () => {
+  it('drops a text filter with no value', () => {
     const { fn } = filterFor('text')
-    expect(fn.autoRemove?.({ filterType: 'text', type: 'contains', filter: '' })).toBe(true)
-    expect(fn.autoRemove?.({ filterType: 'text', type: 'contains', filter: 'a' })).toBe(false)
+    expect(fn.autoRemove?.({ filterType: 'text', filter: '' })).toBe(true)
+    expect(fn.autoRemove?.({ filterType: 'text', filter: 'a' })).toBe(false)
   })
 })
 
 describe('filter model shape', () => {
-  it('adds filterType and reads the older shapes', () => {
-    expect(toFilterModel('text', 'ann')).toEqual({ filterType: 'text', type: 'contains', filter: 'ann' })
-    expect(toFilterModel('boolean', true)).toEqual({ filterType: 'text', type: 'true' })
-    expect(toFilterModel('date', { type: 'equals', dateFrom: '2024-05-01' })).toEqual({
+  it('fills filterType and reads a string or a boolean', () => {
+    expect(toFilterModel('text', 'ann')).toEqual({ filterType: 'text', filter: 'ann' })
+    expect(toFilterModel('boolean', true)).toEqual({ filterType: 'boolean', value: true })
+    expect(toFilterModel('date', { dateFrom: '2024-05-01', dateTo: null })).toEqual({
       filterType: 'date',
-      type: 'equals',
       dateFrom: '2024-05-01 00:00:00',
       dateTo: null,
     })
-    expect(toFilterModel('number', { operator: 'OR', conditions: [{ type: 'equals', filter: 1 }] })).toEqual({
-      filterType: 'number',
-      operator: 'OR',
-      conditions: [{ filterType: 'number', type: 'equals', filter: 1 }],
-    })
+    expect(toFilterModel('number', { filter: 1 })).toEqual({ filterType: 'number', filter: 1, filterTo: null })
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import logoDark from '../assets/shunya-logo-pack/svg/shunya-grid-dark.svg'
 import logoLight from '../assets/shunya-logo-pack/svg/shunya-grid-light.svg'
+import { Demo } from './pages/Demo'
 import { Docs } from './pages/Docs'
 import { Home } from './pages/Home'
 import { examples } from './docs/examples'
@@ -10,8 +11,12 @@ import { setTheme, useSiteTheme, type ThemeName } from './theme/themes'
 const GITHUB_URL = 'https://github.com/abhishekmahajan98/shunya-data-grid'
 const NPM_URL = 'https://www.npmjs.com/package/@shunyadev/data-grid'
 
-function readRoute(): { page: 'home' } | { page: 'docs'; id: string; version: string | null } {
+function readRoute():
+  | { page: 'home' }
+  | { page: 'demo' }
+  | { page: 'docs'; id: string; version: string | null } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  if (parts[0] === 'demo') return { page: 'demo' }
   if (parts[0] !== 'docs') return { page: 'home' }
   const version = parts[1] === 'v' ? parts[2] : null
   const requested = parts[1] === 'v' ? parts[3] : parts[1]
@@ -97,6 +102,9 @@ export function App() {
             <a className="top-docs" href="#/docs" aria-current={route.page === 'docs' ? 'page' : undefined}>
               Docs
             </a>
+            <a className="top-docs" href="#/demo" aria-current={route.page === 'demo' ? 'page' : undefined}>
+              Demo
+            </a>
             <a className="top-npm" href={NPM_URL}>
               npm
             </a>
@@ -114,6 +122,8 @@ export function App() {
       </header>
       {route.page === 'home' ? (
         <Home githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
+      ) : route.page === 'demo' ? (
+        <Demo />
       ) : (
         <Docs id={route.id} version={route.version} githubUrl={GITHUB_URL} npmUrl={NPM_URL} />
       )}

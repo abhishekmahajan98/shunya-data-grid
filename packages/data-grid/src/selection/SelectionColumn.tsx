@@ -67,7 +67,6 @@ export function createSelectionColumn<TData extends RowData>(handlers: {
     },
     enableSorting: false,
     enableColumnFilter: false,
-    enableGlobalFilter: false,
     enableGrouping: false,
     enableHiding: false,
     enablePinning: false,

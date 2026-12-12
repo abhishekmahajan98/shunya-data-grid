@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classesOf, shareColumnWidths } from './columnDefs'
+import { classNameOf, shareColumnWidths } from './columnDefs'
 
 const column = (id: string, extra: { flex?: number; size?: number; min?: number; max?: number } = {}) => ({
   id,
@@ -27,9 +27,10 @@ describe('flex widths', () => {
   })
 })
 
-describe('classesOf', () => {
-  it('joins fixed classes with the rules that pass', () => {
-    expect(classesOf('a', { b: () => true, c: () => false }, {})).toBe('a b')
-    expect(classesOf(({ n }: { n: number }) => (n > 1 ? ['x', 'y'] : null), undefined, { n: 2 })).toBe('x y')
+describe('classNameOf', () => {
+  it('returns a string, or the name a function returns', () => {
+    expect(classNameOf('a', null)).toBe('a')
+    expect(classNameOf(({ n }: { n: number }) => (n > 1 ? 'x' : undefined), { n: 2 })).toBe('x')
+    expect(classNameOf(({ n }: { n: number }) => (n > 1 ? 'x' : undefined), { n: 0 })).toBe('')
   })
 })

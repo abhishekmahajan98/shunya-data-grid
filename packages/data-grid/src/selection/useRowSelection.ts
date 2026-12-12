@@ -4,7 +4,7 @@ import type { ShunyaFeatures, ShunyaTable } from '../core/features'
 import { toRowNode } from '../core/rowNode'
 import type { RowSelectionOptions, SelectionMap, SelectionSource, ShunyaGridApi } from '../core/api'
 import { changedSelectionIds, selectionFromRowClick } from './rowSelection'
-import { groupLeaves, rowDataOf, rowsForMode } from '../grid/gridHelpers'
+import { groupLeaves, rowDataOf } from '../grid/gridHelpers'
 import type { SelectionHandlers } from './SelectionColumn'
 import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
 
@@ -36,17 +36,18 @@ export function useRowSelection<TData extends RowData>({
   selectionHandlers.current = {
     header: () => {
       const options = rowSelectionRef.current
-      if (options?.mode !== 'multiRow' || options.headerCheckbox === false) return null
-      const mode = options.selectAll ?? 'all'
-      const rows = rowsForMode(tableRef.current, mode).filter((row) => !row.getIsGrouped() && row.getCanSelect())
+      if (options?.mode !== 'multi' || options.headerCheckbox === false) return null
+      const rows = tableRef.current
+        .getCoreRowModel()
+        .flatRows.filter((row) => !row.getIsGrouped() && row.getCanSelect())
       const on = rows.filter((row) => row.getIsSelected()).length
       const checked = rows.length > 0 && on === rows.length
       return {
         checked,
         mixed: on > 0 && !checked,
         toggle: () => {
-          if (checked) api.deselectAll(mode)
-          else api.selectAll(mode)
+          if (checked) api.deselectAll()
+          else api.selectAll()
           sourceRef.current = 'checkboxSelected'
         },
       }
@@ -55,7 +56,7 @@ export function useRowSelection<TData extends RowData>({
       const options = rowSelectionRef.current
       if (!options || !row.getCanSelect()) return
       const current = tableRef.current
-      if (options.mode !== 'multiRow') {
+      if (options.mode !== 'multi') {
         sourceRef.current = 'checkboxSelected'
         anchorRef.current = row.id
         current.setRowSelection(row.getIsSelected() ? {} : { [row.id]: true })
@@ -63,8 +64,8 @@ export function useRowSelection<TData extends RowData>({
       }
       const ordered = current.getRowsInDisplayOrder()
       const result = selectionFromRowClick({
-        mode: 'multiRow',
-        enableSelectionWithoutKeys: true,
+        mode: 'multi',
+        toggle: true,
         current: current.state.rowSelection,
         rowId: row.id,
         orderedIds: ordered.map((item) => item.id),
@@ -82,7 +83,7 @@ export function useRowSelection<TData extends RowData>({
     group: (row) => {
       const options = rowSelectionRef.current
       const mode = options?.groupSelects
-      if (options?.mode !== 'multiRow' || !mode || mode === 'self') return null
+      if (options?.mode !== 'multi' || !mode || mode === 'self') return null
       const leaves = groupLeaves(tableRef.current, row, mode).filter((item) => item.getCanSelect())
       const on = leaves.filter((item) => item.getIsSelected()).length
       const checked = leaves.length > 0 && on === leaves.length
@@ -134,8 +135,6 @@ export function useRowSelection<TData extends RowData>({
     const ordered = dataGrid.getRowsInDisplayOrder()
     const result = selectionFromRowClick({
       mode: rowSelection.mode,
-      enableClickSelection: rowSelection.enableClickSelection,
-      enableSelectionWithoutKeys: rowSelection.enableSelectionWithoutKeys,
       current: dataGrid.state.rowSelection,
       rowId: row.id,
       orderedIds: ordered.map((item) => item.id),

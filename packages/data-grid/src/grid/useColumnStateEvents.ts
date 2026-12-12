@@ -40,13 +40,18 @@ export function useColumnStateEvents<TData extends RowData>({
   const lastResizing = useRef<false | string>(false)
   const resizing = dataGrid.state.columnResizing.isResizingColumn
   // The column event comes from comparing getColumnState before and after a render.
+  // A drag updates width on every pixel. Wait until the drag ends, then report that one change.
   useEffect(() => {
+    if (resizing) {
+      lastResizing.current = resizing
+      return
+    }
     const next = api.getColumnState()
     const prev = lastColumns.current
     const wasResizing = lastResizing.current
     const fromApi = columnSource.current === 'api'
     lastColumns.current = next
-    lastResizing.current = resizing
+    lastResizing.current = false
     columnSource.current = null
     if (!prev) return
     const before = new Map(prev.map((state, index) => [state.colId, { state, index }]))
@@ -55,17 +60,16 @@ export function useColumnStateEvents<TData extends RowData>({
       const old = before.get(now.colId)
       if (!old) return false
       const keys = (Object.keys(now) as (keyof ColumnState)[]).filter((key) => !Object.is(old.state[key], now[key]))
-      if (old.index !== index || keys.some((key) => key !== 'width')) widthOnly = false
-      return old.index !== index || keys.length > 0
+      const dropped = (Object.keys(old.state) as (keyof ColumnState)[]).filter((key) => !(key in now))
+      if (old.index !== index || keys.some((key) => key !== 'width') || dropped.some((key) => key !== 'width')) widthOnly = false
+      return old.index !== index || keys.length > 0 || dropped.length > 0
     })
-    const resizeEnded = wasResizing !== false && !resizing
-    if (columns.length === 0 && !resizeEnded) return
+    if (columns.length === 0) return
     onColumnStateChangedRef.current?.({
       type: 'columnStateChanged',
-      columns: columns.length > 0 ? columns : next.filter((state) => state.colId === wasResizing),
+      columns,
       state: next,
-      source: resizing || wasResizing ? 'ui' : fromApi ? 'api' : widthOnly ? 'flex' : 'ui',
-      finished: !resizing,
+      source: wasResizing ? 'ui' : fromApi ? 'api' : widthOnly ? 'flex' : 'ui',
       api,
     })
   }, [

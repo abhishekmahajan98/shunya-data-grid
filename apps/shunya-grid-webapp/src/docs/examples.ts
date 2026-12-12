@@ -75,15 +75,15 @@ export function PeopleGrid() {
     id: 'filter',
     name: 'Filtering',
     title: 'Filtering',
-    text: 'Open the funnel on a column to filter it. Start with the filter that matches the data, then narrow it or write your own.',
+    text: 'Open the funnel on a column. Text keeps rows that contain what you type. A number or a date keeps rows between two values. A boolean is yes or no. filter: \'set\' lists each value in the column, and filterValues replaces that list.',
     sections: [
       {
         title: 'The matching filter',
-        text: 'filter: true is the default, and it picks the filter that fits the column’s data type. Try Price greater than 100, or Launched after 2024-06-01.',
+        text: 'filter: true is the default, and it picks the filter that fits the column’s data type. Try Price from 100, or Launched from 2024-06-01. Leave the other box empty to leave that side open.',
         code: `const columnDefs = [
-  { field: 'name', headerName: 'Name' },           // text: contains, equals, starts or ends with, and their opposites
-  { field: 'price', headerName: 'Price' },         // number: equals, not equal, greater or less than, between
-  { field: 'launched', headerName: 'Launched' },   // date: on, not on, before, after, between
+  { field: 'name', headerName: 'Name' },           // text: contains
+  { field: 'price', headerName: 'Price' },         // number: from / to
+  { field: 'launched', headerName: 'Launched' },   // date: from / to
   { field: 'inStock', headerName: 'In stock' },    // boolean: any, yes, no
 ]
 
@@ -95,7 +95,7 @@ export function PeopleGrid() {
       },
       {
         title: 'Choose the filter',
-        text: 'Give filter a name to choose the filter yourself. SKU holds digits stored as text, so the number filter lets you ask for SKUs above 1000. Owner has filtering turned off.',
+        text: 'Give filter a name to choose the filter yourself. SKU holds digits stored as text, so the number filter lets you set a range. Owner has filtering turned off.',
         code: `const columnDefs = [
   { field: 'sku', headerName: 'SKU', filter: 'number' },   // '1042' is text, filtered as a number
   { field: 'name', headerName: 'Name', filter: 'text' },
@@ -103,96 +103,12 @@ export function PeopleGrid() {
   {
     field: 'owner',
     headerName: 'Owner',
-    valueFormatter: ({ value }) => value?.name ?? '',
+    format: ({ value }) => value?.name ?? '',
     filter: false,
   },
 ]
 
-// filter: true | false | 'text' | 'number' | 'date' | 'boolean'
-
-<ShunyaDataGrid
-  rowData={products}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
-/>`,
-      },
-      {
-        title: 'Fewer conditions',
-        text: 'filterParams.filterOptions lists the conditions to offer, in order, and defaultOption picks the one that starts selected. With one option, its name shows in place of the list. Featured comes from the server as "true" and "false" strings; cellDataType: \'boolean\' still shows checkboxes and the Yes / No filter.',
-        code: `const columnDefs = [
-  {
-    field: 'name',
-    headerName: 'Name',
-    filterParams: { filterOptions: ['startsWith', 'contains'], defaultOption: 'startsWith' },
-  },
-  {
-    field: 'price',
-    headerName: 'Price',
-    filterParams: { filterOptions: ['lessThan', 'greaterThan', 'inRange'] },
-  },
-  {
-    field: 'launched',
-    headerName: 'Launched',
-    filterParams: { filterOptions: ['greaterThan'] },  // only "After"
-  },
-  { field: 'featured', headerName: 'Featured', cellDataType: 'boolean' },  // 'true' / 'false' strings
-]
-
-<ShunyaDataGrid
-  rowData={products}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
-/>`,
-      },
-      {
-        title: 'Two conditions',
-        text: 'Fill one condition and a second appears. Join them with AND or OR. Try Price less than 50 OR greater than 400. The placeholder can follow the condition name.',
-        code: `const columnDefs = [
-  {
-    field: 'name',
-    headerName: 'Name',
-    filterParams: { filterPlaceholder: ({ filterOption }) => \`\${filterOption}…\` },
-  },
-  {
-    field: 'price',
-    headerName: 'Price',
-    filterParams: { defaultJoinOperator: 'OR' },  // up to 2 conditions by default
-  },
-]
-
-<ShunyaDataGrid
-  rowData={products}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
-/>`,
-      },
-      {
-        title: 'Your own condition',
-        text: 'Add a condition with a displayKey, a displayName, and a predicate. numberOfInputs: 0 applies it as soon as it is picked. At least still asks for one number.',
-        code: `const columnDefs = [
-  { field: 'name', headerName: 'Name' },
-  {
-    field: 'stock',
-    headerName: 'Stock',
-    filterParams: {
-      maxNumConditions: 1,
-      filterOptions: [
-        {
-          displayKey: 'outOfStock',
-          displayName: 'Out of stock',
-          predicate: (_values, cellValue) => cellValue === 0,
-          numberOfInputs: 0,
-        },
-        {
-          displayKey: 'atLeast',
-          displayName: 'At least',
-          predicate: ([min], cellValue) => (cellValue as number) >= (min as number),
-        },
-        'inRange',
-      ],
-    },
-  },
-]
+// filter: true | false | 'text' | 'number' | 'date' | 'boolean' | 'set'
 
 <ShunyaDataGrid
   rowData={products}
@@ -206,20 +122,20 @@ export function PeopleGrid() {
     id: 'types',
     name: 'Data types',
     title: 'Data types',
-    text: 'A column’s data type sets how it shows, sorts, and filters. It lives on the column as cellDataType: \'text\', \'number\', \'boolean\', \'date\', \'dateString\', or \'object\'.',
+    text: 'A column’s data type sets how it shows, sorts, and filters. It lives on the column as cellDataType: \'text\', \'number\', \'boolean\', or \'date\'.',
     sections: [
       {
         title: 'Read from the data',
-        text: 'Leave cellDataType out and the grid reads it from the first value that is not empty. Numbers align right and sort by value, true and false show as checkboxes, YYYY-MM-DD text sorts as dates, and objects sort by their formatted text.',
+        text: 'Leave cellDataType out and the grid reads it from the first value that is not empty. Numbers align right and sort by value, true and false show as checkboxes, and YYYY-MM-DD text is a date. Anything else is text. format changes the words on screen.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },          // 'text'
   { field: 'price', headerName: 'Price' },        // 'number'
   { field: 'inStock', headerName: 'In stock' },   // 'boolean'
-  { field: 'launched', headerName: 'Launched' },  // 'dateString', from '2024-03-12'
+  { field: 'launched', headerName: 'Launched' },  // 'date', from '2024-03-12'
   {
-    field: 'owner',                               // 'object'
+    field: 'owner',
     headerName: 'Owner',
-    valueFormatter: ({ value }) => value?.name ?? '',
+    format: ({ value }) => value?.name ?? '',
   },
 ]
 
@@ -231,17 +147,17 @@ export function PeopleGrid() {
       },
       {
         title: 'Set the type',
-        text: 'Set cellDataType when the data cannot say. A valueGetter column is never inferred, so Stock value says it is a number. SKU is digits that are not an amount, so it stays text. cellDataType: false gives Stock no type: plain text, left aligned.',
+        text: 'Set cellDataType when the data cannot say. A value column is never inferred, so Stock value says it is a number. SKU is digits that are not an amount, so it stays text. cellDataType: false gives Stock no type: plain text, left aligned.',
         code: `const columnDefs = [
   { field: 'sku', headerName: 'SKU', cellDataType: 'text' },
   { field: 'name', headerName: 'Name', cellDataType: 'text' },
   {
     colId: 'value',
     headerName: 'Stock value',
-    valueGetter: ({ data }) => data.price * data.stock,
+    value: ({ data }) => data.price * data.stock,
     cellDataType: 'number',
   },
-  { field: 'launched', headerName: 'Launched', cellDataType: 'dateString' },
+  { field: 'launched', headerName: 'Launched', cellDataType: 'date' },
   { field: 'stock', headerName: 'Stock', cellDataType: false },
 ]
 
@@ -253,7 +169,7 @@ export function PeopleGrid() {
       },
       {
         title: 'Change how it reads',
-        text: 'Add a valueFormatter next to cellDataType to change how values read. Sorting and filtering still use the real value, so Launched sorts by date and Margin filters on 0.42, not on "42%".',
+        text: 'Add format next to cellDataType to change how values read. Sorting and filtering still use the real value, so Launched sorts by date and Margin filters on 0.42, not on "42%".',
         code: `const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
@@ -263,55 +179,25 @@ const columnDefs = [
     field: 'price',
     headerName: 'Price',
     cellDataType: 'number',
-    valueFormatter: ({ value }) => (typeof value === 'number' ? usd.format(value) : ''),
+    format: ({ value }) => (typeof value === 'number' ? usd.format(value) : ''),
   },
   {
     field: 'margin',
     headerName: 'Margin',
     cellDataType: 'number',
-    valueFormatter: ({ value }) => (typeof value === 'number' ? \`\${Math.round(value * 100)}%\` : ''),
+    format: ({ value }) => (typeof value === 'number' ? \`\${Math.round(value * 100)}%\` : ''),
   },
   {
     field: 'launched',
     headerName: 'Launched',
-    cellDataType: 'dateString',
-    valueFormatter: ({ value }) => (value ? day.format(new Date(\`\${value}T00:00\`)) : ''),
+    cellDataType: 'date',
+    format: ({ value }) => (value ? day.format(new Date(\`\${value}T00:00\`)) : ''),
   },
 ]
 
 <ShunyaDataGrid
   rowData={products}
   columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
-/>`,
-      },
-      {
-        title: 'Share a format',
-        text: 'When several columns share a format, name it once with dataTypeDefinitions and point cellDataType at the name. Price and Stock value both use currency here.',
-        code: `const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-
-const dataTypeDefinitions = {
-  currency: {
-    baseDataType: 'number',
-    valueFormatter: ({ value }) => (typeof value === 'number' ? usd.format(value) : ''),
-  },
-}
-
-const columnDefs = [
-  { field: 'name', headerName: 'Name' },
-  { field: 'price', headerName: 'Price', cellDataType: 'currency' },
-  {
-    colId: 'value',
-    headerName: 'Stock value',
-    valueGetter: ({ data }) => data.price * data.stock,
-    cellDataType: 'currency',
-  },
-]
-
-<ShunyaDataGrid
-  rowData={products}
-  columnDefs={columnDefs}
-  dataTypeDefinitions={dataTypeDefinitions}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
 />`,
       },
@@ -321,7 +207,7 @@ const columnDefs = [
     id: 'quick-filter',
     name: 'Quick filter',
     title: 'Quick filter',
-    text: 'quickFilter puts a search box above the grid. It matches every column that can filter. Type Engineering and the Research rows go away.',
+    text: 'quickFilter puts a search box above the grid. Every word must appear in the visible cells. Type Engineering and the Research rows go away.',
     code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -439,7 +325,7 @@ const [names, setNames] = useState('No rows selected')
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   onSelectionChanged={({ api }) => {
     const selected = api.getSelectedRows().map((row) => row.name)
     setNames(selected.length ? selected.join(', ') : 'No rows selected')
@@ -481,7 +367,7 @@ const [names, setNames] = useState('No rows selected')
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   onSelectionChanged={({ api }) => {
     const selected = api.getSelectedRows().map((row) => row.name)
     setNames(selected.length ? selected.join(', ') : 'No rows selected')
@@ -490,7 +376,7 @@ const [names, setNames] = useState('No rows selected')
       },
       {
         title: 'One row',
-        text: 'mode: \'singleRow\' keeps one row selected. A click replaces the previous row.',
+        text: 'mode: \'single\' keeps one row selected. A click replaces the previous row.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -502,7 +388,7 @@ const [names, setNames] = useState('No rows selected')
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'singleRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'single' }}
   onSelectionChanged={({ api }) => {
     const selected = api.getSelectedRows().map((row) => row.name)
     setNames(selected.length ? selected.join(', ') : 'No rows selected')
@@ -524,8 +410,7 @@ const [names, setNames] = useState('No rows selected')
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
   rowSelection={{
-    mode: 'multiRow',
-    enableClickSelection: true,
+    mode: 'multi',
     isRowSelectable: ({ data }) => data?.department === 'Engineering',
   }}
   onSelectionChanged={({ api }) => {
@@ -535,29 +420,8 @@ const [names, setNames] = useState('No rows selected')
 />`,
       },
       {
-        title: 'Click to toggle',
-        text: 'enableSelectionWithoutKeys makes a plain click toggle that row and leave the others. Shift-click still selects the range.',
-        code: `const columnDefs = [
-  { field: 'name', headerName: 'Name' },
-  { field: 'department', headerName: 'Department' },
-  { field: 'role', headerName: 'Role' },
-  { field: 'years', headerName: 'Years' },
-]
-
-<ShunyaDataGrid
-  rowData={people}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableSelectionWithoutKeys: true }}
-  onSelectionChanged={({ api }) => {
-    const selected = api.getSelectedRows().map((row) => row.name)
-    setNames(selected.length ? selected.join(', ') : 'No rows selected')
-  }}
-/>`,
-      },
-      {
         title: 'Select from code',
-        text: 'onGridReady hands you the api. This page selects the two rows on the page. Filtered rows selects whatever the filters leave, which is every row until you filter. Every row selects all five, including rows on other pages. Clear calls deselectAll.',
+        text: 'onGridReady hands you the api. Every row selects all five, including rows on other pages. Clear calls deselectAll.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -568,9 +432,7 @@ const [names, setNames] = useState('No rows selected')
 const apiRef = useRef(null)
 
 <div className="actions">
-  <button type="button" onClick={() => apiRef.current?.selectAll('currentPage')}>This page</button>
-  <button type="button" onClick={() => apiRef.current?.selectAll('filtered')}>Filtered rows</button>
-  <button type="button" onClick={() => apiRef.current?.selectAll('all')}>Every row</button>
+  <button type="button" onClick={() => apiRef.current?.selectAll()}>Every row</button>
   <button type="button" onClick={() => apiRef.current?.deselectAll()}>Clear</button>
 </div>
 
@@ -580,7 +442,7 @@ const apiRef = useRef(null)
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
   pagination
   paginationPageSize={2}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   onGridReady={({ api }) => { apiRef.current = api }}
   onSelectionChanged={({ api }) => {
     const selected = api.getSelectedRows().map((row) => row.name)
@@ -674,15 +536,15 @@ const apiRef = useRef(null)
     id: 'alignment',
     name: 'Alignment',
     title: 'Alignment',
-    text: 'headerAlign places the header. cellAlign places the values. Each is left, center, or right. Leave them unset and the text sits on the left. A number header and its values stay on the right until you set one. defaultColDef sets them for every column. A group header uses headerAlign and leaves its columns where they are.',
+    text: 'align places the header and the values: left, center, or right. Leave it unset and the text sits on the left. A number stays on the right until you set it. defaultColDef sets it for every column. A group header uses align and leaves its columns where they are.',
     sections: [
       {
         title: 'Headers and values',
-        text: 'Name is left, the default. Department’s header is on the right and its values stay on the left. Role’s header and values are centered. Years is a number, so both sit on the right.',
+        text: 'Name is left, the default. Department is on the right. Role is centered. Years is a number, so it stays on the right.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
-  { field: 'department', headerName: 'Department', headerAlign: 'right' },
-  { field: 'role', headerName: 'Role', headerAlign: 'center', cellAlign: 'center' },
+  { field: 'department', headerName: 'Department', align: 'right' },
+  { field: 'role', headerName: 'Role', align: 'center' },
   { field: 'years', headerName: 'Years' },
 ]
 
@@ -698,7 +560,7 @@ const apiRef = useRef(null)
         code: `const columnDefs = [
   {
     headerName: 'Person',
-    headerAlign: 'center',
+    align: 'center',
     children: [
       { field: 'name', headerName: 'Name' },
       { field: 'department', headerName: 'Department' },
@@ -780,7 +642,7 @@ const apiRef = useRef(null)
       },
       {
         title: 'Hidden when the grid loads',
-        text: 'Role has hide: true, so it is missing when the grid loads and its checkbox is off. Check Role and the column appears. Hide in the column menu takes a column away, and Choose columns puts it back.',
+        text: 'Role has hide: true, so it is missing when the grid loads. Open a column menu, choose Choose columns, and check Role to bring it back. Hide in that menu takes a column away.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -792,7 +654,6 @@ const apiRef = useRef(null)
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
-  columnPanel
 />`,
       },
       {
@@ -1029,7 +890,7 @@ const columnDefs = [
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
   getRowId={({ data }) => data.name}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
 />`,
       },
     ],
@@ -1054,7 +915,7 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   cellSelection
 />`,
       },
@@ -1072,7 +933,7 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   cellSelection={{ range: false }}
 />`,
       },
@@ -1171,7 +1032,7 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   cellSelection
   clipboard={{ columnSeparator: ',', rowSeparator: ';' }}
 />
@@ -1202,7 +1063,7 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
 />`,
       },
       {
@@ -1221,7 +1082,7 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
   contextMenuItems={[
     'copyCell',
     'copyCellWithHeaders',
@@ -1256,7 +1117,7 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1 }}
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
 />`,
       },
       {
@@ -1361,7 +1222,7 @@ const columnDefs = [
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1 }}
   quickFilter
-  rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+  rowSelection={{ mode: 'multi' }}
 />
 
 // A loaded theme takes withParams like any other.

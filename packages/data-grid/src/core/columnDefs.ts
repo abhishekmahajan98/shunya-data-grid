@@ -12,8 +12,6 @@ import {
   parseForType,
   toBoolean,
   type BaseCellDataType,
-  type DataTypeDefinitions,
-  type FilterParams,
   type FilterType,
 } from './dataTypes'
 import type { ShunyaFeatures } from './features'
@@ -43,38 +41,26 @@ export type ColDef<TData> = {
   sort?: 'asc' | 'desc' | null
   /** Order among several `sort` columns, first sort first. */
   sortIndex?: number
-  /** The order a header click steps through. Overrides the data grid's `sortingOrder`. */
-  sortingOrder?: SortDirection[]
   /**
    * Orders two values, like `Array.prototype.sort`. Write it for ascending: the grid
-   * reverses it for a descending sort. `isDescending` says which one is showing.
+   * reverses it for a descending sort.
    */
-  comparator?: (
-    valueA: unknown,
-    valueB: unknown,
-    nodeA: RowNode<TData>,
-    nodeB: RowNode<TData>,
-    isDescending: boolean,
-  ) => number
-  /** The text the quick filter searches in this column. Defaults to the value. */
-  getQuickFilterText?: (params: CellProbe<TData> & { column: { id: string; field?: string } }) => string
+  comparator?: (valueA: unknown, valueB: unknown) => number
   /**
-   * `true` picks the filter for the column's data type: text, number, date, or boolean.
+   * `true` picks the filter for the column's data type: text contains, a number or date range, or yes / no.
    * A filter name picks that filter whatever the data type. `'set'` lists the column's values.
    * `false` turns filtering off.
    */
   filter?: boolean | FilterType
-  /** Conditions, custom conditions, AND / OR, and placeholder for the text, number, or date filter. `values` for the set filter. */
-  filterParams?: FilterParams
-  /** An input for this column's filter in a row under the header. */
-  floatingFilter?: boolean
+  /** The set filter's checklist. Defaults to the values in the column. */
+  filterValues?: unknown[]
   resizable?: boolean
   hide?: boolean
   pinned?: 'left' | 'right' | null
   /** Group by this column. Several columns nest. `rowGroupIndex` sets the order, outer group first. */
   rowGroup?: boolean
   rowGroupIndex?: number
-  /** `false` keeps people from grouping by this column from the menu or the group panel. */
+  /** `false` keeps Group off the column menu. */
   enableRowGroup?: boolean
   /**
    * `sum`, `min`, `max`, `count`, `mean`, `median`, `mode`, `first`, `last`, or `none`.
@@ -99,63 +85,35 @@ export type ColDef<TData> = {
   /** Replaces the header `sum (Years)`. */
   headerValueGetter?: (params: { aggFunc: string; headerName: string }) => string
   /**
-   * `'text'`, `'number'`, `'boolean'`, `'date'`, `'dateString'`, `'object'`, or a key of
-   * `dataTypeDefinitions`. Inferred from the first non-empty value when unset and the
-   * column has a `field` and no `valueGetter`. `false` turns it off.
+   * `'text'`, `'number'`, `'boolean'`, or `'date'`. Inferred from the first non-empty value
+   * when unset and the column has a `field` and no `value`. A `YYYY-MM-DD` string is a date.
+   * `false` turns inference off.
    */
-  cellDataType?: BaseCellDataType | (string & {}) | false
-  valueGetter?: (params: { data: TData | undefined }) => unknown
-  valueFormatter?: (params: { value: unknown; data: TData | undefined }) => string
+  cellDataType?: BaseCellDataType | false
+  /** The cell value when it is not `row[field]`. */
+  value?: (params: { data: TData | undefined }) => unknown
+  /** The string on screen. Sorting and filtering still use the stored value. */
+  format?: (params: { value: unknown; data: TData | undefined }) => string
   /**
-   * Turns an edited or pasted value into the value to store. `newValue` is the editor's value,
-   * or the pasted text. Without it, text is read for the column's data type.
+   * The value to store from an edit or a paste. Without it, text is read for the column's data type.
    */
-  valueParser?: (params: {
-    oldValue: unknown
-    newValue: unknown
-    data: TData | undefined
-    node: RowNode<TData>
-    colDef: ColDef<TData>
-    column: { id: string; field?: string }
-    api: ShunyaGridApi<TData> | undefined
-    context: unknown
-  }) => unknown
+  parse?: (params: { value: unknown; data: TData | undefined; context: unknown }) => unknown
   /** Hides the pin / group / hide menu. */
   suppressHeaderMenuButton?: boolean
-  /** Header text. Left unless set. A number header stays right until this is set. */
-  headerAlign?: 'left' | 'center' | 'right'
-  /** Cell text. Left unless set. A number stays right until this is set. */
-  cellAlign?: 'left' | 'center' | 'right'
+  /** Header and cell text. Left unless set. A number stays right until this is set. */
+  align?: 'left' | 'center' | 'right'
   /** Flashes a cell when its value changes, from new row data, an edit, or `refreshCells`. */
   enableCellChangeFlash?: boolean
   /** Inline style on each cell. A function decides per cell. */
   cellStyle?: CSSProperties | ((params: CellClassParams<TData>) => CSSProperties | null | undefined)
-  /** Class names on each cell. A function decides per cell. */
-  cellClass?: string | string[] | ((params: CellClassParams<TData>) => string | string[] | null | undefined)
-  /** Each class is on the cell while its rule returns true. */
-  cellClassRules?: ClassRules<CellClassParams<TData>>
-  /** A function, or a name from the data grid's `components`. */
-  cellRenderer?: string | CellRenderer<TData>
-  /** Merged into the props passed to `cellRenderer`. A function runs on each draw. */
-  cellRendererParams?: object | ((params: CellProbe<TData>) => object)
+  /** A class name on each cell. A function decides per cell. */
+  cellClass?: string | ((params: CellClassParams<TData>) => string | null | undefined)
+  /** Draws the cell. It receives the cell, including `value`, `data`, and `setValue`. */
+  cellRenderer?: CellRenderer<TData>
   /**
-   * Writes the new value onto `data`, which is the grid's copy of the row. Return false to leave the row unchanged.
-   * When this is set, the grid does not also write `field`.
+   * On the group column, hides the child count.
    */
-  valueSetter?: (params: {
-    data: TData | undefined
-    oldValue: unknown
-    newValue: unknown
-    colDef: ColDef<TData>
-  }) => boolean
-  /**
-   * A press in this cell does not select the row, select cells, or open the editor.
-   * The row click still fires, with `isEventHandlingSuppressed`.
-   * A function receives the cell and the row, and returns true to do that for that row.
-   */
-  suppressMouseEventHandling?:
-    | boolean
-    | ((params: { value: unknown; data: TData | undefined }) => boolean)
+  suppressCount?: boolean
   /**
    * Double-click, Enter, F2, or typing opens an editor. `singleClickEdit` opens it on one click.
    * A function decides for each row.
@@ -164,22 +122,16 @@ export type ColDef<TData> = {
   /** This column opens on one click. Overrides the data grid's `singleClickEdit`. */
   singleClickEdit?: boolean
   /**
-   * Draws the cell while it is being edited. A built-in editor name, a name from the data grid's
-   * `components`, or a function. Defaults to the editor for the column's data type: `number`,
-   * `date`, `dateString`, `checkbox` for booleans, and `text` for the rest.
-   * A function's `onValueChange` keeps the draft. `stopEditing` writes it onto the row. `stopEditing(true)` restores the old value.
+   * Draws the cell while it is being edited. A built-in name, or a component.
+   * Defaults to the editor for the column's data type: `number`, `date`, `checkbox` for booleans, and `text` for the rest.
+   * A component's `onValueChange` keeps the draft. `stopEditing` writes it onto the row. `stopEditing(true)` restores the old value.
    */
-  cellEditor?: CellEditorName | (string & {}) | CellEditor<TData>
+  cellEditor?: CellEditorName | CellEditor<TData>
   /**
    * Props for the editor. A function runs when the editor opens.
-   * `select` takes `values`. `largeText` takes `maxLength`, `rows`, and `cols`.
-   * `number` takes `min`, `max`, `precision`, and `step`. `date` and `dateString` take `min` and `max`.
+   * `select` takes `values`. `number` takes `min`, `max`, `precision`, and `step`. `date` takes `min` and `max`.
    */
   cellEditorParams?: object | ((params: CellProbe<TData>) => object)
-  /** Draws the editor in a panel over the cell, so it can be larger than the cell. `largeText` always does. */
-  cellEditorPopup?: boolean
-  /** `'over'` covers the cell. `'under'` opens below it. Defaults to `'over'`. */
-  cellEditorPopupPosition?: 'over' | 'under'
   /**
    * Stays on screen while its column group is collapsed.
    * The other columns in that group appear when the group opens.
@@ -197,15 +149,13 @@ export type ColGroupDef<TData> = {
   /** Stays on screen while the parent group is collapsed. */
   showOnColumnGroupCollapsed?: boolean
   /** Group header text. Left unless set. */
-  headerAlign?: 'left' | 'center' | 'right'
+  align?: 'left' | 'center' | 'right'
 }
 
 export type ColumnInput<TData> = ColDef<TData> | ColGroupDef<TData>
 
-export type SortDirection = 'asc' | 'desc' | null
-
 /** The editors the grid ships. */
-export type CellEditorName = 'text' | 'largeText' | 'select' | 'number' | 'date' | 'dateString' | 'checkbox'
+export type CellEditorName = 'text' | 'select' | 'number' | 'date' | 'checkbox'
 
 /** Props for the component shown while a cell is edited. Extra keys come from `cellEditorParams`. */
 export type CellEditorParams<TData> = CellProbe<TData> & {
@@ -215,7 +165,7 @@ export type CellEditorParams<TData> = CellProbe<TData> & {
   onValueChange: (value: unknown) => void
   /** Writes the draft onto the row. Pass `true` to restore the old value. */
   stopEditing: (cancel?: boolean) => void
-  /** Text as the column reads it: the `valueParser`, or the data type. */
+  /** Text as the column reads it: `parse`, or the data type. */
   parseValue: (text: string) => unknown
   formatValue: (value: unknown) => string
 }
@@ -248,8 +198,6 @@ export type RowClickedEvent<TData> = {
   data: TData | undefined
   rowIndex: number
   event: ReactMouseEvent<HTMLTableRowElement>
-  /** True when the cell's `suppressMouseEventHandling` skipped selection and editing. */
-  isEventHandlingSuppressed: boolean
 }
 
 /** The row, the cell, and the grid, before a renderer is chosen. */
@@ -262,13 +210,13 @@ export type CellProbe<TData> = {
   context: unknown
 }
 
-/** Passed to `cellStyle`, `cellClass`, and `cellClassRules`. */
+/** Passed to `cellStyle` and `cellClass`. */
 export type CellClassParams<TData> = CellProbe<TData> & {
   column: { id: string; field?: string }
   rowIndex: number | null
 }
 
-/** Passed to `getRowStyle`, `getRowClass`, and `rowClassRules`. */
+/** Passed to `rowStyle` and `rowClass`. */
 export type RowClassParams<TData> = {
   data: TData | undefined
   node: RowNode<TData>
@@ -277,21 +225,16 @@ export type RowClassParams<TData> = {
   context: unknown
 }
 
-export type ClassRules<TParams> = Record<string, (params: TParams) => boolean>
-
-/** Joins fixed classes, computed classes, and the classes whose rules pass. */
-export function classesOf<TParams>(
-  fixed: string | string[] | ((params: TParams) => string | string[] | null | undefined) | undefined,
-  rules: ClassRules<TParams> | undefined,
-  params: TParams,
+/** A class name, or nothing when the function declines. */
+export function classNameOf<TParams>(
+  value: string | ((params: TParams) => string | null | undefined) | undefined,
+  params: TParams | null,
 ): string {
-  const picked = typeof fixed === 'function' ? fixed(params) : fixed
-  const names = picked == null ? [] : Array.isArray(picked) ? [...picked] : [picked]
-  for (const [name, rule] of Object.entries(rules ?? {})) if (rule(params)) names.push(name)
-  return names.join(' ')
+  if (typeof value === 'function') return (params && value(params)) || ''
+  return value ?? ''
 }
 
-/** Props for `cellRenderer`. Extra keys come from `cellRendererParams`. */
+/** Props for `cellRenderer`. */
 export type CellRendererParams<TData> = CellProbe<TData> & {
   /** Formatter result. Null when the column has no formatter. */
   valueFormatted: string | null
@@ -299,10 +242,8 @@ export type CellRendererParams<TData> = CellProbe<TData> & {
   column: { id: string; field?: string }
   /** Left or right when the column is pinned. */
   pinned: 'left' | 'right' | null
-  /** True when this row is one cell across the grid. */
-  fullWidth: boolean
   getValue: () => unknown
-  /** Writes `field`, or calls `valueSetter`. Fires `onCellValueChanged`. The same value again does nothing. */
+  /** Writes `field` on the grid's copy of the row. Fires `onCellValueChanged`. The same value again does nothing. */
   setValue: (value: unknown) => void
   formatValue: (value: unknown) => string
 }
@@ -313,7 +254,6 @@ export type CellRenderer<TData> = (params: CellRendererParams<TData>) => ReactNo
 export type CellRuntime<TData> = {
   api?: ShunyaGridApi<TData>
   context: unknown
-  components?: Record<string, CellRenderer<TData>>
 }
 
 const builtinDefault = {
@@ -327,7 +267,6 @@ export function resolveDataTypes<TData extends RowData>(
   columnDefs: ColumnInput<TData>[],
   defaultColDef: Partial<ColDef<TData>> | undefined,
   rowData: TData[],
-  definitions: DataTypeDefinitions<TData> | undefined,
 ) {
   const types: string[] = []
   const walk = (defs: ColumnInput<TData>[]) => {
@@ -339,11 +278,11 @@ export function resolveDataTypes<TData extends RowData>(
       const def = { ...defaultColDef, ...raw }
       if (def.cellDataType === false) types.push('')
       else if (def.cellDataType) types.push(def.cellDataType)
-      else if (!def.field || def.valueGetter) types.push('')
+      else if (!def.field || def.value) types.push('')
       else {
         const field = def.field
         const sample = rowData.find((row) => row[field] != null)
-        types.push(sample ? inferDataType(sample[field], definitions) : '')
+        types.push(sample ? inferDataType(sample[field]) : '')
       }
     }
   }
@@ -354,7 +293,7 @@ export function resolveDataTypes<TData extends RowData>(
 /** Leaf columns hidden until each listed group is open. */
 export type ColumnGroupRule = { id: string; gates: string[] }
 
-/** Writes one cell through the grid, which runs `valueSetter`, `readOnlyEdit`, undo, and the events. */
+/** Writes one cell through the grid and fires the events. */
 export type CellValueCommit<TData extends RowData> = (input: {
   row: Row<ShunyaFeatures, TData>
   colId: string
@@ -369,7 +308,6 @@ export function createColumns<TData extends RowData>(
   columnDefs: ColumnInput<TData>[],
   defaultColDef?: Partial<ColDef<TData>>,
   dataTypes: string[] = [],
-  definitions?: DataTypeDefinitions<TData>,
   aggFuncs?: Record<string, AggFunc>,
   commit?: { current: CellValueCommit<TData> | undefined },
   runtime?: { current: CellRuntime<TData> },
@@ -409,12 +347,12 @@ export function createColumns<TData extends RowData>(
         const id = raw.groupId ?? `${path}g${index}`
         groupOpen[id] = raw.openByDefault === true
         if (collapses(raw.children)) expandableGroups.push(id)
-        const headerAlign = raw.headerAlign ?? defaultColDef?.headerAlign
+        const align = raw.align ?? defaultColDef?.align
         return {
           id,
           header: raw.headerName ?? '',
           columns: walk(raw.children, id, gatesHere, `${path}${index}.`, collapses(raw.children)),
-          ...(headerAlign ? { meta: { headerAlign } } : {}),
+          ...(align ? { meta: { align } } : {}),
           enableSorting: false,
           enableColumnFilter: false,
           enableResizing: false,
@@ -436,7 +374,7 @@ export function createColumns<TData extends RowData>(
       if (typeof def.flex === 'number' && def.flex > 0) flex[id] = def.flex
       if (gatesHere.length > 0) groupRules.push({ id, gates: gatesHere })
       if (def.hide || !passes(gatesHere)) columnVisibility[id] = false
-      return toColumn(def, id, dataTypes[leafIndex++] ?? '', definitions, aggFuncs, commit, runtime)
+      return toColumn(def, id, dataTypes[leafIndex++] ?? '', aggFuncs, commit, runtime)
     })
 
   return {
@@ -495,17 +433,8 @@ function aggregationOf<TData extends RowData>(
   }
 }
 
-export function chooseRenderer<TData>(
-  def: ColDef<TData>,
-  probe: CellProbe<TData>,
-  components: Record<string, CellRenderer<TData>> | undefined,
-): { render: CellRenderer<TData>; extra: object } | undefined {
-  const component = def.cellRenderer
-  if (component == null) return undefined
-  const render = typeof component === 'string' ? components?.[component] : component
-  if (!render) return undefined
-  const extra = typeof def.cellRendererParams === 'function' ? def.cellRendererParams(probe) : def.cellRendererParams
-  return { render, extra: extra ?? {} }
+export function chooseRenderer<TData>(def: ColDef<TData>): CellRenderer<TData> | undefined {
+  return typeof def.cellRenderer === 'function' ? def.cellRenderer : undefined
 }
 
 /** What the grid reads from a built column. */
@@ -514,10 +443,9 @@ export type ShunyaColumnMeta<TData> = {
   base: BaseCellDataType | undefined
   /** The shown text: the formatter, or the value as text. */
   format: (value: unknown, data: TData | undefined) => string
-  /** Text read for the data type: the definition's `valueParser`, or the built-in reading. */
+  /** Text read for the data type. */
   parseText: (text: string, data: TData | undefined) => unknown
-  headerAlign?: 'left' | 'center' | 'right'
-  cellAlign?: 'left' | 'center' | 'right'
+  align?: 'left' | 'center' | 'right'
 }
 
 export function columnMeta<TData>(column: { columnDef: object }): ShunyaColumnMeta<TData> | undefined {
@@ -538,24 +466,17 @@ export function textOf(value: unknown) {
   return String(value)
 }
 
-/** A copy of the row with one cell written. `valueSetter` writes onto the copy in place of `field`; false from it changes nothing. */
+/** A copy of the row with `field` set to the new value. No `field` leaves the row unchanged. */
 export function applyCellWrite<TData>(input: {
   data: TData
   field: string | undefined
   oldValue: unknown
   newValue: unknown
-  colDef: ColDef<TData>
 }): { changed: false } | { changed: true; data: TData } {
-  const stored = input.field != null ? (input.data as Record<string, unknown>)[input.field] : input.oldValue
+  if (input.field == null) return { changed: false }
+  const stored = (input.data as Record<string, unknown>)[input.field]
   if (Object.is(stored, input.newValue)) return { changed: false }
-  const data = { ...input.data }
-  if (input.colDef.valueSetter) {
-    if (input.colDef.valueSetter({ data, oldValue: stored, newValue: input.newValue, colDef: input.colDef }) === false) {
-      return { changed: false }
-    }
-  } else if (input.field != null) {
-    ;(data as Record<string, unknown>)[input.field] = input.newValue
-  }
+  const data = { ...input.data, [input.field]: input.newValue }
   return { changed: true, data }
 }
 
@@ -584,32 +505,23 @@ function toColumn<TData extends RowData>(
   def: ColDef<TData>,
   id: string,
   dataType: string,
-  definitions: DataTypeDefinitions<TData> | undefined,
   aggFuncs: Record<string, AggFunc> | undefined,
   commit: { current: CellValueCommit<TData> | undefined } | undefined,
   runtime: { current: CellRuntime<TData> } | undefined,
 ): ColumnDef<ShunyaFeatures, TData> {
-  const behavior = columnBehavior(dataType, definitions, def.valueFormatter, def.filter, def.filterParams)
+  const behavior = columnBehavior(dataType, def.format, def.filter)
   const typed = behavior.base ? behavior : undefined
   const formatter = behavior.formatter
-  const typeParser = dataType ? definitions?.[dataType]?.valueParser : undefined
   const meta: ShunyaColumnMeta<TData> = {
     colDef: def,
     base: behavior.base,
     format: (value, data) => (formatter ? formatter({ value, data }) : textOf(value)),
-    parseText: (text, data) => (typeParser ? typeParser({ value: text, data }) : parseForType(behavior.base, text)),
-    headerAlign: def.headerAlign,
-    cellAlign: def.cellAlign,
+    parseText: (text, data) => parseForType(behavior.base, text),
+    align: def.align,
   }
   const sortFn = def.comparator
     ? (rowA: Row<ShunyaFeatures, TData>, rowB: Row<ShunyaFeatures, TData>, columnId: string) =>
-        def.comparator!(
-          rowA.getValue(columnId),
-          rowB.getValue(columnId),
-          toRowNode(rowA),
-          toRowNode(rowB),
-          runtime?.current.api?.getSortModel().some((item) => item.colId === id && item.sort === 'desc') === true,
-        )
+        def.comparator!(rowA.getValue(columnId), rowB.getValue(columnId))
     : behavior.sortFn
   const column = {
     id,
@@ -619,17 +531,15 @@ function toColumn<TData extends RowData>(
       ? {
           filterFn: behavior.filterFn,
           filterType: behavior.filterType,
-          filterParams: def.filterParams,
+          ...(def.filterValues ? { filterValues: def.filterValues } : {}),
           filterLabel: (value: unknown) =>
             formatter ? formatter({ value, data: undefined }) : value == null ? '' : String(value),
-          floatingFilter: def.floatingFilter === true,
         }
       : {}),
     header: columnHeader(def, id),
     meta,
     enableSorting: def.sortable !== false,
     enableColumnFilter: def.filter !== false,
-    enableGlobalFilter: def.filter !== false,
     enableResizing: def.resizable !== false,
     ...(def.suppressHeaderMenuButton
       ? { enablePinning: false, enableGrouping: false, enableHiding: false }
@@ -644,8 +554,8 @@ function toColumn<TData extends RowData>(
       : def.aggFunc
         ? { aggregationFn: aggregationOf(def, id, aggFuncs, runtime) }
         : {}),
-    ...(def.valueGetter
-      ? { accessorFn: (row: TData) => def.valueGetter!({ data: row }) }
+    ...(def.value
+      ? { accessorFn: (row: TData) => def.value!({ data: row }) }
       : def.field
         ? { accessorKey: def.field }
         : {}),
@@ -673,18 +583,16 @@ function toColumn<TData extends RowData>(
               api: live?.api,
               context: live?.context,
             }
-            const chosen = chooseRenderer(def, probe, live?.components)
+            const chosen = chooseRenderer(def)
             if (chosen) {
               const written = (next: unknown) => commit?.current?.({ row, colId: id, newValue: next, source: 'api' })
               return createElement(CustomCell<TData>, {
-                render: chosen.render,
+                render: chosen,
                 params: {
                   ...probe,
-                  ...chosen.extra,
                   valueFormatted: formatter ? formatter({ value, data }) : null,
                   column: { id, ...(def.field != null ? { field: def.field } : {}) },
                   pinned: pin === 'left' || pin === 'start' ? 'left' : pin === 'right' || pin === 'end' ? 'right' : null,
-                  fullWidth: false,
                   getValue,
                   setValue: written,
                   formatValue: (next) => (formatter ? formatter({ value: next, data }) : next == null ? '' : String(next)),

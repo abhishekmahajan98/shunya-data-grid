@@ -14,23 +14,18 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import baseCss from '../theme/styles.css?inline'
 import type { Row, RowData } from '@tanstack/react-table'
 import {
-  classesOf,
+  classNameOf,
   createColumns,
   resolveDataTypes,
   type AggFunc,
-  type CellEditor,
   type CellProbe,
-  type CellRenderer,
   type CellRuntime,
   type CellValueCommit,
-  type ClassRules,
   type ColDef,
   type RowClassParams,
   type ColumnInput,
   type RowClickedEvent,
-  type SortDirection,
 } from '../core/columnDefs'
-import { type DataTypeDefinitions } from '../core/dataTypes'
 import { useShunyaDataGrid } from '../core/table'
 import type { ShunyaFeatures } from '../core/features'
 import { toRowNode } from '../core/rowNode'
@@ -38,12 +33,11 @@ import {
   type CellChangeSource,
   type CellEditingStartedEvent,
   type CellEditingStoppedEvent,
-  type CellEditRequestEvent,
   type RowGroupOpenedEvent,
   type ColumnStateChangedEvent,
   type FilterChangedEvent,
   type GridReadyEvent,
-  type PaginationChangedEvent,
+  type PageChangeEvent,
   type RowNode,
   type RowSelectedEvent,
   type RowSelectionOptions,
@@ -58,19 +52,15 @@ import {
 } from '../grouping/AutoGroupColumn'
 import { createSelectionColumn, type SelectionHandlers } from '../selection/SelectionColumn'
 import { themePrakash, themeStyle, type Theme } from '../theme/theme'
-import { ColumnVisibility } from './ColumnVisibility'
-import { GlobalFilter } from './GlobalFilter'
 import { createGridApi } from './gridApi'
 import { createEditing } from '../editing/editing'
 import { GridFooter } from './GridFooter'
 import { ColumnCols, GridHeader } from './GridHeader'
-import { GroupPanel } from '../grouping/GroupPanel'
 import { GrandTotal, TotalCells } from './TotalRows'
 import { useColumnFit } from './useColumnFit'
 import { useColumnGroups } from './useColumnGroups'
 import { useColumnStateEvents } from './useColumnStateEvents'
 import { useGrouping } from '../grouping/useGrouping'
-import { useQuickFilter } from './useQuickFilter'
 import { useRowSelection } from '../selection/useRowSelection'
 import {
   CellContextMenu,
@@ -86,7 +76,6 @@ import {
 } from '../clipboard/gridClipboard'
 import {
   defaultGetRowId,
-  defaultSortingOrder,
   findRow,
   isInternalColumn,
   isTypingKey,
@@ -96,7 +85,6 @@ import {
   arrowSteps,
   useChangeEvent,
   withGroupTotals,
-  type CellChange,
   type EditSession,
   type GridActions,
 } from './gridHelpers'
@@ -150,8 +138,6 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   rowData: TData[]
   columnDefs: ColumnInput<TData>[]
   defaultColDef?: Partial<ColDef<TData>>
-  /** Custom data types for `cellDataType`, such as `currency` or `percentage`. */
-  dataTypeDefinitions?: DataTypeDefinitions<TData>
   /** Named aggregations. A column uses one with `aggFunc: 'name'`. */
   aggFuncs?: Record<string, AggFunc>
   /** One row of each column's `aggFunc` across every row, above or below the rows. It stays put while they scroll. */
@@ -173,15 +159,8 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   theme?: Theme
   /** Page controls. Off until set. */
   pagination?: boolean
-  paginationPageSize?: number
-  /** As many rows per page as fit in `height`. Hides the page size list. */
-  paginationAutoPageSize?: boolean
-  /** The page size list. `false` hides it. Defaults to 20, 50, and 100, plus `paginationPageSize`. */
-  paginationPageSizeSelector?: number[] | boolean
-  /** Hides the built-in page controls, so you can draw your own with the api and `onPaginationChanged`. */
-  suppressPaginationPanel?: boolean
-  /** The order a header click steps through. Defaults to `['asc', 'desc', null]`. */
-  sortingOrder?: SortDirection[]
+  /** Rows on each page. Defaults to 10. */
+  pageSize?: number
   /**
    * How grouped rows show. `singleColumn`, the default, puts every level in one group column.
    * `multipleColumns` gives each level a column. `groupRows` draws each group as a row across the grid.
@@ -189,18 +168,13 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   groupDisplayType?: 'singleColumn' | 'multipleColumns' | 'groupRows'
   /**
    * The group column: `headerName`, `width`, `minWidth`, `maxWidth`, `resizable`, `pinned`,
-   * `field` to show on data rows, and `cellRendererParams: { suppressCount }`.
+   * `field` to show on data rows, and `suppressCount`.
    */
   autoGroupColumnDef?: Partial<ColDef<TData>>
   /** How many levels of groups start open. -1 opens all of them. Defaults to 0. */
   groupDefaultExpanded?: number
   /** Decides whether each group starts open. Wins over `groupDefaultExpanded`. */
   isGroupOpenByDefault?: (params: { key: unknown; level: number; field: string | undefined; rowNode: RowNode<TData> }) => boolean
-  /**
-   * A bar above the grid listing the grouped columns. Drag a header into it to group, drag
-   * chips to reorder, and press × to ungroup. Defaults to `'onlyWhenGrouping'`.
-   */
-  rowGroupPanelShow?: 'always' | 'onlyWhenGrouping' | 'never'
   /** For `groupRows`: `suppressCount` hides the row count. */
   groupRowRendererParams?: { suppressCount?: boolean }
   onRowGroupOpened?: (event: RowGroupOpenedEvent<TData>) => void
@@ -208,24 +182,6 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   height?: number | string
   /** Draw every row. A grid with `height` otherwise draws only the rows in view. */
   suppressRowVirtualization?: boolean
-  /** Search box above the grid. */
-  quickFilter?: boolean
-  /** The quick filter's text. Set it to search from your own input. The search box shows it and can still change it. */
-  quickFilterText?: string
-  /**
-   * Splits the quick filter text into parts. Defaults to splitting on spaces.
-   * The text arrives lowercase.
-   */
-  quickFilterParser?: (quickFilter: string) => string[]
-  /**
-   * Decides whether a row matches. `rowText` is the row's columns joined by new lines, lowercase.
-   * Defaults to every part appearing in `rowText`.
-   */
-  quickFilterMatcher?: (quickFilterParts: string[], rowText: string) => boolean
-  /** Hidden columns are searched too. */
-  includeHiddenColumnsInQuickFilter?: boolean
-  /** Checkbox list for showing and hiding columns. */
-  columnPanel?: boolean
   /**
    * Select cells. Omit it, or pass `false`, and cells are not selected.
    * `true` also drags a rectangle. `{ range: false }` selects one cell.
@@ -244,38 +200,20 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   suppressCutToClipboard?: boolean
   /** The text copied for one cell. Defaults to the shown value. */
   processCellForClipboard?: (params: ClipboardCellParams<TData>) => string
-  /** The value pasted into one cell. Runs before `valueParser`. */
+  /** The value pasted into one cell. Runs before `parse`. */
   processCellFromClipboard?: (params: ClipboardCellParams<TData>) => unknown
   /** One click opens an editor. A double-click opens it until this is set. A column's `singleClickEdit` wins. */
   singleClickEdit?: boolean
   /** Clicks open no editor. Enter, F2, typing, and the api still do. */
   suppressClickEdit?: boolean
-  /** The grid writes nothing. Each change arrives as `onCellEditRequest` for you to apply to `rowData`. */
-  readOnlyEdit?: boolean
-  onCellEditRequest?: (event: CellEditRequestEvent<TData>) => void
-  /**
-   * Ctrl+Z undoes edits, pastes, and cuts. Ctrl+Shift+Z or Ctrl+Y redoes them.
-   * `true` remembers 10 changes. A number remembers that many.
-   */
-  undoRedoCellEditing?: boolean | number
-  /** Enter after an edit moves to the cell below. */
-  enterNavigatesVerticallyAfterEdit?: boolean
   onCellEditingStarted?: (event: CellEditingStartedEvent<TData>) => void
   onCellEditingStopped?: (event: CellEditingStoppedEvent<TData>) => void
   /** Passed to every custom cell as `context`. */
   context?: unknown
-  /** Named renderers and editors. A column sets `cellRenderer` or `cellEditor` to a key. */
-  components?: Record<string, CellRenderer<TData> | CellEditor<TData>>
-  /** Inline style per row. */
-  getRowStyle?: (params: RowClassParams<TData>) => CSSProperties | null | undefined
-  /** Class names per row. */
-  getRowClass?: (params: RowClassParams<TData>) => string | string[] | null | undefined
-  /** Each class is on the row while its rule returns true. */
-  rowClassRules?: ClassRules<RowClassParams<TData>>
-  /** Draws this row as one cell. `fullWidthCellRenderer` draws that cell. */
-  isFullWidthRow?: (params: { data: TData | undefined }) => boolean
-  /** A function, or a name from `components`. */
-  fullWidthCellRenderer?: string | CellRenderer<TData>
+  /** Inline style per row. An object, or a function of the row. */
+  rowStyle?: CSSProperties | ((params: RowClassParams<TData>) => CSSProperties | null | undefined)
+  /** A class name per row. A string, or a function of the row. */
+  rowClass?: string | ((params: RowClassParams<TData>) => string | null | undefined)
   /** Shown in place of the rows when there are none to show. Defaults to `No rows to show`. */
   noRowsMessage?: ReactNode
   /** Fired when an edit is kept. `data` is the grid's updated copy of the row. */
@@ -286,8 +224,8 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   onSelectionChanged?: (event: SelectionChangedEvent<TData>) => void
   onSortChanged?: (event: SortChangedEvent<TData>) => void
   onFilterChanged?: (event: FilterChangedEvent<TData>) => void
-  /** Fires only while `pagination` is on. */
-  onPaginationChanged?: (event: PaginationChangedEvent<TData>) => void
+  /** Fires when the page changes, and only while `pagination` is on. */
+  onPageChange?: (event: PageChangeEvent<TData>) => void
   /**
    * A column's width, order, visibility, pin, sort, grouping, or `aggFunc` changed.
    * Save `state` to keep a user's layout. Fires with `source: 'flex'` when the grid fits flex columns to its width.
@@ -304,7 +242,6 @@ export function ShunyaDataGrid<TData extends RowData>({
   rowData,
   columnDefs,
   defaultColDef,
-  dataTypeDefinitions,
   aggFuncs,
   grandTotalRow,
   groupTotalRow,
@@ -313,26 +250,15 @@ export function ShunyaDataGrid<TData extends RowData>({
   rowSelection,
   theme = themePrakash,
   pagination = false,
-  paginationPageSize = 10,
-  paginationAutoPageSize = false,
-  paginationPageSizeSelector = true,
-  suppressPaginationPanel = false,
-  sortingOrder = defaultSortingOrder,
+  pageSize = 10,
   groupDisplayType = 'singleColumn',
   autoGroupColumnDef,
   groupDefaultExpanded = 0,
   isGroupOpenByDefault,
-  rowGroupPanelShow = 'onlyWhenGrouping',
   groupRowRendererParams,
   onRowGroupOpened,
   height,
   suppressRowVirtualization = false,
-  quickFilter = false,
-  quickFilterText,
-  quickFilterParser,
-  quickFilterMatcher,
-  includeHiddenColumnsInQuickFilter = false,
-  columnPanel = false,
   cellSelection = false,
   contextMenuItems,
   clipboard,
@@ -343,19 +269,11 @@ export function ShunyaDataGrid<TData extends RowData>({
   processCellFromClipboard,
   singleClickEdit = false,
   suppressClickEdit = false,
-  readOnlyEdit = false,
-  onCellEditRequest,
-  undoRedoCellEditing = false,
-  enterNavigatesVerticallyAfterEdit = false,
   onCellEditingStarted,
   onCellEditingStopped,
   context,
-  components,
-  getRowStyle,
-  getRowClass,
-  rowClassRules,
-  isFullWidthRow,
-  fullWidthCellRenderer,
+  rowStyle,
+  rowClass,
   noRowsMessage = 'No rows to show',
   onCellValueChanged,
   onRowClicked,
@@ -364,7 +282,7 @@ export function ShunyaDataGrid<TData extends RowData>({
   onSelectionChanged,
   onSortChanged,
   onFilterChanged,
-  onPaginationChanged,
+  onPageChange,
   onColumnStateChanged,
   onGridReady,
 }: ShunyaDataGridProps<TData>) {
@@ -385,8 +303,6 @@ export function ShunyaDataGrid<TData extends RowData>({
     focusRef.current = next
     setFocusCellState(next)
   }
-  const undoStack = useRef<CellChange[][]>([])
-  const redoStack = useRef<CellChange[][]>([])
   // The grid's own copy of rowData. An edit puts an updated copy of its row in place; new rowData replaces it all.
   const [owned, setOwned] = useState({ from: rowData, rows: rowData })
   if (owned.from !== rowData) setOwned({ from: rowData, rows: rowData })
@@ -424,7 +340,7 @@ export function ShunyaDataGrid<TData extends RowData>({
   const [copied, setCopied] = useState<{ cells: ReadonlySet<string>; rows: ReadonlySet<string> } | null>(null)
   const flashTimer = useRef(0)
   // Joined into a string so new row data only rebuilds columns when a type changes.
-  const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData, dataTypeDefinitions).join('\0')
+  const dataTypesKey = resolveDataTypes(columnDefs, defaultColDef, rowData).join('\0')
   const commitRef = useRef<CellValueCommit<TData> | undefined>(undefined)
   const cellRuntime = useRef<CellRuntime<TData>>({ context })
   const [aggSet, setAggSet] = useState<Record<string, ColDef<TData>['aggFunc'] | null>>({})
@@ -434,13 +350,12 @@ export function ShunyaDataGrid<TData extends RowData>({
         columnDefs,
         defaultColDef,
         dataTypesKey.split('\0'),
-        dataTypeDefinitions,
         aggFuncs,
         commitRef,
         cellRuntime,
         aggSet,
       ),
-    [columnDefs, defaultColDef, dataTypesKey, dataTypeDefinitions, aggFuncs, aggSet],
+    [columnDefs, defaultColDef, dataTypesKey, aggFuncs, aggSet],
   )
   const checkboxes = rowSelection?.checkboxes === true
   const selectionHandlers = useRef<SelectionHandlers<TData>>({
@@ -462,17 +377,11 @@ export function ShunyaDataGrid<TData extends RowData>({
     [prepared.columns, checkboxes, groupDisplayType, groupedKey, autoGroupColumnDef],
   )
 
-  const quickFilterFn = useQuickFilter(
-    { quickFilterParser, quickFilterMatcher, includeHiddenColumnsInQuickFilter, context },
-    cellRuntime,
-  )
-
   const autoPinned = autoGroupColumnDef?.pinned
   const dataGrid = useShunyaDataGrid(
     {
       columns,
       data: gridRows,
-      globalFilterFn: quickFilterFn as never,
       autoResetExpanded: false,
       // Without pagination every row is on the one page.
       manualPagination: !pagination,
@@ -483,7 +392,7 @@ export function ShunyaDataGrid<TData extends RowData>({
         : rowSelection.isRowSelectable
           ? (row) => rowSelection.isRowSelectable!({ data: rowDataOf(row) })
           : true,
-      enableMultiRowSelection: rowSelection?.mode === 'multiRow',
+      enableMultiRowSelection: rowSelection?.mode === 'multi',
       enableCellRangeSelection: rangeCells,
       enableCellSelectionDrag: rangeCells,
       // groupSelects: 'self' — a selected row does not pull in its children
@@ -491,7 +400,7 @@ export function ShunyaDataGrid<TData extends RowData>({
       initialState: {
         pagination: {
           pageIndex: 0,
-          pageSize: paginationPageSize,
+          pageSize,
         },
         columnVisibility: {
           ...prepared.columnVisibility,
@@ -508,7 +417,6 @@ export function ShunyaDataGrid<TData extends RowData>({
         ),
         grouping: prepared.grouping,
         sorting: prepared.sorting,
-        ...(quickFilterText == null ? {} : { globalFilter: quickFilterText }),
       },
     },
     (state) => state,
@@ -557,8 +465,6 @@ export function ShunyaDataGrid<TData extends RowData>({
         setAggSet,
         actions,
         editingRef,
-        undoStack,
-        redoStack,
         refresh,
         flashCells,
       }),
@@ -568,18 +474,15 @@ export function ShunyaDataGrid<TData extends RowData>({
   cellRuntime.current = {
     api,
     context,
-    components: components as Record<string, CellRenderer<TData>> | undefined,
   }
   useEffect(() => {
-    if (quickFilterText == null) return
-    if (tableRef.current.state.globalFilter !== quickFilterText) tableRef.current.setGlobalFilter(quickFilterText)
-  }, [quickFilterText])
+    if (tableRef.current.state.pagination.pageSize !== pageSize) tableRef.current.setPageSize(pageSize)
+  }, [pageSize])
   useChangeEvent(dataGrid.state.sorting, () => onSortChanged?.({ type: 'sortChanged', api }))
   useChangeEvent(dataGrid.state.columnFilters, () => onFilterChanged?.({ type: 'filterChanged', api }))
-  useChangeEvent(dataGrid.state.globalFilter, () => onFilterChanged?.({ type: 'filterChanged', api }))
   useChangeEvent(
     pagination ? `${dataGrid.state.pagination.pageIndex}:${dataGrid.state.pagination.pageSize}` : '',
-    () => onPaginationChanged?.({ type: 'paginationChanged', api }),
+    () => onPageChange?.({ ...api.page(), api }),
   )
 
   useColumnStateEvents({
@@ -634,11 +537,13 @@ export function ShunyaDataGrid<TData extends RowData>({
   function rowLook(row: Row<ShunyaFeatures, TData>) {
     const rowIndex = row.getDisplayIndex() >= 0 ? row.getDisplayIndex() : row.index
     const params =
-      getRowStyle || getRowClass || rowClassRules
+      typeof rowStyle === 'function' || typeof rowClass === 'function'
         ? { data: rowDataOf(row), node: toRowNode(row), rowIndex, api, context }
         : null
-    const style: CSSProperties = { ...(params && getRowStyle?.(params)) }
-    const className = params ? classesOf(getRowClass, rowClassRules, params) : ''
+    const style: CSSProperties = {
+      ...(typeof rowStyle === 'function' ? params && rowStyle(params) : rowStyle),
+    }
+    const className = classNameOf(rowClass, params)
     const paint: CSSProperties = {
       ...(style.background != null ? { background: style.background } : null),
       ...(style.backgroundColor != null ? { backgroundColor: style.backgroundColor } : null),
@@ -649,9 +554,6 @@ export function ShunyaDataGrid<TData extends RowData>({
     canEditCell,
     parseIncoming,
     writeCell,
-    undoLimit,
-    pushUndo,
-    replay,
     editorFor,
     startEdit,
     stopEdit,
@@ -660,13 +562,9 @@ export function ShunyaDataGrid<TData extends RowData>({
     focusedPosition,
   } = createEditing({
     context,
-    readOnlyEdit,
-    onCellEditRequest,
     onCellValueChanged,
     onCellEditingStarted,
     onCellEditingStopped,
-    undoRedoCellEditing,
-    enterNavigatesVerticallyAfterEdit,
     api,
     tableRef,
     rootRef,
@@ -675,8 +573,6 @@ export function ShunyaDataGrid<TData extends RowData>({
     focusRef,
     setFocusCell,
     draft,
-    undoStack,
-    redoStack,
     commitRef,
     latest,
     replaceRow,
@@ -713,7 +609,6 @@ export function ShunyaDataGrid<TData extends RowData>({
     canEditCell,
     cellGrid,
     parseIncoming,
-    pushUndo,
     writeCell,
   })
 
@@ -722,8 +617,6 @@ export function ShunyaDataGrid<TData extends RowData>({
     focus: (cell) => setFocusCell(cell),
     startEdit,
     stopEdit,
-    undo: () => replay(undoStack, redoStack, true),
-    redo: () => replay(redoStack, undoStack, false),
     copy: (params) => {
       copy(params)
     },
@@ -760,11 +653,6 @@ export function ShunyaDataGrid<TData extends RowData>({
       const key = event.key.toLowerCase()
       if (key === 'c' && copy(undefined)) event.preventDefault()
       else if (key === 'x' && cut()) event.preventDefault()
-      else if ((key === 'z' || key === 'y') && undoLimit > 0) {
-        event.preventDefault()
-        if (key === 'y' || event.shiftKey) replay(redoStack, undoStack, false)
-        else replay(undoStack, redoStack, true)
-      }
       return
     }
     const step = arrowSteps[event.key]
@@ -814,28 +702,15 @@ export function ShunyaDataGrid<TData extends RowData>({
     onRowGroupOpened,
   })
 
-  const { pageSize } = dataGrid.state.pagination
   const filterState = dataGrid.state.columnFilters
-  const quickState = dataGrid.state.globalFilter
-  const lastFilters = useRef({ filterState, quickState })
+  const lastFilters = useRef(filterState)
   // A value a filter changed, such as a group total, does not flash.
-  const flashOff =
-    skipFlash.current || lastFilters.current.filterState !== filterState || lastFilters.current.quickState !== quickState
+  const flashOff = skipFlash.current || lastFilters.current !== filterState
   useLayoutEffect(() => {
-    lastFilters.current = { filterState, quickState }
+    lastFilters.current = filterState
     skipFlash.current = false
   })
-  const showPagePanel = pagination && !suppressPaginationPanel
-  const pageSizes =
-    paginationPageSizeSelector === false || (pagination && paginationAutoPageSize && height != null)
-      ? []
-      : [
-          ...new Set([
-            ...(Array.isArray(paginationPageSizeSelector) ? paginationPageSizeSelector : [20, 50, 100]),
-            paginationPageSize,
-            pageSize,
-          ]),
-        ].sort((a, b) => a - b)
+  const showPagePanel = pagination
   // A height grid holds every row. The DOM only draws the ones in view.
   const virtual = height != null && !pagination && !suppressRowVirtualization
 
@@ -847,29 +722,12 @@ export function ShunyaDataGrid<TData extends RowData>({
     estimateSize: () => rowPx,
     overscan: 8,
   })
-  const autoPages = pagination && paginationAutoPageSize && height != null
   useLayoutEffect(() => {
     const root = rootRef.current
-    if (!(virtual || autoPages) || !root) return
+    if (!virtual || !root) return
     const next = parseFloat(getComputedStyle(root).getPropertyValue('--_st-row-height'))
     if (next > 0) setRowPx((old) => (old === next ? old : next))
-  }, [virtual, autoPages, theme])
-  useLayoutEffect(() => {
-    const viewport = scrollRef.current
-    if (!autoPages || !viewport) return
-    const fit = () => {
-      const size = Math.max(1, Math.floor(viewport.clientHeight / rowPx))
-      if (tableRef.current.state.pagination.pageSize !== size) tableRef.current.setPageSize(size)
-    }
-    fit()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(fit)
-    observer.observe(viewport)
-    return () => observer.disconnect()
-  }, [autoPages, rowPx])
-
-  const showGroupPanel =
-    rowGroupPanelShow === 'always' || (rowGroupPanelShow === 'onlyWhenGrouping' && dataGrid.state.grouping.length > 0)
+  }, [virtual, theme])
 
   const width = dataGrid.getTotalSize()
   const virtualItems = virtual ? virtualizer.getVirtualItems() : []
@@ -902,11 +760,6 @@ export function ShunyaDataGrid<TData extends RowData>({
   const rowContext = useRef<RowContext<TData>>(null!)
   rowContext.current = {
     dataGrid,
-    api,
-    context,
-    components,
-    isFullWidthRow,
-    fullWidthCellRenderer,
     groupDisplayType,
     groupRowRendererParams,
     groupTotalRow,
@@ -947,12 +800,8 @@ export function ShunyaDataGrid<TData extends RowData>({
       dataGrid.state.columnOrder,
       dataGrid.state.columnPinning,
       dataGrid.state.grouping,
-      getRowStyle,
-      getRowClass,
-      rowClassRules,
-      isFullWidthRow,
-      fullWidthCellRenderer,
-      components,
+      rowStyle,
+      rowClass,
       context,
       rowSelection,
       groupDisplayType,
@@ -988,20 +837,13 @@ export function ShunyaDataGrid<TData extends RowData>({
       className={`st-root${height != null ? ' st-fixed' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
     >
-      {quickFilter || columnPanel || showGroupPanel ? (
-        <div className="st-bar">
-          {quickFilter ? <GlobalFilter dataGrid={dataGrid} /> : null}
-          {columnPanel ? <ColumnVisibility dataGrid={dataGrid} /> : null}
-          {showGroupPanel ? <GroupPanel dataGrid={dataGrid} /> : null}
-        </div>
-      ) : null}
       <div
         ref={rootRef}
         role="grid"
         className="st-grid"
         tabIndex={0}
         onKeyDown={onRootKeyDown}
-        aria-multiselectable={rowSelection?.mode === 'multiRow' || rangeCells || undefined}
+        aria-multiselectable={rowSelection?.mode === 'multi' || rangeCells || undefined}
         aria-activedescendant={focusCell ? focusId : undefined}
       >
         <GridHeader
@@ -1011,9 +853,7 @@ export function ShunyaDataGrid<TData extends RowData>({
           expandableGroups={prepared.expandableGroups}
           openGroups={openGroups}
           setOpenGroups={setOpenGroups}
-          showGroupPanel={showGroupPanel}
           autoGroupColumnDef={autoGroupColumnDef}
-          sortingOrder={sortingOrder}
           flexOff={flexOff}
         />
         {showGrand && grandTop ? (
@@ -1070,7 +910,7 @@ export function ShunyaDataGrid<TData extends RowData>({
       </div>
 
       {showPagePanel || selectCells ? (
-        <GridFooter dataGrid={dataGrid} showPagePanel={showPagePanel} selectCells={selectCells} pageSizes={pageSizes} />
+        <GridFooter dataGrid={dataGrid} showPagePanel={showPagePanel} selectCells={selectCells} />
       ) : null}
       {menu ? (
         <CellContextMenu

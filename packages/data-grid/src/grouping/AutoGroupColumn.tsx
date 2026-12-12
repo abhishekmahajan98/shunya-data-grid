@@ -17,7 +17,7 @@ export function autoGroupLevelColumn(id: string) {
 type GroupDef<TData> = Partial<ColDef<TData>>
 
 function suppressCountOf<TData>(def: GroupDef<TData> | undefined) {
-  return (def?.cellRendererParams as { suppressCount?: boolean } | undefined)?.suppressCount === true
+  return def?.suppressCount === true
 }
 
 /**
@@ -51,7 +51,6 @@ export function createAutoGroupColumn<TData extends RowData>(
     ),
     enableSorting: false,
     enableColumnFilter: false,
-    enableGlobalFilter: false,
     enableGrouping: false,
     enableHiding: false,
     enablePinning: false,

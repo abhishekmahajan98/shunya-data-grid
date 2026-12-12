@@ -1,19 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import type { Column, RowData, Table } from '@tanstack/react-table'
-import {
-  dateTimeText,
-  optionInputs,
-  type DateFilterModel,
-  type FilterOption,
-  type FilterParams,
-  type JoinOperator,
-  type NumberFilterModel,
-  type SetFilterModel,
-  type TextFilterModel,
-  setKey,
-} from '../core/dataTypes'
+import { dateTimeText, type SetFilterModel, setKey } from '../core/dataTypes'
 import type { ShunyaFeatures } from '../core/features'
-import { columnLabel } from '../grid/ColumnVisibility'
+
+function columnLabel<TData extends RowData>(column: Column<ShunyaFeatures, TData>) {
+  const header = column.columnDef.header
+  return typeof header === 'string' ? header : column.id
+}
 
 function closeMenu(event: MouseEvent<HTMLButtonElement>) {
   event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
@@ -125,236 +118,146 @@ function FilterIcon() {
   )
 }
 
-/** Condition picker. A native select paints its choice in the system blue, so this list uses the accent. */
-function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: string
-  options: [string, string][]
-  onChange: (value: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const current = options.find(([option]) => option === value)?.[1] ?? value
-  return (
-    <div
-      className="st-filter-select"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-      }}
-    >
-      <button
-        type="button"
-        className="st-filter"
-        aria-label={label}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        onClick={() => setOpen((next) => !next)}
-      >
-        {current}
-        <span className="st-chevron st-chevron-open" aria-hidden="true" />
-      </button>
-      {open ? (
-        <div className="st-filter-options" role="listbox" aria-label={label}>
-          {options.map(([option, text]) => (
-            <button
-              key={option}
-              type="button"
-              role="option"
-              aria-selected={option === value}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                onChange(option)
-                setOpen(false)
-              }}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-type Condition = { type: string; from: string; to: string }
-
-/** The condition filters: their options, input type, and how a model maps to inputs. */
-const conditionFilters = {
-  text: {
-    input: 'text',
-    options: [
-      ['contains', 'Contains'],
-      ['notContains', 'Does not contain'],
-      ['equals', 'Equals'],
-      ['notEqual', 'Does not equal'],
-      ['startsWith', 'Starts with'],
-      ['endsWith', 'Ends with'],
-    ],
-    read: (model: unknown): Condition => {
-      if (typeof model === 'string') return { type: 'contains', from: model, to: '' }
-      const { type, filter, filterTo } = model as TextFilterModel
-      return { type, from: filter ?? '', to: filterTo ?? '' }
-    },
-    write: ({ type, from, to }: Condition, inputs: number): TextFilterModel => ({
-      filterType: 'text',
-      type,
-      ...(inputs > 0 ? { filter: from } : {}),
-      ...(inputs === 2 && to !== '' ? { filterTo: to } : {}),
-    }),
-  },
-  number: {
-    input: 'number',
-    options: [
-      ['equals', 'Equals'],
-      ['notEqual', 'Does not equal'],
-      ['greaterThan', 'Greater than'],
-      ['greaterThanOrEqual', 'Greater than or equal'],
-      ['lessThan', 'Less than'],
-      ['lessThanOrEqual', 'Less than or equal'],
-      ['inRange', 'Between'],
-    ],
-    read: (model: unknown): Condition => {
-      const { type, filter, filterTo } = model as NumberFilterModel
-      return {
-        type,
-        from: filter != null && Number.isFinite(filter) ? String(filter) : '',
-        to: filterTo == null ? '' : String(filterTo),
-      }
-    },
-    write: ({ type, from, to }: Condition, inputs: number): NumberFilterModel => ({
-      filterType: 'number',
-      type,
-      ...(inputs > 0 ? { filter: from === '' ? null : Number(from) } : {}),
-      ...(inputs === 2 && to !== '' ? { filterTo: Number(to) } : {}),
-    }),
-  },
-  date: {
-    input: 'date',
-    options: [
-      ['equals', 'On'],
-      ['notEqual', 'Not on'],
-      ['lessThan', 'Before'],
-      ['greaterThan', 'After'],
-      ['inRange', 'Between'],
-    ],
-    read: (model: unknown): Condition => {
-      const { type, dateFrom, dateTo } = model as DateFilterModel
-      return { type, from: dateFrom?.slice(0, 10) ?? '', to: dateTo?.slice(0, 10) ?? '' }
-    },
-    write: ({ type, from, to }: Condition, inputs: number): DateFilterModel => ({
-      filterType: 'date',
-      type,
-      dateFrom: inputs > 0 ? dateTimeText(from) : null,
-      dateTo: inputs === 2 ? dateTimeText(to) : null,
-    }),
-  },
-} satisfies Record<string, {
-  input: string
-  options: [FilterOption, string][]
-  read: (model: unknown) => Condition
-  write: (condition: Condition, inputs: number) => unknown
-}>
-
-type ConditionKind = keyof typeof conditionFilters
-
-/** The offered conditions, how many inputs each takes, and the one a new condition starts on. */
-function conditionSetup(kind: ConditionKind, params: FilterParams | undefined) {
-  const filter = conditionFilters[kind]
-  const builtin = filter.options as [string, string][]
-  const picked = params?.filterOptions
-    ?.map((option): [string, string] | undefined =>
-      typeof option === 'object'
-        ? [option.displayKey, option.displayName]
-        : builtin.find(([value]) => value === option),
-    )
-    .filter((option) => option !== undefined)
-  const options = picked?.length ? picked : builtin
-  const inputsOf = (type: string) => optionInputs(type, params)
-  // A no-input condition applies when picked, so it never starts selected.
-  const startType =
-    options.find(([value]) => value === params?.defaultOption && inputsOf(value) > 0)?.[0] ??
-    options.find(([value]) => inputsOf(value) > 0)?.[0] ??
-    options[0]![0]
-  return { filter, options, inputsOf, startType }
-}
-
 type FilterColumnDef = {
   filterType?: string
-  filterParams?: FilterParams
+  filterValues?: unknown[]
   filterLabel?: (value: unknown) => string
-  floatingFilter?: boolean
 }
 
 function filterDef<TData extends RowData>(column: Column<ShunyaFeatures, TData>) {
   return column.columnDef as FilterColumnDef
 }
 
-function kindOf(type: string | undefined): ConditionKind {
-  return type === 'number' || type === 'date' ? type : 'text'
-}
-
-/** Filter popup. The funnel stays visible so a set filter is obvious. */
-export function ColumnFilter<TData extends RowData>({
+function TextFilter<TData extends RowData>({
   column,
+  label,
 }: {
   column: Column<ShunyaFeatures, TData>
+  label: string
 }) {
-  if (!column.getCanFilter()) return null
-  const { filterType: type, filterParams } = filterDef(column)
-  const label = `Filter ${column.id}`
-
+  const model = column.getFilterValue() as { filter?: string } | undefined
+  const saved = model?.filter ?? ''
+  const [draft, setDraft] = useState(saved)
+  const written = useRef(model)
+  useEffect(() => {
+    if (model === written.current) return
+    written.current = model
+    setDraft(saved)
+  }, [model, saved])
   return (
-    <Popup label={label} className={column.getIsFiltered() ? 'st-icon-on' : undefined} icon={<FilterIcon />}>
-        {type === 'set' ? (
-          <SetFilter column={column} label={label} params={filterParams} />
-        ) : type === 'boolean' ? (
-          <FilterSelect
-            label={label}
-            value={booleanChoice(column.getFilterValue())}
-            options={[
-              ['', 'Any'],
-              ['true', 'Yes'],
-              ['false', 'No'],
-            ]}
-            onChange={(value) => column.setFilterValue(booleanModel(value))}
-          />
-        ) : (
-          <ConditionFilter
-            column={column}
-            label={label}
-            kind={kindOf(type)}
-            params={filterParams}
-          />
-        )}
-    </Popup>
+    <input
+      className="st-filter"
+      aria-label={`${label} contains`}
+      placeholder="Contains…"
+      value={draft}
+      onChange={(event) => {
+        const filter = event.target.value
+        const next = filter === '' ? undefined : { filterType: 'text', filter }
+        setDraft(filter)
+        written.current = next
+        column.setFilterValue(next)
+      }}
+    />
   )
 }
 
-/** `'true'`, `'false'`, or `''` for a boolean filter value. */
-function booleanChoice(model: unknown) {
-  if (typeof model === 'boolean') return String(model)
-  const type = (model as { type?: unknown } | undefined)?.type
-  return type === 'true' || type === 'false' ? type : ''
+function writeNumber(from: string, to: string) {
+  const filter = from === '' ? null : Number(from)
+  const filterTo = to === '' ? null : Number(to)
+  const openFrom = filter == null || Number.isNaN(filter)
+  const openTo = filterTo == null || Number.isNaN(filterTo)
+  if (openFrom && openTo) return undefined
+  return { filterType: 'number' as const, filter: openFrom ? null : filter, filterTo: openTo ? null : filterTo }
 }
 
-function booleanModel(choice: string): TextFilterModel | undefined {
-  return choice === '' ? undefined : { filterType: 'text', type: choice }
+function writeDate(from: string, to: string) {
+  const dateFrom = dateTimeText(from)
+  const dateTo = dateTimeText(to)
+  if (dateFrom == null && dateTo == null) return undefined
+  return { filterType: 'date' as const, dateFrom, dateTo }
+}
+
+function BoundFilter<TData extends RowData>({
+  column,
+  label,
+  kind,
+}: {
+  column: Column<ShunyaFeatures, TData>
+  label: string
+  kind: 'number' | 'date'
+}) {
+  const model = column.getFilterValue() as
+    | { filter?: number | null; filterTo?: number | null; dateFrom?: string | null; dateTo?: string | null }
+    | undefined
+  const savedFrom =
+    kind === 'date' ? (model?.dateFrom?.slice(0, 10) ?? '') : model?.filter == null ? '' : String(model.filter)
+  const savedTo =
+    kind === 'date' ? (model?.dateTo?.slice(0, 10) ?? '') : model?.filterTo == null ? '' : String(model.filterTo)
+  const [from, setFrom] = useState(savedFrom)
+  const [to, setTo] = useState(savedTo)
+  const written = useRef(model)
+  useEffect(() => {
+    if (model === written.current) return
+    written.current = model
+    setFrom(savedFrom)
+    setTo(savedTo)
+  }, [model, savedFrom, savedTo])
+
+  function apply(nextFrom: string, nextTo: string) {
+    const next = kind === 'date' ? writeDate(nextFrom, nextTo) : writeNumber(nextFrom, nextTo)
+    written.current = next
+    column.setFilterValue(next)
+  }
+
+  const input = kind === 'date' ? 'date' : 'number'
+  return (
+    <>
+      <label className="st-filter-bound">
+        From
+        <input
+          type={input}
+          className="st-filter"
+          aria-label={`${label} from`}
+          value={from}
+          onChange={(event) => {
+            setFrom(event.target.value)
+            apply(event.target.value, to)
+          }}
+        />
+      </label>
+      <label className="st-filter-bound">
+        To
+        <input
+          type={input}
+          className="st-filter"
+          aria-label={`${label} to`}
+          value={to}
+          onChange={(event) => {
+            setTo(event.target.value)
+            apply(from, event.target.value)
+          }}
+        />
+      </label>
+    </>
+  )
+}
+
+function booleanChoice(model: unknown) {
+  if (typeof model === 'boolean') return String(model)
+  const value = (model as { value?: unknown } | undefined)?.value
+  return value === true || value === false ? String(value) : ''
 }
 
 const BLANK_LABEL = '(Blanks)'
 
 /**
- * The set filter's choices as keys: `filterParams.values`, or each distinct value in the column.
+ * The set filter's choices as keys: `filterValues`, or each distinct value in the column.
  * Empty cells last. `text` shows a key with the column's formatter.
  */
-function setChoices<TData extends RowData>(column: Column<ShunyaFeatures, TData>, params: FilterParams | undefined) {
+function setChoices<TData extends RowData>(column: Column<ShunyaFeatures, TData>) {
   const label = filterDef(column).filterLabel ?? ((value: unknown) => String(value))
   const raw = new Map<string | null, unknown>()
-  for (const value of params?.values ?? column.getFacetedUniqueValues().keys()) {
+  for (const value of filterDef(column).filterValues ?? column.getFacetedUniqueValues().keys()) {
     const key = setKey(value)
     if (!raw.has(key)) raw.set(key, value)
   }
@@ -375,14 +278,12 @@ function setChoices<TData extends RowData>(column: Column<ShunyaFeatures, TData>
 function SetFilter<TData extends RowData>({
   column,
   label,
-  params,
 }: {
   column: Column<ShunyaFeatures, TData>
   label: string
-  params: FilterParams | undefined
 }) {
   const [search, setSearch] = useState('')
-  const { values, text } = setChoices(column, params)
+  const { values, text } = setChoices(column)
   const model = column.getFilterValue() as SetFilterModel | undefined
   const chosen = model ? new Set(model.values.map(setKey)) : null
   const isOn = (value: string | null) => (chosen ? chosen.has(value) : true)
@@ -444,226 +345,40 @@ function SetFilter<TData extends RowData>({
   )
 }
 
-/** Plain text for a filter value, for a floating filter that cannot edit it. */
-function describeFilter<TData extends RowData>(column: Column<ShunyaFeatures, TData>, model: unknown) {
-  const { filterType: type, filterParams } = filterDef(column)
-  if (model == null) return ''
-  if (type === 'set') {
-    const { text } = setChoices(column, filterParams)
-    const values = (model as SetFilterModel).values.map(setKey)
-    return `(${values.length}) ${values.map(text).join(', ')}`
-  }
-  const { filter, options } = conditionSetup(kindOf(type), filterParams)
-  const one = (saved: unknown) => {
-    const { type: key, from, to } = filter.read(saved)
-    const name = options.find(([value]) => value === key)?.[1] ?? key
-    return [name, from, to ? `– ${to}` : ''].filter(Boolean).join(' ')
-  }
-  const combined = model as { operator?: JoinOperator; conditions?: unknown[] }
-  return combined.conditions ? combined.conditions.map(one).join(` ${combined.operator ?? 'AND'} `) : one(model)
-}
-
-/** The input under the header. It edits a filter with one input, and shows any other filter as text. */
-export function FloatingFilter<TData extends RowData>({
+/** Filter popup. The funnel stays visible so a set filter is obvious. */
+export function ColumnFilter<TData extends RowData>({
   column,
 }: {
   column: Column<ShunyaFeatures, TData>
 }) {
-  const { filterType: type, filterParams } = filterDef(column)
-  const label = `Floating filter ${column.id}`
-  if (type === 'boolean') {
-    return (
-      <select
-        className="st-filter st-floating-filter"
-        aria-label={label}
-        value={booleanChoice(column.getFilterValue())}
-        onChange={(event) => column.setFilterValue(booleanModel(event.target.value))}
-      >
-        <option value="">Any</option>
-        <option value="true">Yes</option>
-        <option value="false">No</option>
-      </select>
-    )
-  }
-  if (type === 'set') {
-    return <ReadOnlyFilter label={label} text={describeFilter(column, column.getFilterValue())} />
-  }
-  return <FloatingCondition column={column} label={label} kind={kindOf(type)} params={filterParams} />
-}
-
-function ReadOnlyFilter({ label, text }: { label: string; text: string }) {
-  return <input className="st-filter st-floating-filter" aria-label={label} readOnly value={text} title={text} />
-}
-
-function FloatingCondition<TData extends RowData>({
-  column,
-  label,
-  kind,
-  params,
-}: {
-  column: Column<ShunyaFeatures, TData>
-  label: string
-  kind: ConditionKind
-  params: FilterParams | undefined
-}) {
-  const { filter, inputsOf, startType } = conditionSetup(kind, params)
-  const model = column.getFilterValue()
-  const single = model == null || (model as { conditions?: unknown }).conditions ? null : filter.read(model)
-  const [draft, setDraft] = useState(single?.from ?? '')
-  const written = useRef(model)
-  useEffect(() => {
-    if (model === written.current) return
-    written.current = model
-    setDraft(single?.from ?? '')
-  }, [model, single?.from])
-
-  const condition = single ?? { type: startType, from: '', to: '' }
-  if ((model != null && !single) || inputsOf(condition.type) !== 1) {
-    return <ReadOnlyFilter label={label} text={describeFilter(column, model)} />
-  }
-  return (
-    <input
-      type={filter.input}
-      className="st-filter st-floating-filter"
-      aria-label={label}
-      value={draft}
-      onChange={(event) => {
-        const from = event.target.value
-        const next = from === '' ? undefined : filter.write({ ...condition, from }, 1)
-        setDraft(from)
-        written.current = next
-        column.setFilterValue(next)
-      }}
-    />
-  )
-}
-
-function ConditionFilter<TData extends RowData>({
-  column,
-  label,
-  kind,
-  params,
-}: {
-  column: Column<ShunyaFeatures, TData>
-  label: string
-  kind: ConditionKind
-  params: FilterParams | undefined
-}) {
-  const { filter, options, inputsOf, startType } = conditionSetup(kind, params)
-  const maxConditions = Math.max(1, params?.maxNumConditions ?? 2)
-  const blank: Condition = { type: startType, from: '', to: '' }
-
-  const model = column.getFilterValue() as
-    | { operator?: JoinOperator; conditions?: unknown[] }
-    | undefined
-  const fromModel = () =>
-    model == null ? [blank] : (model.conditions ?? [model]).map((saved) => filter.read(saved))
-  const [conditions, setConditions] = useState<Condition[]>(fromModel)
-  const [operator, setOperator] = useState<JoinOperator>(
-    model?.operator ?? params?.defaultJoinOperator ?? 'AND',
-  )
-  // The floating filter and setFilterModel also write this filter.
-  const written = useRef<unknown>(model)
-  useEffect(() => {
-    if (model === written.current) return
-    written.current = model
-    setConditions(fromModel())
-    setOperator(model?.operator ?? params?.defaultJoinOperator ?? 'AND')
-  }, [model])
-
-  const isActive = (condition: Condition) => inputsOf(condition.type) === 0 || condition.from !== ''
-
-  // Every saved condition, plus one empty one at the end while there is room.
-  // A cleared condition keeps its place, so the ones after it still apply.
-  const shown = conditions.slice(0, maxConditions)
-  while (shown.length > 1 && !isActive(shown.at(-1)!) && !isActive(shown.at(-2)!)) shown.pop()
-  if (shown.length < maxConditions && isActive(shown.at(-1)!)) shown.push(blank)
-
-  function apply(nextConditions: Condition[], nextOperator = operator) {
-    setConditions(nextConditions)
-    setOperator(nextOperator)
-    const live = nextConditions
-      .slice(0, maxConditions)
-      .filter(isActive)
-      .map((condition) => filter.write(condition, inputsOf(condition.type)))
-    const next =
-      live.length === 0
-        ? undefined
-        : live.length === 1
-          ? live[0]
-          : { filterType: kind, operator: nextOperator, conditions: live }
-    written.current = next
-    column.setFilterValue(next)
-  }
-
-  function update(index: number, change: Partial<Condition>) {
-    apply(shown.map((condition, i) => (i === index ? { ...condition, ...change } : condition)))
-  }
-
-  function placeholder(type: string, fallback: string) {
-    const custom = params?.filterPlaceholder
-    if (typeof custom === 'string') return custom
-    if (!custom) return fallback
-    const filterOption = options.find(([value]) => value === type)?.[1] ?? type
-    return custom({ filterOptionKey: type, filterOption, placeholder: fallback })
-  }
+  const type = filterDef(column).filterType
+  if (!column.getCanFilter() || !type) return null
+  const label = `Filter ${column.id}`
 
   return (
-    <>
-      {shown.map((condition, index) => {
-        const inputs = inputsOf(condition.type)
-        const name = options.find(([value]) => value === condition.type)?.[1] ?? condition.type
-        const suffix = index === 0 ? '' : ` ${index + 1}`
-        return (
-          <div key={index} className="st-filter-condition">
-            {index > 0 ? (
-              <div className="st-filter-join" role="radiogroup" aria-label={`${label} join`}>
-                {(['AND', 'OR'] as const).map((join) => (
-                  <label key={join}>
-                    <input
-                      type="radio"
-                      checked={operator === join}
-                      onChange={() => apply(shown, join)}
-                    />
-                    {join}
-                  </label>
-                ))}
-              </div>
-            ) : null}
-            {options.length > 1 ? (
-              <FilterSelect
-                label={`${label} condition${suffix}`}
-                value={condition.type}
-                options={options}
-                onChange={(type) => update(index, { type })}
-              />
-            ) : (
-              <div className="st-filter-option">{name}</div>
-            )}
-            {inputs > 0 ? (
-              <input
-                type={filter.input}
-                className="st-filter"
-                aria-label={`${label}${suffix}`}
-                placeholder={placeholder(condition.type, inputs === 2 ? 'From' : 'Filter…')}
-                value={condition.from}
-                onChange={(event) => update(index, { from: event.target.value })}
-              />
-            ) : null}
-            {inputs === 2 ? (
-              <input
-                type={filter.input}
-                className="st-filter"
-                aria-label={`${label}${suffix} to`}
-                placeholder={placeholder(condition.type, 'To')}
-                value={condition.to}
-                onChange={(event) => update(index, { to: event.target.value })}
-              />
-            ) : null}
-          </div>
-        )
-      })}
-    </>
+    <Popup label={label} className={column.getIsFiltered() ? 'st-icon-on' : undefined} icon={<FilterIcon />}>
+      {type === 'set' ? (
+        <SetFilter column={column} label={label} />
+      ) : type === 'boolean' ? (
+        <select
+          className="st-filter"
+          aria-label={label}
+          value={booleanChoice(column.getFilterValue())}
+          onChange={(event) => {
+            const choice = event.target.value
+            column.setFilterValue(choice === '' ? undefined : { filterType: 'boolean', value: choice === 'true' })
+          }}
+        >
+          <option value="">Any</option>
+          <option value="true">Yes</option>
+          <option value="false">No</option>
+        </select>
+      ) : type === 'number' || type === 'date' ? (
+        <BoundFilter column={column} label={label} kind={type} />
+      ) : (
+        <TextFilter column={column} label={label} />
+      )}
+    </Popup>
   )
 }
 

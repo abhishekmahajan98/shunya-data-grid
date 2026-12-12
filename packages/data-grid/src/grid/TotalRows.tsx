@@ -39,7 +39,7 @@ export function TotalCells<TData extends RowData>({
       <td
         key={column.id}
         role="gridcell"
-        className={['st-tf', pinClass(pinned), numClass(column), alignClass(column, 'cellAlign')].filter(Boolean).join(' ')}
+        className={['st-tf', pinClass(pinned), numClass(column), alignClass(column)].filter(Boolean).join(' ')}
         style={{
           width: column.getSize(),
           ...(pinned === 'start'

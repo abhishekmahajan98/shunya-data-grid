@@ -8,7 +8,7 @@ import type {
   FilterModel,
   RowNode,
   RowSelectionOptions,
-  SelectAllMode,
+  ColumnState,
   SelectionMap,
   SelectionSource,
   ShunyaGridApi,
@@ -22,8 +22,6 @@ import {
   pinningWith,
   placeAll,
   rowDataOf,
-  rowsForMode,
-  type CellChange,
   type EditSession,
   type GridActions,
 } from './gridHelpers'
@@ -47,8 +45,6 @@ export type GridApiContext<TData extends RowData> = {
   setAggSet: Dispatch<SetStateAction<Record<string, ColDef<TData>['aggFunc'] | null>>>
   actions: Ref<GridActions<TData>>
   editingRef: Ref<EditSession | null>
-  undoStack: Ref<CellChange[][]>
-  redoStack: Ref<CellChange[][]>
   refresh: ShunyaGridApi<TData>['refreshCells']
   flashCells: ShunyaGridApi<TData>['flashCells']
 }
@@ -68,8 +64,6 @@ export function createGridApi<TData extends RowData>({
   setAggSet,
   actions,
   editingRef,
-  undoStack,
-  redoStack,
   refresh,
   flashCells,
 }: GridApiContext<TData>): ShunyaGridApi<TData> {
@@ -97,7 +91,7 @@ export function createGridApi<TData extends RowData>({
     setNodesSelected: ({ nodes, newValue }) => {
       sourceRef.current = 'api'
       const current = tableRef.current
-      const multi = rowSelectionRef.current?.mode === 'multiRow'
+      const multi = rowSelectionRef.current?.mode === 'multi'
       current.setRowSelection((old) => {
         const next: SelectionMap = { ...old }
         const targets = nodes.filter((node) => {
@@ -118,21 +112,13 @@ export function createGridApi<TData extends RowData>({
         return next
       })
     },
-    selectAll: (mode: SelectAllMode = 'all') => {
+    selectAll: () => {
       sourceRef.current = 'api'
       const current = tableRef.current
-      const rows = rowsForMode(current, mode).filter((row) => row.getCanSelect())
-      if (rowSelectionRef.current?.mode !== 'multiRow') {
+      const rows = current.getCoreRowModel().flatRows.filter((row) => row.getCanSelect())
+      if (rowSelectionRef.current?.mode !== 'multi') {
         const first = rows[0]
         current.setRowSelection(first ? { [first.id]: true } : {})
-        return
-      }
-      if (mode === 'currentPage') {
-        current.toggleAllPageRowsSelected(true)
-        return
-      }
-      if (mode === 'filtered') {
-        current.toggleAllRowsSelected(true)
         return
       }
       current.setRowSelection((old) => {
@@ -141,23 +127,9 @@ export function createGridApi<TData extends RowData>({
         return next
       })
     },
-    deselectAll: (mode: SelectAllMode = 'all') => {
+    deselectAll: () => {
       sourceRef.current = 'api'
-      const current = tableRef.current
-      if (mode === 'all') {
-        current.setRowSelection({})
-        return
-      }
-      const drop = new Set(
-        rowsForMode(current, mode)
-          .filter((row) => row.getCanSelect())
-          .map((row) => row.id),
-      )
-      current.setRowSelection((old) => {
-        const next: SelectionMap = { ...old }
-        for (const id of drop) delete next[id]
-        return next
-      })
+      tableRef.current.setRowSelection({})
     },
     getColumnState: () => {
       const current = tableRef.current
@@ -172,31 +144,32 @@ export function createGridApi<TData extends RowData>({
           const sums =
             column.columnDef.aggregationFn === 'auto' &&
             (column.columnDef as { cellDataType?: string }).cellDataType === 'number'
-          return {
-            colId: column.id,
-            width: column.getSize(),
-            flex: flexOff.current.has(column.id)
-              ? null
-              : (flexSet.current[column.id] ?? preparedRef.current.flex[column.id] ?? null),
-            hide: !column.getIsVisible(),
-            pinned: pin === 'start' ? 'left' : pin === 'end' ? 'right' : null,
-            sort: sortAt < 0 ? null : sorting[sortAt]!.desc ? 'desc' : 'asc',
-            sortIndex: sortAt < 0 ? null : sortAt,
-            rowGroup: groupAt >= 0,
-            rowGroupIndex: groupAt < 0 ? null : groupAt,
-            aggFunc: own === 'none' ? null : (own ?? (sums ? 'sum' : null)),
+          const flex = flexOff.current.has(column.id)
+            ? undefined
+            : (flexSet.current[column.id] ?? preparedRef.current.flex[column.id])
+          const aggFunc = own === 'none' ? undefined : (own ?? (sums ? 'sum' : undefined))
+          const state: ColumnState = { colId: column.id, width: column.getSize() }
+          if (typeof flex === 'number' && flex > 0) state.flex = flex
+          if (!column.getIsVisible()) state.hide = true
+          if (pin === 'start') state.pinned = 'left'
+          else if (pin === 'end') state.pinned = 'right'
+          if (sortAt >= 0) {
+            state.sort = sorting[sortAt]!.desc ? 'desc' : 'asc'
+            state.sortIndex = sortAt
           }
+          if (groupAt >= 0) {
+            state.rowGroup = true
+            state.rowGroupIndex = groupAt
+          }
+          if (aggFunc != null) state.aggFunc = aggFunc
+          return state
         })
     },
-    applyColumnState: ({ state = [], defaultState, applyOrder = false }) => {
+    applyColumnState: ({ state = [], applyOrder = false }) => {
       const current = tableRef.current
       const all = leafColumns(current).map((column) => column.id)
       const ids = all.filter((id) => !isInternalColumn(id))
-      const given = new Map(state.map((item) => [item.colId, item]))
-      const items = ids.flatMap((id) => {
-        const item = given.get(id) ?? (defaultState ? { ...defaultState, colId: id } : undefined)
-        return item ? [{ ...item, colId: id }] : []
-      })
+      const items = state.filter((item) => ids.includes(item.colId))
 
       markColumnsFromApi()
       const visibility = { ...current.state.columnVisibility }
@@ -205,44 +178,40 @@ export function createGridApi<TData extends RowData>({
       let pinning = current.state.columnPinning
       for (const item of items) {
         const id = item.colId
-        if (item.aggFunc !== undefined) aggs[id] = item.aggFunc as ColDef<TData>['aggFunc'] | null
-        if (item.hide !== undefined) visibility[id] = item.hide !== true
-        if (item.pinned !== undefined) {
-          const start = pinning.start.filter((other) => other !== id)
-          const end = pinning.end.filter((other) => other !== id)
-          if (item.pinned === 'left') start.push(id)
-          if (item.pinned === 'right') end.push(id)
-          pinning = { start, end }
-        }
+        aggs[id] = item.aggFunc ?? null
+        visibility[id] = item.hide !== true
+        const start = pinning.start.filter((other) => other !== id)
+        const end = pinning.end.filter((other) => other !== id)
+        if (item.pinned === 'left') start.push(id)
+        if (item.pinned === 'right') end.push(id)
+        pinning = { start, end }
         if (typeof item.flex === 'number' && item.flex > 0) {
           flexSet.current[id] = item.flex
           flexOff.current.delete(id)
         } else {
-          if (item.flex === null || (item.flex !== undefined && item.flex <= 0)) {
-            delete flexSet.current[id]
-            flexOff.current.add(id)
-          }
-          if (item.width != null) {
-            sizing[id] = item.width
-            flexOff.current.add(id)
-          }
+          delete flexSet.current[id]
+          flexOff.current.add(id)
+          if (typeof item.width === 'number') sizing[id] = item.width
         }
       }
 
       const sortNow = current.state.sorting
       const desc = new Map(sortNow.map((item) => [item.id, item.desc]))
-      for (const item of items) if (item.sort) desc.set(item.colId, item.sort === 'desc')
+      for (const item of items) {
+        if (item.sort === 'asc' || item.sort === 'desc') desc.set(item.colId, item.sort === 'desc')
+        else desc.delete(item.colId)
+      }
       const sorted = placeAll(
         sortNow.map((item) => item.id),
         items.map((item) => ({
           id: item.colId,
-          on: item.sort === undefined ? undefined : item.sort !== null,
+          on: item.sort === 'asc' || item.sort === 'desc',
           index: item.sortIndex,
         })),
       )
       const grouped = placeAll(
         current.state.grouping,
-        items.map((item) => ({ id: item.colId, on: item.rowGroup, index: item.rowGroupIndex })),
+        items.map((item) => ({ id: item.colId, on: item.rowGroup === true, index: item.rowGroupIndex })),
       )
 
       current.setColumnVisibility(visibility)
@@ -316,25 +285,20 @@ export function createGridApi<TData extends RowData>({
         }),
       )
     },
-    paginationGetCurrentPage: () => tableRef.current.state.pagination.pageIndex,
-    paginationGetTotalPages: () => tableRef.current.getPageCount(),
-    paginationGetPageSize: () => tableRef.current.state.pagination.pageSize,
-    paginationGoToPage: (page) => {
-      const last = Math.max(0, tableRef.current.getPageCount() - 1)
-      tableRef.current.setPageIndex(Math.min(Math.max(0, Math.floor(page)), last))
+    page: () => {
+      const table = tableRef.current
+      return {
+        page: table.state.pagination.pageIndex,
+        pageCount: table.getPageCount(),
+        pageSize: table.state.pagination.pageSize,
+        rowCount: table.getPrePaginatedRowModel().rows.length,
+      }
     },
-    paginationGoToNextPage: () => {
-      if (tableRef.current.getCanNextPage()) tableRef.current.nextPage()
+    setPage: (page) => {
+      const table = tableRef.current
+      const last = Math.max(0, table.getPageCount() - 1)
+      table.setPageIndex(Math.min(Math.max(0, Math.floor(page)), last))
     },
-    paginationGoToPreviousPage: () => {
-      if (tableRef.current.getCanPreviousPage()) tableRef.current.previousPage()
-    },
-    paginationGoToFirstPage: () => tableRef.current.firstPage(),
-    paginationGoToLastPage: () => tableRef.current.lastPage(),
-    paginationSetPageSize: (size) => {
-      if (size > 0) tableRef.current.setPageSize(Math.floor(size))
-    },
-    paginationGetRowCount: () => tableRef.current.getPrePaginatedRowModel().rows.length,
     getDisplayedRowCount: () => tableRef.current.getRowsInDisplayOrder().length,
     getDisplayedRowAtIndex: (index) => {
       const row = tableRef.current.getRowsInDisplayOrder()[index]
@@ -369,10 +333,6 @@ export function createGridApi<TData extends RowData>({
       const row = findRow(tableRef.current, session.rowId)
       return [{ rowIndex: row ? row.getDisplayIndex() : -1, colId: session.colId }]
     },
-    undoCellEditing: () => actions.current.undo(),
-    redoCellEditing: () => actions.current.redo(),
-    getCurrentUndoSize: () => undoStack.current.length,
-    getCurrentRedoSize: () => redoStack.current.length,
     refreshCells: (params) => refresh(params),
     flashCells: (params) => flashCells(params),
     copyToClipboard: (params) => actions.current.copy(params),

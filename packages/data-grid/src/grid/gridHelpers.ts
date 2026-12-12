@@ -1,8 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { Column, Row, RowData } from '@tanstack/react-table'
-import { columnMeta, type ColDef, type SortDirection } from '../core/columnDefs'
+import type { ColDef } from '../core/columnDefs'
 import type { ShunyaFeatures } from '../core/features'
-import type { CellPosition, ClipboardCopyParams, SelectAllMode } from '../core/api'
+import type { CellPosition, ClipboardCopyParams } from '../core/api'
 import { isAutoGroupColumn } from '../grouping/AutoGroupColumn'
 import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
 import type { ShunyaDataGridProps } from './ShunyaDataGrid'
@@ -60,30 +60,21 @@ export function numClass(column: { columnDef: object }) {
   return (column.columnDef as { cellDataType?: string }).cellDataType === 'number' ? 'st-num' : ''
 }
 
-export function alignClass(column: { columnDef: object }, which: 'headerAlign' | 'cellAlign') {
-  const align = (column.columnDef as { meta?: { headerAlign?: string; cellAlign?: string } }).meta?.[which]
+export function alignClass(column: { columnDef: object }) {
+  const align = (column.columnDef as { meta?: { align?: string } }).meta?.align
   return align === 'left' || align === 'center' || align === 'right' ? `st-align-${align}` : ''
 }
 
-export function suppressesMouse<TData>(column: { columnDef: object }, value: unknown, data: TData | undefined) {
-  const flag = columnMeta<TData>(column)?.colDef.suppressMouseEventHandling
-  if (typeof flag === 'function') return flag({ value, data }) === true
-  return flag === true
-}
+const sortCycle = ['asc', 'desc', null] as const
 
-export const defaultSortingOrder: SortDirection[] = ['asc', 'desc', null]
-
-/** The next step of a header click from `current`. */
-export function nextSort(order: SortDirection[], current: SortDirection) {
-  const steps = order.length > 0 ? order : defaultSortingOrder
-  const at = steps.indexOf(current)
-  return steps[(at + 1) % steps.length] ?? null
+/** The next step of a header click: ascending, descending, then clear. */
+export function nextSort(current: (typeof sortCycle)[number]) {
+  const at = sortCycle.indexOf(current)
+  return sortCycle[(at + 1) % sortCycle.length]!
 }
 
 /** The cell being edited, and the key that opened it. */
 export type EditSession = { rowId: string; colId: string; key: string | null }
-
-export type CellChange = { rowId: string; colId: string; oldValue: unknown; newValue: unknown }
 
 /** A printable key with no Ctrl or Command opens the editor with that key. */
 export function isTypingKey(event: ReactKeyboardEvent) {
@@ -93,31 +84,19 @@ export function isTypingKey(event: ReactKeyboardEvent) {
 export function pressedInsideControl(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
-    Boolean(target.closest('input, textarea, select, button, a[href], [contenteditable="true"]'))
+    Boolean(target.closest('input, textarea, select, button, a, [contenteditable="true"]'))
   )
 }
 
 /** The editor a column gets when it names none. */
 export function defaultEditor(base: string | undefined) {
-  if (base === 'number' || base === 'date' || base === 'dateString') return base
+  if (base === 'number' || base === 'date') return base
   if (base === 'boolean') return 'checkbox'
   return 'text'
 }
 
 export function cellIdOf(cell: { rowId: string; colId: string }) {
   return `${cell.rowId}_${cell.colId}`
-}
-
-export function rowClickSuppressed<TData>(
-  event: { target: EventTarget | null },
-  row: { getIsGrouped: () => boolean; original: TData },
-  cells: { id: string; column: { columnDef: object }; getValue: () => unknown }[],
-) {
-  const td = event.target instanceof Element ? event.target.closest('td') : null
-  const id = td?.getAttribute('data-cell')
-  const cell = id ? cells.find((item) => item.id === id) : undefined
-  if (!cell) return false
-  return suppressesMouse(cell.column, cell.getValue(), row.getIsGrouped() ? undefined : row.original)
 }
 
 /** The checkbox column stays first when other columns are pinned left. */
@@ -127,17 +106,14 @@ export function pinningWith(pinning: { start: string[]; end: string[] }, checkbo
 }
 
 /**
- * The new order of a sort or grouping list. `on` false or null drops a column, true adds it at the end.
+ * The new order of a sort or grouping list. `on` false drops a column, true adds it at the end.
  * An `index` puts that column ahead of the ones without one.
  */
-export function placeAll(
-  now: string[],
-  items: { id: string; on: boolean | null | undefined; index: number | null | undefined }[],
-) {
+export function placeAll(now: string[], items: { id: string; on: boolean; index?: number }[]) {
   const rank = new Map(now.map((id, i) => [id, 1e6 + i]))
   items.forEach((item, i) => {
-    if (item.on === false || item.on === null) rank.delete(item.id)
-    else if (item.on === true && !rank.has(item.id)) rank.set(item.id, 2e6 + i)
+    if (!item.on) rank.delete(item.id)
+    else if (!rank.has(item.id)) rank.set(item.id, 2e6 + i)
     if (item.index != null && rank.has(item.id)) rank.set(item.id, item.index)
   })
   return [...rank.entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id)
@@ -156,10 +132,6 @@ export function leafColumns<TData extends RowData>(dataGrid: {
   const byId = new Map(leaves.map((column) => [column.id, column]))
   const first = dataGrid.state.columnOrder.flatMap((id) => byId.get(id) ?? [])
   return [...first, ...leaves.filter((column) => !first.includes(column))]
-}
-
-export function hasFloatingFilter(column: { columnDef: object; getCanFilter: () => boolean }) {
-  return (column.columnDef as { floatingFilter?: boolean }).floatingFilter === true && column.getCanFilter()
 }
 
 export function rowDataOf<TData extends RowData>(row: Row<ShunyaFeatures, TData>) {
@@ -190,8 +162,6 @@ export type GridActions<TData extends RowData> = {
   focus: (cell: { rowId: string; colId: string }) => void
   startEdit: (row: Row<ShunyaFeatures, TData>, colId: string, key: string | null) => void
   stopEdit: (cancel: boolean, refocus: boolean) => void
-  undo: () => void
-  redo: () => void
   copy: (params: ClipboardCopyParams | undefined) => void
   cut: () => void
   paste: (text: string) => void
@@ -244,19 +214,6 @@ export function groupLeaves<TData extends RowData>(
   return dataGrid
     .getCoreRowModel()
     .flatRows.filter((item) => path.every((group) => Object.is(item.getGroupingValue(group.groupingColumnId!), group.groupingValue)))
-}
-
-export function rowsForMode<TData extends RowData>(
-  dataGrid: {
-    getRowModel: () => { rows: Row<ShunyaFeatures, TData>[] }
-    getFilteredRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
-    getCoreRowModel: () => { flatRows: Row<ShunyaFeatures, TData>[] }
-  },
-  mode: SelectAllMode,
-) {
-  if (mode === 'currentPage') return dataGrid.getRowModel().rows
-  if (mode === 'filtered') return dataGrid.getFilteredRowModel().flatRows
-  return dataGrid.getCoreRowModel().flatRows
 }
 
 /** The column as handlers see it: the id, and `field` when the column has one. */

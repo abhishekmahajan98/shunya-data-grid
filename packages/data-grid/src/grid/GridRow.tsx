@@ -1,9 +1,7 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactElement } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
-import { classesOf, columnMeta, CustomCell, textOf, type CellProbe, type CellRenderer, type ColDef } from '../core/columnDefs'
+import { classNameOf, columnMeta, textOf, type CellProbe, type ColDef } from '../core/columnDefs'
 import type { ShunyaFeatures, ShunyaTable } from '../core/features'
-import { toRowNode } from '../core/rowNode'
-import type { ShunyaGridApi } from '../core/api'
 import { GroupCell, isAutoGroupColumn } from '../grouping/AutoGroupColumn'
 import { defaultContextMenu, type OpenMenu } from '../menus/CellContextMenu'
 import { CellEditorHost, editorComponent } from '../editing/CellEditors'
@@ -17,9 +15,8 @@ import {
   numClass,
   pinClass,
   pinOffset,
-  rowClickSuppressed,
+  pressedInsideControl,
   rowDataOf,
-  suppressesMouse,
   type EditSession,
 } from './gridHelpers'
 import { SELECTION_COLUMN_ID } from '../selection/SelectionColumn'
@@ -30,10 +27,6 @@ type Ref<T> = { current: T }
 /** What every row reads from the grid. Rebuilt on each grid render; rows read it when they draw. */
 export type RowContext<TData extends RowData> = Pick<
   ShunyaDataGridProps<TData>,
-  | 'context'
-  | 'components'
-  | 'isFullWidthRow'
-  | 'fullWidthCellRenderer'
   | 'groupRowRendererParams'
   | 'groupTotalRow'
   | 'contextMenuItems'
@@ -42,7 +35,6 @@ export type RowContext<TData extends RowData> = Pick<
 > &
   Pick<Editing<TData>, 'canEditCell' | 'startEdit' | 'stopEdit' | 'editorFor' | 'onEditorKey' | 'parseIncoming'> & {
     dataGrid: ShunyaTable<TData>
-    api: ShunyaGridApi<TData>
     groupDisplayType: NonNullable<ShunyaDataGridProps<TData>['groupDisplayType']>
     singleClickEdit: boolean
     suppressClickEdit: boolean
@@ -95,11 +87,6 @@ function GridRowInner<TData extends RowData>({
 }: GridRowProps<TData>) {
   const {
     dataGrid,
-    api,
-    context,
-    components,
-    isFullWidthRow,
-    fullWidthCellRenderer,
     groupDisplayType,
     groupRowRendererParams,
     groupTotalRow,
@@ -140,12 +127,6 @@ function GridRowInner<TData extends RowData>({
 
   const selected = row.getIsSelected()
   const visibleCells = row.getVisibleCells()
-  const wideData = rowDataOf(row)
-  const wide = !row.getIsGrouped() && isFullWidthRow?.({ data: wideData }) === true
-  const wideRender =
-    typeof fullWidthCellRenderer === 'string'
-      ? (components?.[fullWidthCellRenderer] as CellRenderer<TData> | undefined)
-      : fullWidthCellRenderer
   const groupRowWide = groupDisplayType === 'groupRows' && row.getIsGrouped()
   const { className: rowClassName, style: customRowStyle, paint: rowPaint } = rowLook(row)
   return (
@@ -163,14 +144,12 @@ function GridRowInner<TData extends RowData>({
           cellGesture.current = 0
           return
         }
-        const suppressed = rowClickSuppressed(event, row, visibleCells)
-        if (!suppressed) grid.current.selectFromClick(event, row)
+        if (!pressedInsideControl(event.target)) grid.current.selectFromClick(event, row)
         grid.current.onRowClicked?.({
           type: 'rowClicked',
           data: rowDataOf(row),
           rowIndex: wideIndex,
           event,
-          isEventHandlingSuppressed: suppressed,
         })
       }}
       onDoubleClick={(event) =>
@@ -179,34 +158,10 @@ function GridRowInner<TData extends RowData>({
           data: rowDataOf(row),
           rowIndex: wideIndex,
           event,
-          isEventHandlingSuppressed: rowClickSuppressed(event, row, visibleCells),
         })
       }
     >
-      {wide ? (
-        <td role="gridcell" colSpan={visibleCells.length || 1} className="st-td st-full-width">
-          {wideRender ? (
-            <CustomCell
-              render={wideRender}
-              params={{
-                value: undefined,
-                valueFormatted: null,
-                data: wideData,
-                node: toRowNode(row),
-                colDef: {} as ColDef<TData>,
-                api,
-                context,
-                column: { id: 'full-width' },
-                pinned: null,
-                fullWidth: true,
-                getValue: () => undefined,
-                setValue: () => {},
-                formatValue: (next) => (next == null ? '' : String(next)),
-              }}
-            />
-          ) : null}
-        </td>
-      ) : groupRowWide ? (
+      {groupRowWide ? (
         <td role="gridcell" colSpan={visibleCells.length || 1} className="st-td st-full-width st-group-row-cell">
           <GroupCell row={row} dataGrid={dataGrid} suppressCount={groupRowRendererParams?.suppressCount === true} />
         </td>
@@ -223,18 +178,12 @@ function GridRowInner<TData extends RowData>({
           const rowData = rowDataOf(row)
           const def = meta?.colDef
           if (def?.enableCellChangeFlash) drawn.set(colId, cell.getValue())
-          const styled = def && (def.cellStyle || def.cellClass || def.cellClassRules)
+          const styled = def && (def.cellStyle || def.cellClass)
           const cellParams =
             styled && def ? { ...probeOf(row, colId, def), column: columnRef(colId, def), rowIndex: wideIndex } : null
-          const cellClassName = cellParams && def ? classesOf(def.cellClass, def.cellClassRules, cellParams) : ''
+          const cellClassName = cellParams && def ? classNameOf(def.cellClass, cellParams) : ''
           const customCellStyle =
             cellParams && def ? (typeof def.cellStyle === 'function' ? def.cellStyle(cellParams) : def.cellStyle) : undefined
-          function blocksMouse() {
-            return suppressesMouse(cell.column, cell.getValue(), rowData)
-          }
-          function pressedControl(target: EventTarget | null) {
-            return target instanceof Element && Boolean(target.closest('input, textarea, button, select, a'))
-          }
           return (
             <td
               key={cell.id}
@@ -245,8 +194,7 @@ function GridRowInner<TData extends RowData>({
               data-col={colId}
               onMouseDown={(event) => {
                 if (event.button !== 0) return
-                if (blocksMouse()) return
-                if (pressedControl(event.target)) return
+                if (pressedInsideControl(event.target)) return
                 if (!editingThis) {
                   rootRef.current?.focus({ preventScroll: true })
                   grid.current.setFocusCell({ rowId: row.id, colId })
@@ -275,13 +223,13 @@ function GridRowInner<TData extends RowData>({
                   : undefined
               }
               onClick={(event) => {
-                if (blocksMouse() || suppressClickEdit || editingThis) return
-                if (!canEdit || !opensOnClick || pressedControl(event.target)) return
+                if (suppressClickEdit || editingThis) return
+                if (!canEdit || !opensOnClick || pressedInsideControl(event.target)) return
                 grid.current.startEdit(row, colId, null)
               }}
               onDoubleClick={(event) => {
-                if (blocksMouse() || suppressClickEdit || editingThis) return
-                if (!canEdit || opensOnClick || pressedControl(event.target)) return
+                if (suppressClickEdit || editingThis) return
+                if (!canEdit || opensOnClick || pressedInsideControl(event.target)) return
                 grid.current.startEdit(row, colId, null)
               }}
               onContextMenu={(event) => {
@@ -315,7 +263,7 @@ function GridRowInner<TData extends RowData>({
                 'st-td',
                 pinClass(columnPinned),
                 numClass(cell.column),
-                alignClass(cell.column, 'cellAlign'),
+                alignClass(cell.column),
                 selected ? 'st-row-selected' : '',
                 selectCells && cell.getIsSelected() ? 'st-cell-selected' : '',
                 copied?.cells.has(cell.id) ? 'st-copied' : '',
@@ -344,10 +292,8 @@ function GridRowInner<TData extends RowData>({
                   return (
                     <CellEditorHost
                       key={`${editing.rowId}:${colId}`}
-                      component={editorComponent(setup.editor, components)}
+                      component={editorComponent(setup.editor)}
                       initial={draft.current}
-                      popup={setup.popup}
-                      position={setup.position}
                       onDraft={(value) => {
                         draft.current = value
                       }}

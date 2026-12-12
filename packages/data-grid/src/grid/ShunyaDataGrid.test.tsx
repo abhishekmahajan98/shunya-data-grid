@@ -72,14 +72,6 @@ describe('display', () => {
     expect(screen.getAllByRole('columnheader')[2]!.getAttribute('aria-sort')).toBe('ascending')
     expect(screen.getAllByRole('row')).toHaveLength(4)
   })
-
-  it('draws a full-width row with its renderer', () => {
-    renderGrid({
-      isFullWidthRow: ({ data }) => data?.id === '3',
-      fullWidthCellRenderer: ({ data }) => <b>Wide {data?.name}</b>,
-    })
-    expect(screen.getByText('Wide Katherine').closest('td')?.colSpan).toBe(3)
-  })
 })
 
 describe('sorting', () => {
@@ -96,12 +88,12 @@ describe('sorting', () => {
     expect(onSortChanged).toHaveBeenCalledTimes(3)
   })
 
-  it('follows sortingOrder and a column comparator', () => {
+  it('sorts with a column comparator, ascending first', () => {
     renderGrid({
-      columnDefs: [
-        { field: 'name', sortingOrder: ['desc', null], comparator: (a, b) => String(a).length - String(b).length },
-      ],
+      columnDefs: [{ field: 'name', comparator: (a, b) => String(a).length - String(b).length }],
     })
+    fireEvent.click(header('name'))
+    expect(texts('name')).toEqual(['Ada', 'Grace', 'Katherine'])
     fireEvent.click(header('name'))
     expect(texts('name')).toEqual(['Katherine', 'Grace', 'Ada'])
     fireEvent.click(header('name'))
@@ -113,9 +105,9 @@ describe('filtering', () => {
   it('filters from setFilterModel and returns the model with filterType', () => {
     const onFilterChanged = vi.fn()
     const { api } = renderGrid({ onFilterChanged })
-    act(() => api().setFilterModel({ age: { filterType: 'number', type: 'greaterThan', filter: 50 } }))
+    act(() => api().setFilterModel({ age: { filterType: 'number', filter: 50, filterTo: null } }))
     expect(texts('name')).toEqual(['Grace', 'Katherine'])
-    expect(api().getFilterModel()).toEqual({ age: { filterType: 'number', type: 'greaterThan', filter: 50 } })
+    expect(api().getFilterModel()).toEqual({ age: { filterType: 'number', filter: 50, filterTo: null } })
     act(() => api().setFilterModel(null))
     expect(texts('name')).toHaveLength(3)
     expect(onFilterChanged).toHaveBeenCalledTimes(2)
@@ -127,41 +119,53 @@ describe('filtering', () => {
     expect(texts('name')).toEqual(['Katherine'])
   })
 
-  it('a floating filter filters as you type', () => {
-    renderGrid({ columnDefs: [{ field: 'name', floatingFilter: true }] })
-    fireEvent.change(screen.getByLabelText('Floating filter name'), { target: { value: 'gr' } })
+  it('the column filter contains text as you type', () => {
+    renderGrid()
+    fireEvent.change(screen.getByLabelText('Filter name contains'), { target: { value: 'gr' } })
     expect(texts('name')).toEqual(['Grace'])
   })
 
-  it('the quick filter matches every word across columns', () => {
-    const { rerender } = render(<Grid quickFilterText="eng ada" />)
-    expect(texts('name')).toEqual(['Ada'])
-    rerender(
-      <Grid
-        quickFilterText="vip"
-        columnDefs={[{ field: 'name', getQuickFilterText: ({ data }) => `${data?.name} vip` }, { field: 'team' }]}
+  it('a number or date filter labels its boxes From and To', () => {
+    type Row = { id: string; name: string; age: number; joined: string }
+    const rows: Row[] = [
+      { id: '1', name: 'Grace', age: 85, joined: '1952-06-01' },
+      { id: '2', name: 'Ada', age: 36, joined: '1843-01-01' },
+    ]
+    render(
+      <ShunyaDataGrid
+        rowData={rows}
+        columnDefs={[
+          { field: 'name' },
+          { field: 'age', cellDataType: 'number' },
+          { field: 'joined', cellDataType: 'date' },
+        ]}
+        getRowId={({ data }) => data.id}
       />,
     )
-    expect(texts('name')).toHaveLength(3)
-  })
-
-  it('the quick filter box searches', () => {
-    renderGrid({ quickFilter: true })
-    fireEvent.change(screen.getByLabelText('Search all columns'), { target: { value: 'research' } })
-    expect(texts('name')).toEqual(['Katherine'])
+    expect(screen.getAllByText('From')).toHaveLength(2)
+    expect(screen.getAllByText('To')).toHaveLength(2)
+    fireEvent.change(screen.getByLabelText('Filter joined from'), { target: { value: '1950-01-01' } })
+    expect(texts('name')).toEqual(['Grace'])
   })
 })
 
 describe('pagination', () => {
-  it('pages the rows from the panel and the api', () => {
-    const { api } = renderGrid({ pagination: true, paginationPageSize: 2 })
+  it('pages the rows from the footer and the api', () => {
+    const onPageChange = vi.fn()
+    const { api, rerender } = renderGrid({ pagination: true, pageSize: 2, onPageChange })
     expect(texts('name')).toEqual(['Grace', 'Ada'])
     expect(screen.getByText('Page 1 of 2')).toBeTruthy()
     fireEvent.click(screen.getByText('Next'))
     expect(texts('name')).toEqual(['Katherine'])
-    act(() => api().paginationGoToPage(0))
-    expect(api().paginationGetCurrentPage()).toBe(0)
-    expect(api().paginationGetTotalPages()).toBe(2)
+    expect(api().page()).toEqual({ page: 1, pageCount: 2, pageSize: 2, rowCount: 3 })
+    act(() => api().setPage(0))
+    expect(texts('name')).toEqual(['Grace', 'Ada'])
+    expect(onPageChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 0, pageCount: 2, pageSize: 2, rowCount: 3 }),
+    )
+    rerender(<Grid pagination pageSize={1} onPageChange={onPageChange} />)
+    expect(texts('name')).toEqual(['Grace'])
+    expect(api().page().pageSize).toBe(1)
   })
 })
 
@@ -169,7 +173,7 @@ describe('row selection', () => {
   it('selects by click, ctrl-click, and the header checkbox', () => {
     const onSelectionChanged = vi.fn()
     const { api } = renderGrid({
-      rowSelection: { mode: 'multiRow', enableClickSelection: true, checkboxes: true },
+      rowSelection: { mode: 'multi', checkboxes: true },
       onSelectionChanged,
     })
     const names = () => api().getSelectedRows().map((row) => row.name)
@@ -231,6 +235,7 @@ describe('editing', () => {
     renderGrid({ columnDefs: editable, onCellValueChanged })
     edit(cell('1', 'name'), 'Hopper')
     expect(cell('1', 'name').textContent).toBe('Hopper')
+    expect(document.querySelector('.st-cell-focus')?.getAttribute('data-cell')).toBe('2_name')
     expect(onCellValueChanged).toHaveBeenCalledWith(
       expect.objectContaining({ colId: 'name', oldValue: 'Grace', newValue: 'Hopper', source: 'edit' }),
     )
@@ -289,17 +294,12 @@ describe('editing', () => {
     expect(cell('1', 'age').querySelector('input')).toBeTruthy()
   })
 
-  it('runs valueParser, and a valueSetter can refuse the write', () => {
+  it('runs parse before writing the field', () => {
     renderGrid({
-      columnDefs: [
-        { field: 'name', editable: true, valueParser: ({ newValue }) => String(newValue).toUpperCase() },
-        { field: 'team', editable: true, valueSetter: () => false },
-      ],
+      columnDefs: [{ field: 'name', editable: true, parse: ({ value }) => String(value).toUpperCase() }],
     })
     edit(cell('1', 'name'), 'hopper')
     expect(cell('1', 'name').textContent).toBe('HOPPER')
-    edit(cell('1', 'team'), 'Ops')
-    expect(cell('1', 'team').textContent).toBe('Eng')
   })
 
   it('a select editor offers its values', () => {
@@ -311,29 +311,11 @@ describe('editing', () => {
     expect(cell('1', 'team').textContent).toBe('Research')
   })
 
-  it('readOnlyEdit asks for the change instead of writing it', () => {
-    const onCellEditRequest = vi.fn()
-    renderGrid({ columnDefs: editable, readOnlyEdit: true, onCellEditRequest })
-    edit(cell('1', 'name'), 'Hopper')
-    expect(cell('1', 'name').textContent).toBe('Grace')
-    expect(onCellEditRequest).toHaveBeenCalledWith(expect.objectContaining({ colId: 'name', newValue: 'Hopper' }))
-  })
-
-  it('undoes and redoes an edit', () => {
-    const onCellValueChanged = vi.fn()
-    renderGrid({ columnDefs: editable, undoRedoCellEditing: true, onCellValueChanged })
-    edit(cell('1', 'name'), 'Hopper')
-    fireEvent.keyDown(cell('1', 'name'), { key: 'z', ctrlKey: true })
-    expect(cell('1', 'name').textContent).toBe('Grace')
-    expect(onCellValueChanged).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'undo' }))
-    fireEvent.keyDown(cell('1', 'name'), { key: 'y', ctrlKey: true })
-    expect(cell('1', 'name').textContent).toBe('Hopper')
-  })
-
   it('a custom cell writes its value with setValue', () => {
     const onCellValueChanged = vi.fn()
-    renderGrid({
+    const { api } = renderGrid({
       onCellValueChanged,
+      rowSelection: { mode: 'single' },
       columnDefs: [
         {
           field: 'name',
@@ -348,6 +330,7 @@ describe('editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Grace' }))
     expect(cell('1', 'name').textContent).toBe('Grace!')
     expect(onCellValueChanged).toHaveBeenCalledWith(expect.objectContaining({ newValue: 'Grace!' }))
+    expect(api().getSelectedRows()).toEqual([])
   })
 })
 
@@ -355,7 +338,7 @@ describe('clipboard', () => {
   const writeText = () => vi.mocked(navigator.clipboard.writeText)
 
   it('Ctrl+C copies the focused cell as shown', () => {
-    renderGrid({ columnDefs: [{ field: 'name' }, { field: 'age', valueFormatter: ({ value }) => `${value} yrs` }] })
+    renderGrid({ columnDefs: [{ field: 'name' }, { field: 'age', format: ({ value }) => `${value} yrs` }] })
     fireEvent.mouseDown(cell('1', 'age'))
     fireEvent.keyDown(cell('1', 'age'), { key: 'c', ctrlKey: true })
     expect(writeText()).toHaveBeenLastCalledWith('85 yrs')
@@ -396,15 +379,15 @@ describe('styling', () => {
       { field: 'name' },
       {
         field: 'age',
-        cellClassRules: { old: ({ value }) => Number(value) > 90 },
+        cellClass: ({ value }) => (Number(value) > 90 ? 'old' : undefined),
         cellStyle: ({ value }) => (Number(value) < 40 ? { color: 'red' } : null),
       },
     ]
     const props = {
       columnDefs: styled,
       getRowId: byId,
-      getRowStyle: ({ data }: { data: Person | undefined }) => (data?.team === 'Research' ? { background: 'yellow' } : undefined),
-      rowClassRules: { eng: ({ data }: { data: Person | undefined }) => data?.team === 'Eng' },
+      rowStyle: ({ data }: { data: Person | undefined }) => (data?.team === 'Research' ? { background: 'yellow' } : undefined),
+      rowClass: ({ data }: { data: Person | undefined }) => (data?.team === 'Eng' ? 'eng' : undefined),
     }
     const { rerender } = render(<Grid {...props} />)
     expect(cell('3', 'age').classList.contains('old')).toBe(true)
@@ -497,10 +480,17 @@ describe('columns', () => {
     expect(texts('name')).toEqual(['Katherine', 'Grace', 'Ada'])
     const saved = api().getColumnState()
     expect(saved.find((c) => c.colId === 'team')).toMatchObject({ hide: true })
+    expect(saved.find((c) => c.colId === 'team')).not.toHaveProperty('sort')
     expect(saved.find((c) => c.colId === 'age')).toMatchObject({ sort: 'desc', sortIndex: 0 })
+    act(() => api().applyColumnState({ state: [{ colId: 'name', pinned: 'left' }] }))
+    expect(api().getSortModel()).toEqual([{ colId: 'age', sort: 'desc' }])
+    expect(texts('team')).toHaveLength(0)
     act(() => api().resetColumnState())
     expect(texts('team')).toHaveLength(3)
     expect(api().getSortModel()).toEqual([])
+    act(() => api().applyColumnState({ state: saved, applyOrder: true }))
+    expect(texts('team')).toHaveLength(0)
+    expect(texts('name')).toEqual(['Katherine', 'Grace', 'Ada'])
   })
 
   it('reports each column change once, with its source', () => {
@@ -509,7 +499,8 @@ describe('columns', () => {
     act(() => api().applyColumnState({ state: [{ colId: 'team', hide: true }] }))
     expect(onColumnStateChanged).toHaveBeenCalledTimes(1)
     const event = onColumnStateChanged.mock.calls[0]![0]
-    expect(event).toMatchObject({ type: 'columnStateChanged', source: 'api', finished: true })
+    expect(event).toMatchObject({ type: 'columnStateChanged', source: 'api' })
+    expect(event).not.toHaveProperty('finished')
     expect(event.columns).toEqual([expect.objectContaining({ colId: 'team', hide: true })])
     expect(event.state).toHaveLength(3)
     fireEvent.click(header('name'))
@@ -518,6 +509,22 @@ describe('columns', () => {
       source: 'ui',
       columns: [expect.objectContaining({ colId: 'name', sort: 'asc' })],
     })
+  })
+
+  it('reports a resize once, when the drag ends', () => {
+    const onColumnStateChanged = vi.fn()
+    renderGrid({ onColumnStateChanged })
+    const handle = document.querySelector('.st-resize')!
+    fireEvent.mouseDown(handle, { clientX: 100 })
+    fireEvent.mouseMove(document, { clientX: 160 })
+    fireEvent.mouseMove(document, { clientX: 220 })
+    expect(onColumnStateChanged).not.toHaveBeenCalled()
+    fireEvent.mouseUp(document, { clientX: 220 })
+    expect(onColumnStateChanged).toHaveBeenCalledTimes(1)
+    expect(onColumnStateChanged.mock.calls[0]![0].source).toBe('ui')
+    expect(onColumnStateChanged.mock.calls[0]![0].columns).toEqual(
+      expect.arrayContaining([expect.objectContaining({ colId: 'name' })]),
+    )
   })
 
   it('a closed column group shows only its collapsed columns until opened', () => {

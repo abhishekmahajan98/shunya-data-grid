@@ -10,7 +10,6 @@ export const { useAppTable: useShunyaDataGrid } =
     // Only a grouped row opens. Nested child rows are not supported.
     getRowCanExpand: (row) => row.getIsGrouped(),
     paginateExpandedRows: false,
-    globalFilterFn: 'includesString',
     // First click sorts ascending for every type. TanStack starts non-strings descending.
     sortDescFirst: false,
     columnResizeMode: 'onChange',
