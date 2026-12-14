@@ -22,8 +22,8 @@ export type DocPage = {
 
 export { archives }
 
-/** Docs line for the live pages. Every 0.1 patch shares 0.1.x. */
-export const latestVersion = '0.1.x'
+/** Docs line for the live pages. Every 0.2 patch shares 0.2.x. */
+export const latestVersion = '0.2.x'
 
 export function pageHref(version: string | null, id: string) {
   return version ? `#/docs/v/${version}/${id}` : `#/docs/${id}`

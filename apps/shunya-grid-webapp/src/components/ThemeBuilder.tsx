@@ -173,9 +173,8 @@ export function ThemeBuilder() {
         ]}
         grandTotalRow="pinnedBottom"
         theme={createTheme(params)}
-        quickFilter
         defaultColDef={{ flex: 1 }}
-        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        rowSelection={{ mode: 'multi' }}
         cellSelection
       />
 

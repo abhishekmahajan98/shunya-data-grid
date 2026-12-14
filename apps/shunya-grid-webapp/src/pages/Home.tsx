@@ -62,8 +62,7 @@ export function Home({ githubUrl, npmUrl }: { githubUrl: string; npmUrl: string 
             rowData={mathematicians}
             columnDefs={columns}
             theme={heroTheme}
-            quickFilter
-            rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+            rowSelection={{ mode: 'multi' }}
             cellSelection
           />
         </div>

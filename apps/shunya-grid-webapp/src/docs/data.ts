@@ -92,9 +92,9 @@ export const mathematicianColumns: ColDef<Mathematician>[] = [
   { field: 'name', headerName: 'Name', pinned: 'left', flex: 1.4, minWidth: 160 },
   { field: 'field', headerName: 'Field', flex: 1, minWidth: 120 },
   { field: 'origin', headerName: 'Origin', flex: 1, minWidth: 110 },
-  { field: 'born', headerName: 'Born', flex: 1.1, minWidth: 156, cellDataType: 'dateString', valueFormatter: ({ value }) => showDate(value) },
-  { field: 'died', headerName: 'Died', flex: 1.1, minWidth: 156, cellDataType: 'dateString', valueFormatter: ({ value }) => showDate(value) },
-  { field: 'age', headerName: 'Age', flex: 0.7, minWidth: 112, maxWidth: 140, headerAlign: 'left', cellAlign: 'left' },
+  { field: 'born', headerName: 'Born', flex: 1.1, minWidth: 156, cellDataType: 'date', format: ({ value }) => showDate(value) },
+  { field: 'died', headerName: 'Died', flex: 1.1, minWidth: 156, cellDataType: 'date', format: ({ value }) => showDate(value) },
+  { field: 'age', headerName: 'Age', flex: 0.7, minWidth: 112, maxWidth: 140, align: 'left' },
   { field: 'knownFor', headerName: 'Known for', flex: 2.2, minWidth: 200 },
 ]
 
@@ -103,8 +103,8 @@ export const compactMathematicianColumns: ColDef<Mathematician>[] = [
   { field: 'name', headerName: 'Name', flex: 1.2, minWidth: 140 },
   { field: 'field', headerName: 'Field', flex: 1, minWidth: 120 },
   { field: 'origin', headerName: 'Origin', flex: 1, minWidth: 112 },
-  { field: 'born', headerName: 'Born', flex: 1.1, minWidth: 148, cellDataType: 'dateString', valueFormatter: ({ value }) => showDate(value) },
-  { field: 'died', headerName: 'Died', flex: 1.1, minWidth: 148, cellDataType: 'dateString', valueFormatter: ({ value }) => showDate(value) },
-  { field: 'age', headerName: 'Age', flex: 0.7, minWidth: 112, maxWidth: 140, headerAlign: 'left', cellAlign: 'left' },
+  { field: 'born', headerName: 'Born', flex: 1.1, minWidth: 148, cellDataType: 'date', format: ({ value }) => showDate(value) },
+  { field: 'died', headerName: 'Died', flex: 1.1, minWidth: 148, cellDataType: 'date', format: ({ value }) => showDate(value) },
+  { field: 'age', headerName: 'Age', flex: 0.7, minWidth: 112, maxWidth: 140, align: 'left' },
   { field: 'knownFor', headerName: 'Known for', flex: 1.6, minWidth: 180 },
 ]
