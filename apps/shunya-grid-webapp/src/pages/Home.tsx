@@ -63,7 +63,6 @@ export function Home({ githubUrl, npmUrl }: { githubUrl: string; npmUrl: string 
             columnDefs={columns}
             theme={heroTheme}
             quickFilter
-            columnPanel={!phone}
             rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
             cellSelection
           />

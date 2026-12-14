@@ -1120,3 +1120,55 @@ body:has(.docs) .top {
     transition: transform 150ms ease-out;
   }
 }
+
+.demo {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 28px var(--gutter) 64px;
+}
+
+.demo h1,
+.demo h2 {
+  margin: 0;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+.demo h1 {
+  font-size: 32px;
+}
+
+.demo h2 {
+  font-size: 22px;
+}
+
+.demo-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.demo-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0 0;
+}
+
+.demo-actions button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.demo-card {
+  height: 460px;
+  margin: 20px 0 40px;
+}
+
+.demo-groups {
+  height: 360px;
+}

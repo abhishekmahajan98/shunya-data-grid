@@ -5,7 +5,6 @@ import {
   themeJamuni,
   themePrakash,
   type ColDef,
-  type DataTypeDefinitions,
   type ShunyaGridApi,
 } from '@shunyadev/data-grid'
 import {
@@ -39,51 +38,6 @@ const productGrids: Record<string, ColDef<Product>[]> = {
     { field: 'name', headerName: 'Name', filter: 'text' },
     { field: 'stock', headerName: 'Stock' },
     { field: 'owner', headerName: 'Owner', valueFormatter: ownerName, filter: false },
-  ],
-  'filter:2': [
-    {
-      field: 'name',
-      headerName: 'Name',
-      filterParams: { filterOptions: ['startsWith', 'contains'], defaultOption: 'startsWith' },
-    },
-    { field: 'price', headerName: 'Price', filterParams: { filterOptions: ['lessThan', 'greaterThan', 'inRange'] } },
-    { field: 'launched', headerName: 'Launched', filterParams: { filterOptions: ['greaterThan'] } },
-    { field: 'featured', headerName: 'Featured', cellDataType: 'boolean' },
-  ],
-  'filter:3': [
-    {
-      field: 'name',
-      headerName: 'Name',
-      filterParams: { filterPlaceholder: ({ filterOption }) => `${filterOption}…` },
-    },
-    { field: 'price', headerName: 'Price', filterParams: { defaultJoinOperator: 'OR' } },
-  ],
-  'filter:4': [
-    {
-      field: 'name',
-      headerName: 'Name',
-    },
-    {
-      field: 'stock',
-      headerName: 'Stock',
-      filterParams: {
-        maxNumConditions: 1,
-        filterOptions: [
-          {
-            displayKey: 'outOfStock',
-            displayName: 'Out of stock',
-            predicate: (_values, cellValue) => cellValue === 0,
-            numberOfInputs: 0,
-          },
-          {
-            displayKey: 'atLeast',
-            displayName: 'At least',
-            predicate: ([min], cellValue) => (cellValue as number) >= (min as number),
-          },
-          'inRange',
-        ],
-      },
-    },
   ],
   'types:0': [
     { field: 'name', headerName: 'Name' },
@@ -120,11 +74,6 @@ const productGrids: Record<string, ColDef<Product>[]> = {
       valueFormatter: ({ value }) => (value ? day.format(new Date(`${value}T00:00`)) : ''),
     },
   ],
-  'types:3': [
-    { field: 'name', headerName: 'Name' },
-    { field: 'price', headerName: 'Price', cellDataType: 'currency' },
-    { colId: 'value', headerName: 'Stock value', valueGetter: stockValue, cellDataType: 'currency' },
-  ],
 }
 
 const scrollColumns: ColDef<Mathematician>[] = [
@@ -134,13 +83,6 @@ const scrollColumns: ColDef<Mathematician>[] = [
   { field: 'born', headerName: 'Born', width: 90 },
   { field: 'knownFor', headerName: 'Known for', flex: 2 },
 ]
-
-const currencyTypes: DataTypeDefinitions<Product> = {
-  currency: {
-    baseDataType: 'number',
-    valueFormatter: ({ value }) => (typeof value === 'number' ? usd.format(value) : ''),
-  },
-}
 
 export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
   const { grid } = useSiteTheme()
@@ -183,7 +125,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         rowData={products}
         theme={grid}
         columnDefs={productColumns}
-        dataTypeDefinitions={currencyTypes}
         defaultColDef={{ resizable: false, suppressHeaderMenuButton: true, flex: 1 }}
       />
     )
@@ -311,7 +252,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
       section === 0
         ? [
             { field: 'name' as const, headerName: 'Name' },
-            { field: 'department' as const, headerName: 'Department', headerAlign: 'right' as const },
+            { field: 'department' as const, headerName: 'Department', headerAlign: 'right' as const, cellAlign: 'right' as const },
             { field: 'role' as const, headerName: 'Role', headerAlign: 'center' as const, cellAlign: 'center' as const },
             { field: 'years' as const, headerName: 'Years' },
           ]
@@ -428,7 +369,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
             ? { filter: false, resizable: false }
             : { flex: 1, filter: false, resizable: false }
         }
-        columnPanel={section === 1}
       />
     )
   }
@@ -633,7 +573,7 @@ function SelectionDemo({ section }: { section: number }) {
   const { grid } = useSiteTheme()
   const [names, setNames] = useState('No rows selected')
   const apiRef = useRef<ShunyaGridApi<Person> | null>(null)
-  const fromCode = section === 5
+  const fromCode = section === 4
   const tick: ColDef<Person> = {
     colId: 'tick',
     headerName: '',
@@ -664,22 +604,14 @@ function SelectionDemo({ section }: { section: number }) {
             enableClickSelection: true,
             isRowSelectable: ({ data }: { data: Person | undefined }) => data?.department === 'Engineering',
           }
-        : section === 4
-          ? { mode: 'multiRow' as const, enableSelectionWithoutKeys: true }
-          : { mode: 'multiRow' as const, enableClickSelection: true }
+        : { mode: 'multiRow' as const, enableClickSelection: true }
 
   return (
     <>
       <p className="status">{names}</p>
       {fromCode ? (
         <div className="status actions">
-          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll('currentPage')}>
-            This page
-          </button>
-          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll('filtered')}>
-            Filtered rows
-          </button>
-          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll('all')}>
+          <button type="button" className="button button-quiet" onClick={() => apiRef.current?.selectAll()}>
             Every row
           </button>
           <button type="button" className="button button-quiet" onClick={() => apiRef.current?.deselectAll()}>

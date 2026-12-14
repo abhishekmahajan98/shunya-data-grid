@@ -18,23 +18,22 @@ import {
   columnSizingFeature,
   columnVisibilityFeature,
   createExpandedRowModel,
-  createFacetedMinMaxValues,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createFilteredRowModel,
   createGroupedRowModel,
   createPaginatedRowModel,
   createSortedRowModel,
-  filterFn_includesString,
-  globalFilteringFeature,
   rowAggregationFeature,
   rowExpandingFeature,
   rowPaginationFeature,
-  rowPinningFeature,
   rowSelectionFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
   tableFeatures,
+  type ReactTable,
+  type RowData,
+  type TableState,
 } from '@tanstack/react-table'
 
 /** Most common value. Ties keep the first one. Empty cells are skipped. */
@@ -67,22 +66,18 @@ export const shunyaFeatures = tableFeatures({
   columnResizingFeature,
   columnSizingFeature,
   columnVisibilityFeature,
-  globalFilteringFeature,
   rowAggregationFeature,
   rowExpandingFeature,
   rowPaginationFeature,
-  rowPinningFeature,
   rowSelectionFeature,
   rowSortingFeature,
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
-  facetedMinMaxValues: createFacetedMinMaxValues(),
   filteredRowModel: createFilteredRowModel(),
   groupedRowModel: createGroupedRowModel(),
   sortedRowModel: createSortedRowModel(),
   expandedRowModel: createExpandedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
-  filterFns: { includesString: filterFn_includesString },
   sortFns: { alphanumeric: sortFn_alphanumeric },
   aggregationFns: {
     count: aggregationFn_count,
@@ -99,6 +94,5 @@ export const shunyaFeatures = tableFeatures({
 
 export type ShunyaFeatures = typeof shunyaFeatures
 
-/** @deprecated use shunyaFeatures — kept during incremental migration */
-export const coreFeatures = shunyaFeatures
-export type CoreFeatures = ShunyaFeatures
+/** The table the grid builds, with its state as of this render. */
+export type ShunyaTable<TData extends RowData> = ReactTable<ShunyaFeatures, TData, TableState<ShunyaFeatures>>
