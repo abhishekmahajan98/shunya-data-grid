@@ -37,20 +37,20 @@ const productGrids: Record<string, ColDef<Product>[]> = {
     { field: 'sku', headerName: 'SKU', filter: 'number' },
     { field: 'name', headerName: 'Name', filter: 'text' },
     { field: 'stock', headerName: 'Stock' },
-    { field: 'owner', headerName: 'Owner', valueFormatter: ownerName, filter: false },
+    { field: 'owner', headerName: 'Owner', format: ownerName, filter: false },
   ],
   'types:0': [
     { field: 'name', headerName: 'Name' },
     { field: 'price', headerName: 'Price' },
     { field: 'inStock', headerName: 'In stock' },
     { field: 'launched', headerName: 'Launched' },
-    { field: 'owner', headerName: 'Owner', valueFormatter: ownerName },
+    { field: 'owner', headerName: 'Owner', format: ownerName },
   ],
   'types:1': [
     { field: 'sku', headerName: 'SKU', cellDataType: 'text' },
     { field: 'name', headerName: 'Name', cellDataType: 'text' },
-    { colId: 'value', headerName: 'Stock value', valueGetter: stockValue, cellDataType: 'number' },
-    { field: 'launched', headerName: 'Launched', cellDataType: 'dateString' },
+    { colId: 'value', headerName: 'Stock value', value: stockValue, cellDataType: 'number' },
+    { field: 'launched', headerName: 'Launched', cellDataType: 'date' },
     { field: 'stock', headerName: 'Stock', cellDataType: false },
   ],
   'types:2': [
@@ -59,19 +59,19 @@ const productGrids: Record<string, ColDef<Product>[]> = {
       field: 'price',
       headerName: 'Price',
       cellDataType: 'number',
-      valueFormatter: ({ value }) => (typeof value === 'number' ? usd.format(value) : ''),
+      format: ({ value }) => (typeof value === 'number' ? usd.format(value) : ''),
     },
     {
       field: 'margin',
       headerName: 'Margin',
       cellDataType: 'number',
-      valueFormatter: ({ value }) => (typeof value === 'number' ? `${Math.round(value * 100)}%` : ''),
+      format: ({ value }) => (typeof value === 'number' ? `${Math.round(value * 100)}%` : ''),
     },
     {
       field: 'launched',
       headerName: 'Launched',
-      cellDataType: 'dateString',
-      valueFormatter: ({ value }) => (value ? day.format(new Date(`${value}T00:00`)) : ''),
+      cellDataType: 'date',
+      format: ({ value }) => (value ? day.format(new Date(`${value}T00:00`)) : ''),
     },
   ],
 }
@@ -143,19 +143,6 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
     return <ShunyaDataGrid key={id} rowData={people} theme={grid} columnDefs={columnDefs} defaultColDef={quiet} />
   }
 
-  if (id === 'quick-filter') {
-    return (
-      <ShunyaDataGrid
-        key={id}
-        rowData={people}
-        theme={grid}
-        columnDefs={columns}
-        defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
-        quickFilter
-      />
-    )
-  }
-
   if (id === 'pagination') {
     if (section === 2) {
       const rows: Mathematician[] = Array.from({ length: 40 }, (_, index) => ({
@@ -205,7 +192,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         columnDefs={columns}
         defaultColDef={quiet}
         pagination
-        paginationPageSize={2}
+        pageSize={2}
       />
     )
   }
@@ -222,7 +209,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         theme={grid}
         columnDefs={columns}
         defaultColDef={quiet}
-        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        rowSelection={{ mode: 'multi' }}
         cellSelection={section === 1 ? { range: false } : true}
       />
     )
@@ -238,7 +225,7 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         theme={grid}
         columnDefs={columns}
         defaultColDef={quiet}
-        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        rowSelection={{ mode: 'multi' }}
         cellSelection
         clipboard={{ columnSeparator: ',', rowSeparator: ';' }}
       />
@@ -252,14 +239,14 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
       section === 0
         ? [
             { field: 'name' as const, headerName: 'Name' },
-            { field: 'department' as const, headerName: 'Department', headerAlign: 'right' as const, cellAlign: 'right' as const },
-            { field: 'role' as const, headerName: 'Role', headerAlign: 'center' as const, cellAlign: 'center' as const },
+            { field: 'department' as const, headerName: 'Department', align: 'right' as const },
+            { field: 'role' as const, headerName: 'Role', align: 'center' as const },
             { field: 'years' as const, headerName: 'Years' },
           ]
         : [
             {
               headerName: 'Person',
-              headerAlign: 'center' as const,
+              align: 'center' as const,
               children: [
                 { field: 'name' as const, headerName: 'Name' },
                 { field: 'department' as const, headerName: 'Department' },
@@ -411,12 +398,10 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         key={`${id}:${section}`}
         theme={grid}
         columnDefs={columnDefs}
-        rowData={section === 4 ? [] : people}
-        grandTotalRow={section === 2 || section === 3 ? undefined : 'pinnedBottom'}
+        rowData={people}
+        grandTotalRow={section === 2 ? undefined : 'pinnedBottom'}
         totalValueGetter={section === 1 ? ({ level }) => (level < 0 ? 'Grand Total' : 'Total') : undefined}
-        groupTotalRow={section === 2 || section === 3 ? 'bottom' : undefined}
-        groupSuppressBlankHeader={section === 3}
-        alwaysShowGrandTotalRow={section === 4}
+        groupTotalRow={section === 2 ? 'bottom' : undefined}
         defaultColDef={{ filter: false, resizable: false, flex: 1 }}
       />
     )
@@ -535,7 +520,7 @@ function MenuDemo({ section }: { section: number }) {
         theme={grid}
         columnDefs={columns}
         defaultColDef={quiet}
-        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        rowSelection={{ mode: 'multi' }}
         contextMenuItems={
           custom
             ? [
@@ -563,7 +548,7 @@ function ThemesDemo() {
         columnDefs={columns}
         theme={themeJamuni}
         defaultColDef={{ flex: 1 }}
-        rowSelection={{ mode: 'multiRow', enableClickSelection: true }}
+        rowSelection={{ mode: 'multi' }}
       />
     </>
   )
@@ -597,14 +582,13 @@ function SelectionDemo({ section }: { section: number }) {
   }
   const rowSelection =
     section === 2
-      ? { mode: 'singleRow' as const, enableClickSelection: true }
+      ? { mode: 'single' as const }
       : section === 3
         ? {
-            mode: 'multiRow' as const,
-            enableClickSelection: true,
+            mode: 'multi' as const,
             isRowSelectable: ({ data }: { data: Person | undefined }) => data?.department === 'Engineering',
           }
-        : { mode: 'multiRow' as const, enableClickSelection: true }
+        : { mode: 'multi' as const }
 
   return (
     <>
@@ -625,7 +609,7 @@ function SelectionDemo({ section }: { section: number }) {
         columnDefs={section === 1 ? [tick, ...columns] : columns}
         defaultColDef={fromCode ? { flex: 1, resizable: false, suppressHeaderMenuButton: true } : quiet}
         pagination={fromCode}
-        paginationPageSize={fromCode ? 2 : undefined}
+        pageSize={fromCode ? 2 : undefined}
         rowSelection={rowSelection}
         onGridReady={fromCode ? ({ api }) => { apiRef.current = api } : undefined}
         onSelectionChanged={({ api }) => {
@@ -650,7 +634,7 @@ function RowEventsDemo({ ids }: { ids: boolean }) {
         columnDefs={columns}
         defaultColDef={quiet}
         getRowId={ids ? ({ data }) => data.name : undefined}
-        rowSelection={ids ? { mode: 'multiRow', enableClickSelection: true } : undefined}
+        rowSelection={ids ? { mode: 'multi' } : undefined}
         onRowClicked={ids ? undefined : ({ data }) => setNote(`Clicked ${data?.name ?? ''}`)}
         onRowDoubleClicked={ids ? undefined : ({ data }) => setNote(`Double-clicked ${data?.name ?? ''}`)}
       />

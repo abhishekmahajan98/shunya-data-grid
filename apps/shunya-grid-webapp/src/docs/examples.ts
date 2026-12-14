@@ -204,25 +204,6 @@ const columnDefs = [
     ],
   },
   {
-    id: 'quick-filter',
-    name: 'Quick filter',
-    title: 'Quick filter',
-    text: 'quickFilter puts a search box above the grid. Every word must appear in the visible cells. Type Engineering and the Research rows go away.',
-    code: `const columnDefs = [
-  { field: 'name', headerName: 'Name' },
-  { field: 'department', headerName: 'Department' },
-  { field: 'role', headerName: 'Role' },
-  { field: 'years', headerName: 'Years' },
-]
-
-<ShunyaDataGrid
-  rowData={people}
-  columnDefs={columnDefs}
-  defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
-  quickFilter
-/>`,
-  },
-  {
     id: 'pagination',
     name: 'Pagination',
     title: 'Pagination',
@@ -243,12 +224,12 @@ const columnDefs = [
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
   pagination
-  paginationPageSize={2}
+  pageSize={2}
 />`,
       },
       {
         title: 'Scroll the rows',
-        text: 'height is the grid. A number is pixels, and a string is a length such as 40vh. The header stays put. Only the rows in view are drawn, so this list of 400 stays light. Leave height off and the grid grows with the rows, up to 1,000.',
+        text: 'height is the grid. A number is pixels, and a string is a length such as 40vh. The header stays put. Only the rows in view are drawn, so this list of 400 stays light. Leave height off and the grid grows with the rows.',
         code: `const rows = Array.from({ length: 400 }, (_, index) => ({
   id: String(index),
   name: \`Row \${index + 1}\`,
@@ -441,7 +422,7 @@ const apiRef = useRef(null)
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, resizable: false, suppressHeaderMenuButton: true }}
   pagination
-  paginationPageSize={2}
+  pageSize={2}
   rowSelection={{ mode: 'multi' }}
   onGridReady={({ api }) => { apiRef.current = api }}
   onSelectionChanged={({ api }) => {
@@ -761,7 +742,7 @@ const columnDefs = [
     sections: [
       {
         title: 'Grand total',
-        text: 'pinnedBottom stays under the rows. bottom is the last row and scrolls with them. top and pinnedTop sit above the rows.',
+        text: 'pinnedBottom stays under the rows. pinnedTop sits above them. The total stays put while the rows scroll.',
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name', aggFunc: 'count' },
   { field: 'department', headerName: 'Department', rowGroup: true },
@@ -808,42 +789,6 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   groupTotalRow="bottom"
-  defaultColDef={{ flex: 1, filter: false, resizable: false }}
-/>`,
-      },
-      {
-        title: 'Keep the numbers on the group',
-        text: 'groupSuppressBlankHeader leaves the count and the sum on the group row when that group also has a total row. Open Engineering and both rows show 3 and 30.',
-        code: `const columnDefs = [
-  { field: 'name', headerName: 'Name', aggFunc: 'count' },
-  { field: 'department', headerName: 'Department', rowGroup: true },
-  { field: 'role', headerName: 'Role' },
-  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
-]
-
-<ShunyaDataGrid
-  rowData={people}
-  columnDefs={columnDefs}
-  groupTotalRow="bottom"
-  groupSuppressBlankHeader
-  defaultColDef={{ flex: 1, filter: false, resizable: false }}
-/>`,
-      },
-      {
-        title: 'A total with no rows',
-        text: 'The grid has no rows. alwaysShowGrandTotalRow keeps the grand total on screen. Without it, an empty grid has no total row.',
-        code: `const columnDefs = [
-  { field: 'name', headerName: 'Name', aggFunc: 'count' },
-  { field: 'department', headerName: 'Department', rowGroup: true },
-  { field: 'role', headerName: 'Role' },
-  { field: 'years', headerName: 'Years', aggFunc: 'sum' },
-]
-
-<ShunyaDataGrid
-  rowData={[]}
-  columnDefs={columnDefs}
-  grandTotalRow="pinnedBottom"
-  alwaysShowGrandTotalRow
   defaultColDef={{ flex: 1, filter: false, resizable: false }}
 />`,
       },
@@ -1221,7 +1166,6 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1 }}
-  quickFilter
   rowSelection={{ mode: 'multi' }}
 />
 
@@ -1245,7 +1189,7 @@ export type ExampleId = (typeof examples)[number]['id']
 
 export const docGroups: { label: string; ids: ExampleId[] }[] = [
   { label: 'Start', ids: ['start'] },
-  { label: 'Rows', ids: ['sorting', 'filter', 'quick-filter', 'pagination', 'grouping', 'totals', 'row-events'] },
+  { label: 'Rows', ids: ['sorting', 'filter', 'pagination', 'grouping', 'totals', 'row-events'] },
   { label: 'Selection', ids: ['selection', 'cells', 'copying', 'menu'] },
   { label: 'Editing', ids: ['editing'] },
   { label: 'Columns', ids: ['types', 'width', 'alignment', 'pin-hide', 'column-groups'] },

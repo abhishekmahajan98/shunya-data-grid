@@ -1,9 +1,9 @@
+import { archive as archive0_1_x } from './0.1.x'
 import type { DocArchive } from '../versions'
 
 /**
  * Saved docs for versions this site no longer runs.
- * Empty until the first release that changes how people use the grid.
  * Run `pnpm archive-docs <next-version>` from the repo root.
  * The release steps live in `.skills/release-docs/SKILL.md`.
  */
-export const archives: DocArchive[] = []
+export const archives: DocArchive[] = [archive0_1_x]
