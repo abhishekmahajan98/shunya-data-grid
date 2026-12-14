@@ -1,5 +1,11 @@
 # @shunyadev/data-grid
 
+## 0.2.1
+
+### Patch Changes
+
+- 488ddbb: Point the package README at the docs site.
+
 ## 0.2.0
 
 ### Minor Changes
