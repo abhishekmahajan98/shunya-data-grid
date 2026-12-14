@@ -1147,6 +1147,23 @@ body:has(.docs) .top {
   color: var(--muted);
 }
 
+.demo-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0 0;
+}
+
+.demo-actions button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
 .demo-card {
   height: 460px;
   margin: 20px 0 40px;

@@ -1,9 +1,9 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
 import type { Row, RowData } from '@tanstack/react-table'
 import type { ShunyaFeatures, ShunyaTable } from '../core/features'
 import { toRowNode } from '../core/rowNode'
 import type { RowSelectionOptions, SelectionMap, SelectionSource, ShunyaGridApi } from '../core/api'
-import { changedSelectionIds, selectionFromRowClick } from './rowSelection'
+import { changedSelectionIds, sameSelection, selectionFromRowClick, selectionMap } from './rowSelection'
 import { groupLeaves, rowDataOf } from '../grid/gridHelpers'
 import type { SelectionHandlers } from './SelectionColumn'
 import type { ShunyaDataGridProps } from '../grid/ShunyaDataGrid'
@@ -17,11 +17,12 @@ export function useRowSelection<TData extends RowData>({
   api,
   rowSelection,
   rowSelectionRef,
+  selectedRowIds,
   sourceRef,
   selectionHandlers,
   onRowSelected,
   onSelectionChanged,
-}: Pick<ShunyaDataGridProps<TData>, 'rowSelection' | 'onRowSelected' | 'onSelectionChanged'> & {
+}: Pick<ShunyaDataGridProps<TData>, 'rowSelection' | 'selectedRowIds' | 'onRowSelected' | 'onSelectionChanged'> & {
   dataGrid: ShunyaTable<TData>
   tableRef: Ref<ShunyaTable<TData>>
   api: ShunyaGridApi<TData>
@@ -32,7 +33,16 @@ export function useRowSelection<TData extends RowData>({
   selectionHandlers: Ref<SelectionHandlers<TData>>
 }) {
   const anchorRef = useRef<string | null>(null)
-  const prevSelection = useRef<SelectionMap>({})
+  const prevSelection = useRef<SelectionMap>(selectedRowIds != null ? selectionMap(selectedRowIds) : {})
+  const selectionOn = rowSelection != null
+  useLayoutEffect(() => {
+    if (selectedRowIds == null || !selectionOn) return
+    const next = selectionMap(selectedRowIds)
+    const current = tableRef.current
+    if (sameSelection(current.state.rowSelection, next)) return
+    sourceRef.current = 'api'
+    current.setRowSelection(next)
+  }, [selectedRowIds, selectionOn])
   selectionHandlers.current = {
     header: () => {
       const options = rowSelectionRef.current

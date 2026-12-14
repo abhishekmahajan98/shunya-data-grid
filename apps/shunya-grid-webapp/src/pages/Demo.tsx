@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ShunyaDataGrid, type ColDef } from '../../../../packages/data-grid/src'
+import { useSiteTheme } from '../theme/themes'
 
 type Person = {
   id: string
@@ -54,20 +55,33 @@ const grouped: ColDef<Person>[] = [
 /** A live grid on the current source, for checking the features that stayed. */
 export function Demo() {
   const [rows, setRows] = useState(staff)
+  const [selected, setSelected] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
   const [note, setNote] = useState('Edit a cell, then turn the page.')
+  const { grid } = useSiteTheme()
 
   return (
     <main className="demo">
       <h1>Demo</h1>
       <p className="demo-note">{note}</p>
+      <p className="demo-actions">
+        <button type="button" onClick={() => setLoading((on) => !on)}>
+          {loading ? 'Hide loading' : 'Show loading'}
+        </button>
+        <span>{selected.length} selected</span>
+      </p>
       <div className="demo-card">
         <ShunyaDataGrid
           rowData={rows}
           columnDefs={columns}
           getRowId={({ data }) => data.id}
+          theme={grid}
           pagination
           pageSize={5}
+          loading={loading}
           rowSelection={{ mode: 'multi', checkboxes: true }}
+          selectedRowIds={selected}
+          onSelectionChanged={({ api }) => setSelected(api.getSelectedNodes().map((node) => node.id))}
           cellSelection
           rowStyle={({ data }) => (data?.team === 'Research' ? { background: '#f3e8ff' } : undefined)}
           onCellValueChanged={({ data, colId, newValue }) => {
@@ -83,6 +97,7 @@ export function Demo() {
           rowData={rows}
           columnDefs={grouped}
           getRowId={({ data }) => data.id}
+          theme={grid}
           groupDefaultExpanded={1}
         />
       </div>

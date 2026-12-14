@@ -186,6 +186,34 @@ describe('row selection', () => {
     expect(cell('3', 'name').classList.contains('st-row-selected')).toBe(true)
     expect(onSelectionChanged).toHaveBeenCalled()
   })
+
+  it('follows selectedRowIds, and a click asks the parent for the next ids', () => {
+    const onSelectionChanged = vi.fn()
+    const { api, rerender } = renderGrid({
+      rowSelection: { mode: 'multi' },
+      selectedRowIds: ['2'],
+      onSelectionChanged,
+    })
+    expect(api().getSelectedRows().map((row) => row.name)).toEqual(['Ada'])
+    expect(onSelectionChanged).not.toHaveBeenCalled()
+    fireEvent.click(cell('1', 'name'))
+    expect(onSelectionChanged).toHaveBeenCalledTimes(1)
+    rerender(<Grid rowSelection={{ mode: 'multi' }} selectedRowIds={['1']} onSelectionChanged={onSelectionChanged} />)
+    expect(api().getSelectedRows().map((row) => row.name)).toEqual(['Grace'])
+    rerender(<Grid rowSelection={{ mode: 'multi' }} selectedRowIds={[]} onSelectionChanged={onSelectionChanged} />)
+    expect(api().getSelectedRows()).toEqual([])
+  })
+})
+
+describe('loading', () => {
+  it('covers the grid with the Shunya mark, or with the overlay you pass', () => {
+    const { rerender } = renderGrid({ loading: true })
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy()
+    expect(document.querySelector('.st-root')?.getAttribute('aria-busy')).toBe('true')
+    rerender(<Grid loading loadingOverlay={<span>Fetching</span>} />)
+    expect(screen.getByText('Fetching')).toBeTruthy()
+    expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull()
+  })
 })
 
 describe('row grouping', () => {

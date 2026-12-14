@@ -1,5 +1,19 @@
 import type { SelectionMap } from '../core/api'
 
+/** The selection map for a list of row ids. */
+export function selectionMap(ids: readonly string[]): SelectionMap {
+  const next: SelectionMap = {}
+  for (const id of ids) next[id] = true
+  return next
+}
+
+/** True when both maps select the same ids. */
+export function sameSelection(a: Record<string, boolean | undefined>, b: Record<string, boolean | undefined>) {
+  const on = Object.keys(a).filter((id) => a[id])
+  const other = Object.keys(b).filter((id) => b[id])
+  return on.length === other.length && on.every((id) => b[id] === true)
+}
+
 export function changedSelectionIds(prev: SelectionMap, next: SelectionMap) {
   const ids: string[] = []
   const seen = new Set<string>()

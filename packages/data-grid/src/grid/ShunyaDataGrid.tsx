@@ -88,6 +88,7 @@ import {
   type EditSession,
   type GridActions,
 } from './gridHelpers'
+import { selectionMap } from '../selection/rowSelection'
 
 // shortcut: ?inline lets this repo's site compile the source. build.mjs embeds the same string for publish.
 if (typeof document !== 'undefined') {
@@ -155,6 +156,15 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   totalValueGetter?: (params: { level: number; value: unknown }) => string
   getRowId?: (params: { data: TData }) => string
   rowSelection?: RowSelectionOptions<TData>
+  /**
+   * The selected row ids. Pass this, and update it from `onSelectionChanged`, to own the selection.
+   * Leave it off and the grid keeps the selection.
+   */
+  selectedRowIds?: readonly string[]
+  /** Covers the grid until the next rows arrive. */
+  loading?: boolean
+  /** Drawn in place of the Shunya mark while `loading` is set. */
+  loadingOverlay?: ReactNode
   /** `themePrakash` unless set. Build your own with `createTheme` or `theme.withParams`. */
   theme?: Theme
   /** Page controls. Off until set. */
@@ -234,6 +244,18 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   onGridReady?: (event: GridReadyEvent<TData>) => void
 }
 
+/** A zero. The ring turns while the grid is loading. */
+function ShunyaLoader() {
+  return (
+    <span className="st-loader" role="status" aria-label="Loading">
+      <svg className="st-loader-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle className="st-loader-track" cx="16" cy="16" r="11" />
+        <circle className="st-loader-zero" cx="16" cy="16" r="11" />
+      </svg>
+    </span>
+  )
+}
+
 /**
  * The data grid an app renders. Row selection is off until `rowSelection` is set.
  * The grid highlights selected rows. `rowSelection.checkboxes` adds a checkbox column.
@@ -248,6 +270,9 @@ export function ShunyaDataGrid<TData extends RowData>({
   totalValueGetter,
   getRowId,
   rowSelection,
+  selectedRowIds,
+  loading = false,
+  loadingOverlay,
   theme = themePrakash,
   pagination = false,
   pageSize = 10,
@@ -417,6 +442,7 @@ export function ShunyaDataGrid<TData extends RowData>({
         ),
         grouping: prepared.grouping,
         sorting: prepared.sorting,
+        ...(selectedRowIds != null ? { rowSelection: selectionMap(selectedRowIds) } : {}),
       },
     },
     (state) => state,
@@ -509,6 +535,7 @@ export function ShunyaDataGrid<TData extends RowData>({
     api,
     rowSelection,
     rowSelectionRef,
+    selectedRowIds,
     sourceRef,
     selectionHandlers,
     onRowSelected,
@@ -836,11 +863,13 @@ export function ShunyaDataGrid<TData extends RowData>({
       }}
       className={`st-root${height != null ? ' st-fixed' : ''}${virtual ? ' st-virtual' : ''}`}
       style={{ ...themeStyle(theme), ...(height != null ? { height } : null) }}
+      aria-busy={loading || undefined}
     >
       <div
         ref={rootRef}
         role="grid"
         className="st-grid"
+        inert={loading || undefined}
         tabIndex={0}
         onKeyDown={onRootKeyDown}
         aria-multiselectable={rowSelection?.mode === 'multi' || rangeCells || undefined}
@@ -910,8 +939,9 @@ export function ShunyaDataGrid<TData extends RowData>({
       </div>
 
       {showPagePanel || selectCells ? (
-        <GridFooter dataGrid={dataGrid} showPagePanel={showPagePanel} selectCells={selectCells} />
+        <GridFooter dataGrid={dataGrid} showPagePanel={showPagePanel} selectCells={selectCells} inert={loading} />
       ) : null}
+      {loading ? <div className="st-loading">{loadingOverlay ?? <ShunyaLoader />}</div> : null}
       {menu ? (
         <CellContextMenu
           key={`${menu.x}:${menu.y}:${menu.cell.rowIndex}:${menu.cell.colId}`}

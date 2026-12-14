@@ -18,6 +18,7 @@ export type ColorParam =
   | 'copiedBackgroundColor'
   | 'cellFlashBackgroundColor'
   | 'editableCellBackgroundColor'
+  | 'loadingBackgroundColor'
 
 /**
  * A CSS color, or a mix of other theme colors:
@@ -53,6 +54,8 @@ export type ThemeParams = { [K in ColorParam]: ColorValue } & {
   columnBorder: BorderValue
   /** The line between the grand total row and the data. */
   grandTotalRowBorder: BorderValue
+  /** How far `loading` blurs the rows. A number is pixels. */
+  loadingBlur: LengthValue
   /** Native controls (checkboxes, selects, scrollbars) follow this. Inferred from a hex `backgroundColor` when unset. */
   browserColorScheme: 'light' | 'dark'
 }
@@ -123,9 +126,9 @@ export function createTheme(params: Partial<ThemeParams> = {}): Theme {
 const paramNames = new Set<string>([
   'backgroundColor', 'foregroundColor', 'accentColor', 'borderColor', 'headerBackgroundColor',
   'headerTextColor', 'footerBackgroundColor', 'footerTextColor', 'cellTextColor', 'mutedTextColor', 'oddRowBackgroundColor', 'rowHoverColor',
-  'selectedRowBackgroundColor', 'selectedCellBackgroundColor', 'copiedBackgroundColor', 'cellFlashBackgroundColor', 'editableCellBackgroundColor', 'fontFamily', 'fontSize',
+  'selectedRowBackgroundColor', 'selectedCellBackgroundColor', 'copiedBackgroundColor', 'cellFlashBackgroundColor', 'editableCellBackgroundColor', 'loadingBackgroundColor', 'fontFamily', 'fontSize',
   'headerFontSize', 'headerFontWeight', 'fontWeight', 'groupRowFontWeight', 'totalRowFontWeight', 'spacing', 'headerSpacing', 'cellSpacing', 'borderRadius', 'wrapperBorder', 'rowBorder',
-  'columnBorder', 'grandTotalRowBorder', 'browserColorScheme',
+  'columnBorder', 'grandTotalRowBorder', 'loadingBlur', 'browserColorScheme',
 ] satisfies (keyof ThemeParams)[])
 
 /** The shape of a `.theme.json` file from the theme builder. */

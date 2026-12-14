@@ -72,6 +72,8 @@ A header click steps through ascending, descending, and no sort. Shift-click add
 
 `pagination` shows Previous, Next, and the page count. `pageSize` is how many rows each page holds, and it defaults to 10.
 
+`loading` covers the grid and blocks it. The rows stay, blurred. `loadingBackgroundColor` is a translucent mix of the background until you set it, and `loadingBlur` is the blur, 8px until you set it. Pass `loadingOverlay` to draw your own loader. Otherwise the grid shows a zero, a ring in the accent color.
+
 ## Row grouping
 
 `rowGroup: true` on a column groups by it. Group and Ungroup are in the column menu. `enableRowGroup: false` leaves that item off. `rowGroupIndex` sets the order, outer group first. `groupDisplayType` picks the layout: `'singleColumn'` puts every level in one group column, `'multipleColumns'` gives each level its own, and `'groupRows'` draws each group as a full-width row. `autoGroupColumnDef` sets the group column's `headerName`, `width`, `pinned`, and `suppressCount`. `groupDefaultExpanded: 1` opens the first level, and `-1` opens all. `isGroupOpenByDefault` decides per group. `api.expandAll`, `collapseAll`, and `setRowNodeExpanded` open groups from code, and `onRowGroupOpened` fires for each change. `rowSelection.groupSelects: 'descendants'` gives group rows a checkbox that selects their rows, and `'filteredDescendants'` selects only the rows that pass the filters.
@@ -88,7 +90,7 @@ aggFunc: ({ rowNode }) => {
 
 ## Checkbox column
 
-`rowSelection={{ mode: 'multi' }}` selects rows. A click selects that row. Ctrl-click or Command-click toggles it. Shift-click selects the rows from the last click to this one. `mode: 'single'` keeps one row. `checkboxes: true` adds a first column of checkboxes, and Shift-click on a checkbox selects the rows between. The header checkbox selects every row. `headerCheckbox: false` removes it. A row `isRowSelectable` turns down has a disabled checkbox. `selectAll` selects every row, and in `'single'` mode it selects the first. `deselectAll` clears the selection. Selection events from a checkbox have `source: 'checkboxSelected'`. Copying leaves the checkbox column out.
+`rowSelection={{ mode: 'multi' }}` selects rows. A click selects that row. Ctrl-click or Command-click toggles it. Shift-click selects the rows from the last click to this one. `mode: 'single'` keeps one row. `checkboxes: true` adds a first column of checkboxes, and Shift-click on a checkbox selects the rows between. The header checkbox selects every row. `headerCheckbox: false` removes it. A row `isRowSelectable` turns down has a disabled checkbox. `selectAll` selects every row, and in `'single'` mode it selects the first. `deselectAll` clears the selection. Selection events from a checkbox have `source: 'checkboxSelected'`. Copying leaves the checkbox column out. `selectedRowIds` makes the selection yours: keep that list in state and set it from `onSelectionChanged` with `api.getSelectedNodes()`. Leave it off and the grid keeps the selection.
 
 ## Copying
 

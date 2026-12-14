@@ -6,14 +6,16 @@ export function GridFooter<TData extends RowData>({
   dataGrid,
   showPagePanel,
   selectCells,
+  inert,
 }: {
   dataGrid: ShunyaTable<TData>
   showPagePanel: boolean
   selectCells: boolean
+  inert?: boolean
 }) {
   const { pageIndex } = dataGrid.state.pagination
   return (
-    <div className="st-footer">
+    <div className="st-footer" inert={inert || undefined}>
       {showPagePanel ? (
         <>
           <button

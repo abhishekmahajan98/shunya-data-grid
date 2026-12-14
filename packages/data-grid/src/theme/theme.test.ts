@@ -32,6 +32,9 @@ describe('themes', () => {
   })
 
   it('loadTheme drops unknown keys', () => {
-    expect(loadTheme({ params: { accentColor: 'red', nope: 1 } }).params).toEqual({ accentColor: 'red' })
+    expect(loadTheme({ params: { accentColor: 'red', loadingBlur: 4, nope: 1 } }).params).toEqual({
+      accentColor: 'red',
+      loadingBlur: 4,
+    })
   })
 })

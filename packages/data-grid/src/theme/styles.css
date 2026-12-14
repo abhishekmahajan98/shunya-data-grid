@@ -24,6 +24,8 @@
   --_st-cell-flash-background-color: var(--st-cell-flash-background-color, var(--st-theme-cell-flash-background-color, color-mix(in srgb, var(--_st-accent-color) 30%, transparent)));
   --_st-copied-background-color: var(--st-copied-background-color, var(--st-theme-copied-background-color, color-mix(in srgb, var(--_st-accent-color) 40%, transparent)));
   --_st-editable-cell-background-color: var(--st-editable-cell-background-color, var(--st-theme-editable-cell-background-color, color-mix(in srgb, #c4a574 28%, var(--_st-background-color))));
+  --_st-loading-background-color: var(--st-loading-background-color, var(--st-theme-loading-background-color, color-mix(in srgb, var(--_st-background-color) 24%, transparent)));
+  --_st-loading-blur: var(--st-loading-blur, var(--st-theme-loading-blur, 8px));
   --_st-font-family: var(--st-font-family, var(--st-theme-font-family, system-ui, -apple-system, "Segoe UI", sans-serif));
   --_st-font-size: var(--st-font-size, var(--st-theme-font-size, 14px));
   --_st-font-weight: var(--st-font-weight, var(--st-theme-font-weight, 400));
@@ -55,6 +57,7 @@
   border: var(--_st-wrapper-border);
   border-radius: var(--_st-border-radius);
   user-select: none;
+  position: relative;
 }
 
 .st-root :where(input, textarea, [contenteditable='true']),
@@ -467,6 +470,53 @@ tr.st-copied > .st-td {
 
 .st-editor .st-edit {
   height: 100%;
+}
+
+.st-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--_st-loading-background-color);
+  backdrop-filter: blur(var(--_st-loading-blur));
+  -webkit-backdrop-filter: blur(var(--_st-loading-blur));
+}
+
+.st-loader-mark {
+  width: 36px;
+  height: 36px;
+}
+
+.st-loader-track,
+.st-loader-zero {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.st-loader-track {
+  stroke: color-mix(in srgb, var(--_st-foreground-color) 16%, transparent);
+}
+
+.st-loader-zero {
+  stroke: var(--_st-accent-color);
+  stroke-linecap: round;
+  stroke-dasharray: 18 52;
+  transform-origin: 16px 16px;
+  animation: st-zero 0.7s linear infinite;
+}
+
+@keyframes st-zero {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-loader-zero {
+    animation: none;
+  }
 }
 
 .st-group-row-cell {
