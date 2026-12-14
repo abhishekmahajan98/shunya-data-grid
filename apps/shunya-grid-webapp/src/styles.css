@@ -329,6 +329,17 @@ input:focus-visible {
   border-color: var(--band-muted);
 }
 
+/* Quiet buttons are for the dark home band. On the docs page they sit on the page. */
+.docs .button-quiet {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.docs .button-quiet:hover {
+  border-color: var(--muted);
+}
+
 .button-npm {
   padding: 0 14px;
   font-family: var(--mono);
@@ -866,11 +877,42 @@ body:has(.docs) .top {
   line-height: 1.05;
 }
 
-.lede {
-  margin: 0 0 28px;
-  max-width: 60ch;
+.prose {
+  margin: 0 0 16px;
+  max-width: 64ch;
   color: var(--muted);
+}
+
+.prose.lede {
+  margin-bottom: 28px;
+  max-width: 60ch;
   font-size: 1.125rem;
+}
+
+.prose p,
+.prose ul {
+  margin: 0;
+}
+
+.prose p + p,
+.prose p + ul,
+.prose ul + p,
+.prose ul + ul {
+  margin-top: 10px;
+}
+
+.prose ul {
+  padding-left: 1.2em;
+}
+
+.prose li + li {
+  margin-top: 4px;
+}
+
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  color: var(--ink);
 }
 
 .frame .code {
@@ -931,10 +973,8 @@ body:has(.docs) .top {
   font-weight: 700;
 }
 
-.docs-note p {
+.docs-note .prose {
   margin: 0;
-  max-width: 64ch;
-  color: var(--muted);
 }
 
 .status {
@@ -1121,54 +1161,3 @@ body:has(.docs) .top {
   }
 }
 
-.demo {
-  max-width: var(--page);
-  margin: 0 auto;
-  padding: 28px var(--gutter) 64px;
-}
-
-.demo h1,
-.demo h2 {
-  margin: 0;
-  font-weight: 560;
-  letter-spacing: -0.03em;
-}
-
-.demo h1 {
-  font-size: 32px;
-}
-
-.demo h2 {
-  font-size: 22px;
-}
-
-.demo-note {
-  margin: 8px 0 0;
-  color: var(--muted);
-}
-
-.demo-actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin: 12px 0 0;
-}
-
-.demo-actions button {
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-
-.demo-card {
-  height: 460px;
-  margin: 20px 0 40px;
-}
-
-.demo-groups {
-  height: 360px;
-}

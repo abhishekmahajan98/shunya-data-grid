@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CodeBlock } from '../components/CodeBlock'
 import { Demo } from '../docs/demos'
 import type { ExampleId } from '../docs/examples'
+import { Inline, Prose } from '../docs/prose'
 import { archives, currentDocs, latestVersion, pageHref, type DocPage } from '../docs/versions'
 
 export function Docs({
@@ -36,12 +37,12 @@ export function Docs({
         {docs.version ? (
           <p className="docs-archived">These pages describe {docs.version}. The running grids are on the latest version.</p>
         ) : null}
-        {example.text ? <p className="lede">{example.text}</p> : null}
+        {example.text ? <Prose className="lede" text={example.text} /> : null}
         {example.install ? (
           <>
             <section className="docs-section">
               <h2>Install</h2>
-              <p>{example.install.text}</p>
+              <Prose text={example.install.text} />
               <CodeBlock code={example.install.code} language="bash" />
             </section>
             <section className="docs-section">
@@ -71,7 +72,7 @@ export function Docs({
           example.sections.map((section, index) => (
             <section key={section.title} className="docs-section">
               <h2>{section.title}</h2>
-              <p>{section.text}</p>
+              <Prose text={section.text} />
               {live ? (
                 <div className="frame grid-theme">
                   <Demo id={example.id as ExampleId} section={index} />
@@ -85,7 +86,9 @@ export function Docs({
             <h2>Render a grid</h2>
             <ul className="docs-points">
               {example.points.map((point) => (
-                <li key={point}>{point}</li>
+                <li key={point}>
+                  <Inline text={point} />
+                </li>
               ))}
             </ul>
             {live ? (
@@ -108,7 +111,7 @@ export function Docs({
         {example.note ? (
           <aside className="docs-note">
             <h2>{example.note.title}</h2>
-            <p>{example.note.text}</p>
+            <Prose text={example.note.text} />
           </aside>
         ) : null}
       </main>
