@@ -13,7 +13,7 @@ pnpm add @shunyadev/data-grid
 npm install @shunyadev/data-grid
 ```
 
-Usage and the column options are in [`packages/data-grid/README.md`](packages/data-grid/README.md).
+Basic usage is in [`packages/data-grid/README.md`](packages/data-grid/README.md). The docs site is [shunya-data-grid.abhishek-mahajan314.workers.dev](https://shunya-data-grid.abhishek-mahajan314.workers.dev/).
 
 ## Work on it
 
