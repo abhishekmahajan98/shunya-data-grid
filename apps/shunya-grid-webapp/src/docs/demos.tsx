@@ -207,13 +207,14 @@ export function Demo({ id, section = 0 }: { id: ExampleId; section?: number }) {
         defaultColDef={quiet}
         pagination
         pageSize={2}
+        pageSizeOptions={[2, 5]}
       />
     )
   }
 
   if (id === 'selection') return <SelectionDemo key={`${id}:${section}`} section={section} />
 
-  if (id === 'row-events') return <RowEventsDemo key={`${id}:${section}`} ids={section === 1} />
+  if (id === 'row-events') return <RowEventsDemo key={`${id}:${section}`} section={section} />
 
   if (id === 'cells') {
     return (
@@ -630,9 +631,11 @@ function SelectionDemo({ section }: { section: number }) {
   )
 }
 
-function RowEventsDemo({ ids }: { ids: boolean }) {
+function RowEventsDemo({ section }: { section: number }) {
   const { grid } = useSiteTheme()
   const [note, setNote] = useState('Click a row')
+  const ids = section === 2
+  const values = section === 1
 
   return (
     <>
@@ -640,12 +643,31 @@ function RowEventsDemo({ ids }: { ids: boolean }) {
       <ShunyaDataGrid
         rowData={people}
         theme={grid}
-        columnDefs={columns}
+        columnDefs={
+          values
+            ? [
+                { field: 'name', headerName: 'Name' },
+                { field: 'department', headerName: 'Department' },
+                { colId: 'label', headerName: 'Label', value: ({ data }) => (data ? `${data.name}, ${data.role}` : '') },
+              ]
+            : columns
+        }
         defaultColDef={quiet}
         getRowId={ids ? ({ data }) => data.name : undefined}
         rowSelection={ids ? { mode: 'multi' } : undefined}
-        onRowClicked={ids ? undefined : ({ data }) => setNote(`Clicked ${data?.name ?? ''}`)}
-        onRowDoubleClicked={ids ? undefined : ({ data }) => setNote(`Double-clicked ${data?.name ?? ''}`)}
+        onRowClicked={
+          ids
+            ? undefined
+            : ({ node }) =>
+                setNote(
+                  values
+                    ? `${node.getValue('name')} · ${node.getValue('label')}`
+                    : `Clicked ${node.id}: ${node.getValue('name')}`,
+                )
+        }
+        onRowDoubleClicked={
+          ids || values ? undefined : ({ node }) => setNote(`Double-clicked ${node.id}: ${node.getValue('name')}`)
+        }
       />
     </>
   )
@@ -791,7 +813,7 @@ function FilterCodeDemo({ section }: { section: number }) {
 function PageDemo() {
   const { grid } = useSiteTheme()
   const apiRef = useRef<ShunyaGridApi<Person> | null>(null)
-  const [note, setNote] = useState('Page 1 of 3')
+  const [note, setNote] = useState('Page 1 of 3, 2 rows')
   return (
     <>
       <div className="status actions">
@@ -807,8 +829,9 @@ function PageDemo() {
         defaultColDef={quiet}
         pagination
         pageSize={2}
+        pageSizeOptions={[2, 5]}
         onGridReady={({ api }) => { apiRef.current = api }}
-        onPageChange={({ page, pageCount }) => setNote(`Page ${page + 1} of ${pageCount}`)}
+        onPageChange={({ page, pageCount, pageSize }) => setNote(`Page ${page + 1} of ${pageCount}, ${pageSize} rows`)}
       />
     </>
   )
