@@ -77,6 +77,47 @@
   color: var(--_st-muted-text-color);
 }
 
+.st-page,
+.st-page-size,
+.st-page-nav {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--_st-spacing) * 0.75);
+}
+
+.st-page {
+  width: 100%;
+}
+
+.st-page-nav {
+  margin-left: auto;
+}
+
+.st-page-select,
+.st-page-input {
+  box-sizing: border-box;
+  height: max(22px, calc(var(--_st-spacing) * 3.5));
+  padding: 0 calc(var(--_st-spacing) * 0.75);
+  font: inherit;
+  color: var(--_st-cell-text-color);
+  background: var(--_st-background-color);
+  border: 1px solid var(--_st-border-color);
+  border-radius: calc(var(--_st-border-radius) * 0.75);
+}
+
+.st-page-select:focus,
+.st-page-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--_st-accent-color) 45%, transparent);
+  outline-offset: 0;
+  border-color: var(--_st-accent-color);
+}
+
+.st-page-input {
+  width: 3.2em;
+  min-width: 0;
+  text-align: center;
+}
+
 .st-filter {
   font: inherit;
   color: var(--_st-cell-text-color);
@@ -549,6 +590,16 @@ tr.st-copied > .st-td {
 .st-menu-open .st-menu-button {
   background: color-mix(in srgb, var(--_st-foreground-color) 8%, transparent);
   color: var(--_st-header-text-color);
+}
+
+.st-menu-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.st-menu-button:disabled:hover {
+  background: transparent;
+  color: var(--_st-muted-text-color);
 }
 
 .st-kebab {

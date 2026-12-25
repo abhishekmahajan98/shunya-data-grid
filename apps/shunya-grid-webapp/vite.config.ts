@@ -30,4 +30,8 @@ function llmsTxt(): Plugin {
 export default defineConfig({
   plugins: [react(), llmsTxt()],
   server: { port: 5173 },
+  build: {
+    // preview.html is a dev page for the local grid. The published site stays on index.html.
+    rollupOptions: { input: 'index.html' },
+  },
 })

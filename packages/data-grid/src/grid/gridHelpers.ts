@@ -38,14 +38,6 @@ export function sortIndicator(sorted: false | 'asc' | 'desc') {
   return ''
 }
 
-export function defaultGetRowId<TData>(row: TData, index: number) {
-  if (typeof row === 'object' && row !== null && 'id' in row) {
-    const id = (row as { id?: unknown }).id
-    if (id != null && id !== '') return String(id)
-  }
-  return String(index)
-}
-
 export function pinClass(pinned: false | 'start' | 'end') {
   if (pinned === 'start') return 'st-pin-start'
   if (pinned === 'end') return 'st-pin-end'

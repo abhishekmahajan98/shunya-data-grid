@@ -13,7 +13,7 @@ const columns: ColDef<Person>[] = [{ field: 'name' }, { field: 'team' }, { field
 const byId = ({ data }: { data: Person }) => data.id
 
 function Grid(props: Partial<ShunyaDataGridProps<Person>>) {
-  return <ShunyaDataGrid rowData={people()} columnDefs={columns} {...props} />
+  return <ShunyaDataGrid rowData={people()} columnDefs={columns} getRowId={byId} {...props} />
 }
 
 function renderGrid(props: Partial<ShunyaDataGridProps<Person>> = {}) {
@@ -154,8 +154,9 @@ describe('pagination', () => {
     const onPageChange = vi.fn()
     const { api, rerender } = renderGrid({ pagination: true, pageSize: 2, onPageChange })
     expect(texts('name')).toEqual(['Grace', 'Ada'])
-    expect(screen.getByText('Page 1 of 2')).toBeTruthy()
-    fireEvent.click(screen.getByText('Next'))
+    expect(screen.getByLabelText('Page')).toHaveProperty('value', '1')
+    expect(screen.getByText('of 2')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(texts('name')).toEqual(['Katherine'])
     expect(api().page()).toEqual({ page: 1, pageCount: 2, pageSize: 2, rowCount: 3 })
     act(() => api().setPage(0))
@@ -166,6 +167,19 @@ describe('pagination', () => {
     rerender(<Grid pagination pageSize={1} onPageChange={onPageChange} />)
     expect(texts('name')).toEqual(['Grace'])
     expect(api().page().pageSize).toBe(1)
+  })
+
+  it('changes the page size and the page from the footer', () => {
+    renderGrid({ pagination: true, pageSize: 2, pageSizeOptions: [1, 2] })
+    const size = screen.getByLabelText('Rows per page') as HTMLSelectElement
+    expect([...size.options].map((option) => option.value)).toEqual(['1', '2'])
+    fireEvent.change(size, { target: { value: '1' } })
+    expect(texts('name')).toEqual(['Grace'])
+    const page = screen.getByLabelText('Page')
+    fireEvent.change(page, { target: { value: '3' } })
+    fireEvent.keyDown(page, { key: 'Enter' })
+    expect(texts('name')).toEqual(['Katherine'])
+    expect(screen.getByLabelText('Page')).toHaveProperty('value', '3')
   })
 })
 
@@ -455,10 +469,15 @@ describe('drawing', () => {
     const animate = vi.fn()
     HTMLElement.prototype.animate = animate
     try {
-      renderGrid({ columnDefs: [{ field: 'name' }, { field: 'age', editable: true, enableCellChangeFlash: true }] })
-      edit(cell('2', 'age'), '40')
+      render(
+        <ShunyaDataGrid
+          rowData={people()}
+          columnDefs={[{ field: 'name' }, { field: 'age', editable: true, enableCellChangeFlash: true }]}
+        />,
+      )
+      edit(cell('1', 'age'), '40')
       expect(animate).toHaveBeenCalledTimes(1)
-      expect(animate.mock.contexts[0]).toBe(cell('2', 'age'))
+      expect(animate.mock.contexts[0]).toBe(cell('1', 'age'))
     } finally {
       delete (HTMLElement.prototype as { animate?: unknown }).animate
     }
@@ -565,5 +584,69 @@ describe('columns', () => {
     expect(texts('age')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: /Details/ }))
     expect(texts('age')).toHaveLength(3)
+  })
+})
+
+describe('row events', () => {
+  it('a click reports the row node, and getValue reads the column', () => {
+    const onRowClicked = vi.fn()
+    render(
+      <ShunyaDataGrid
+        rowData={people()}
+        columnDefs={[
+          { field: 'name', colId: 'person' },
+          { colId: 'label', value: ({ data }) => `${data!.name}!` },
+          { field: 'age' },
+        ]}
+        onRowClicked={onRowClicked}
+      />,
+    )
+    fireEvent.click(cell('0', 'age'))
+    const event = onRowClicked.mock.calls[0]![0]
+    expect(event.node.id).toBe('0')
+    expect(event.data?.name).toBe('Grace')
+    expect(event.node.getValue('person')).toBe('Grace')
+    expect(event.node.getValue('name')).toBe('Grace')
+    expect(event.node.getValue('label')).toBe('Grace!')
+    expect(event.node.getValue('missing')).toBeUndefined()
+  })
+
+  it('getRowId sets the node id, and a duplicate id warns once', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const onRowClicked = vi.fn()
+    try {
+      const { rerender } = render(
+        <ShunyaDataGrid rowData={people()} columnDefs={columns} getRowId={byId} onRowClicked={onRowClicked} />,
+      )
+      fireEvent.click(cell('1', 'name'))
+      expect(onRowClicked.mock.calls[0]![0].node.id).toBe('1')
+      rerender(
+        <ShunyaDataGrid
+          rowData={[
+            { id: '1', name: 'Grace', team: 'Eng', age: 85 },
+            { id: '1', name: 'Ada', team: 'Eng', age: 36 },
+          ]}
+          columnDefs={columns}
+          getRowId={byId}
+        />,
+      )
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]![0]).toContain("Duplicate row id '1'")
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('a group row click has no data, and getValue returns the aggregate', () => {
+    const onRowClicked = vi.fn()
+    renderGrid({
+      columnDefs: [{ field: 'name' }, { field: 'team', rowGroup: true }, { field: 'age', aggFunc: 'sum' }],
+      onRowClicked,
+    })
+    fireEvent.click(document.querySelector('tr.st-group-row')!)
+    const event = onRowClicked.mock.calls[0]![0]
+    expect(event.data).toBeUndefined()
+    expect(event.node.group).toBe(true)
+    expect(event.node.getValue('age')).toBe(121)
   })
 })

@@ -7,6 +7,7 @@ import { defaultContextMenu, type OpenMenu } from '../menus/CellContextMenu'
 import { CellEditorHost, editorComponent } from '../editing/CellEditors'
 import type { Editing } from '../editing/editing'
 import { lightCell } from './flash'
+import { toRowNode } from '../core/rowNode'
 import { shownText } from '../clipboard/gridClipboard'
 import {
   alignClass,
@@ -149,6 +150,7 @@ function GridRowInner<TData extends RowData>({
           type: 'rowClicked',
           data: rowDataOf(row),
           rowIndex: wideIndex,
+          node: toRowNode(row),
           event,
         })
       }}
@@ -157,6 +159,7 @@ function GridRowInner<TData extends RowData>({
           type: 'rowDoubleClicked',
           data: rowDataOf(row),
           rowIndex: wideIndex,
+          node: toRowNode(row),
           event,
         })
       }

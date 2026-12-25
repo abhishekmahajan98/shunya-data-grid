@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Local grid</title>
+    <link rel="icon" href="./assets/shunya-logo-pack/favicon/favicon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var saved = localStorage.getItem('hero-theme')
+        var theme = saved === 'Prakash' || saved === 'Ratri' || saved === 'Jamuni' ? saved : 'Jamuni'
+        document.documentElement.dataset.theme = theme.toLowerCase()
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/preview.tsx"></script>
+  </body>
+</html>

@@ -75,7 +75,6 @@ import {
   selectedDataRows,
 } from '../clipboard/gridClipboard'
 import {
-  defaultGetRowId,
   findRow,
   isInternalColumn,
   isTypingKey,
@@ -154,6 +153,7 @@ export type ShunyaDataGridProps<TData extends RowData> = {
     | ((params: { key: unknown; level: number }) => 'top' | 'bottom' | undefined)
   /** Replaces the word Total. The grand total is `level` -1. */
   totalValueGetter?: (params: { level: number; value: unknown }) => string
+  /** The id for a row. Omit it and the id is the row's index in `rowData`. */
   getRowId?: (params: { data: TData }) => string
   rowSelection?: RowSelectionOptions<TData>
   /**
@@ -169,8 +169,10 @@ export type ShunyaDataGridProps<TData extends RowData> = {
   theme?: Theme
   /** Page controls. Off until set. */
   pagination?: boolean
-  /** Rows on each page. Defaults to 10. */
+  /** Rows on each page, and the size selected at the start. Defaults to 10. */
   pageSize?: number
+  /** Sizes in the page-size list. Defaults to 10, 20, 50, and 100. The current `pageSize` is included if it is missing. */
+  pageSizeOptions?: readonly number[]
   /**
    * How grouped rows show. `singleColumn`, the default, puts every level in one group column.
    * `multipleColumns` gives each level a column. `groupRows` draws each group as a row across the grid.
@@ -276,6 +278,7 @@ export function ShunyaDataGrid<TData extends RowData>({
   theme = themePrakash,
   pagination = false,
   pageSize = 10,
+  pageSizeOptions,
   groupDisplayType = 'singleColumn',
   autoGroupColumnDef,
   groupDefaultExpanded = 0,
@@ -410,8 +413,7 @@ export function ShunyaDataGrid<TData extends RowData>({
       autoResetExpanded: false,
       // Without pagination every row is on the one page.
       manualPagination: !pagination,
-      getRowId: (row, index) =>
-        getRowId ? getRowId({ data: row }) : defaultGetRowId(row, index),
+      getRowId: (row, index) => (getRowId ? String(getRowId({ data: row })) : String(index)),
       enableRowSelection: !rowSelection
         ? false
         : rowSelection.isRowSelectable
@@ -504,6 +506,20 @@ export function ShunyaDataGrid<TData extends RowData>({
   useEffect(() => {
     if (tableRef.current.state.pagination.pageSize !== pageSize) tableRef.current.setPageSize(pageSize)
   }, [pageSize])
+  const warnedDuplicateId = useRef(false)
+  useEffect(() => {
+    if (!getRowId || warnedDuplicateId.current) return
+    const seen = new Set<string>()
+    for (const row of gridRows) {
+      const id = String(getRowId({ data: row }))
+      if (seen.has(id)) {
+        warnedDuplicateId.current = true
+        console.warn(`Duplicate row id '${id}'. getRowId must return a unique id for each row.`)
+        return
+      }
+      seen.add(id)
+    }
+  }, [getRowId, gridRows])
   useChangeEvent(dataGrid.state.sorting, () => onSortChanged?.({ type: 'sortChanged', api }))
   useChangeEvent(dataGrid.state.columnFilters, () => onFilterChanged?.({ type: 'filterChanged', api }))
   useChangeEvent(
@@ -939,7 +955,13 @@ export function ShunyaDataGrid<TData extends RowData>({
       </div>
 
       {showPagePanel || selectCells ? (
-        <GridFooter dataGrid={dataGrid} showPagePanel={showPagePanel} selectCells={selectCells} inert={loading} />
+        <GridFooter
+          dataGrid={dataGrid}
+          showPagePanel={showPagePanel}
+          selectCells={selectCells}
+          inert={loading}
+          pageSizeOptions={pageSizeOptions}
+        />
       ) : null}
       {loading ? <div className="st-loading">{loadingOverlay ?? <ShunyaLoader />}</div> : null}
       {menu ? (
