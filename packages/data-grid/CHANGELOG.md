@@ -1,5 +1,15 @@
 # @shunyadev/data-grid
 
+## 0.3.0
+
+### Minor Changes
+
+- ba6c943: A row click includes the row node. `node.getValue` reads a column by id or field. Without `getRowId`, the row id is the index in `rowData`.
+
+### Patch Changes
+
+- ba6c943: The pagination footer picks the page size, jumps to a typed page, and moves with icon buttons.
+
 ## 0.2.1
 
 ### Patch Changes
