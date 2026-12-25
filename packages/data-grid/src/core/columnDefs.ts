@@ -197,6 +197,7 @@ export type RowClickedEvent<TData> = {
   type: 'rowClicked' | 'rowDoubleClicked'
   data: TData | undefined
   rowIndex: number
+  node: RowNode<TData>
   event: ReactMouseEvent<HTMLTableRowElement>
 }
 

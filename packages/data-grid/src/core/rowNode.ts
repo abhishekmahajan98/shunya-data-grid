@@ -2,6 +2,15 @@ import type { Row, RowData } from '@tanstack/react-table'
 import type { ShunyaFeatures } from './features'
 import type { RowNode } from './api'
 
+/** Column id first, then a column whose `field` is `colKey`. */
+function columnIdFor<TData extends RowData>(row: Row<ShunyaFeatures, TData>, colKey: string) {
+  if (row.table.getColumn(colKey)) return colKey
+  return row.table.getAllLeafColumns().find((column) => {
+    const field = (column.columnDef as { meta?: { colDef?: { field?: string } } }).meta?.colDef?.field
+    return field === colKey
+  })?.id
+}
+
 /** The `RowNode` handed to callbacks. Children and the parent are built when read. */
 export function toRowNode<TData extends RowData>(
   row: Row<ShunyaFeatures, TData>,
@@ -36,6 +45,10 @@ export function toRowNode<TData extends RowData>(
       onSelect?.()
       row.toggleSelected(selected)
     },
+    getValue: (colKey) => {
+      const colId = columnIdFor(row, colKey)
+      return colId == null ? undefined : row.getValue(colId)
+    },
   }
 }
 
@@ -62,5 +75,6 @@ export function rootRowNode<TData extends RowData>(rows: readonly Row<ShunyaFeat
     parent: null,
     isSelected: () => false,
     setSelected: () => {},
+    getValue: () => undefined,
   }
 }

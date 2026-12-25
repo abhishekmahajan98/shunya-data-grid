@@ -95,6 +95,11 @@ export type RowNode<TData> = {
   parent: RowNode<TData> | null
   isSelected: () => boolean
   setSelected: (selected: boolean) => void
+  /**
+   * The cell value for a column id, or for a `field` when no column has that id.
+   * A group row returns the aggregate. An unknown column returns `undefined`.
+   */
+  getValue: (colKey: string) => unknown
 }
 
 /** A cell, by the row's display index and the column id. */
