@@ -52,9 +52,9 @@ export function llmsFiles(): { index: string; full: string } {
     '',
     '> A React data grid. `rowData` is an array of objects, and each column `field` is a key on those objects.',
     '',
-    `These are the current docs, \`0.2.x\`. The live site is ${SITE}.`,
+    `These are the current docs, \`0.3.x\`. The live site is ${SITE}.`,
     `The complete text of every page is [llms-full.txt](${SITE}/llms-full.txt).`,
-    'Older 0.1 pages stay on the site for reference. They are not this API.',
+    'Older 0.1 and 0.2 pages stay on the site for reference. They are not this API.',
     '',
   ]
   const full = [
@@ -62,7 +62,7 @@ export function llmsFiles(): { index: string; full: string } {
     '',
     '> A React data grid. `rowData` is an array of objects, and each column `field` is a key on those objects.',
     '',
-    `Current docs (\`0.2.x\`). Live site: ${SITE}.`,
+    `Current docs (\`0.3.x\`). Live site: ${SITE}.`,
     '',
   ]
   for (const group of docGroups) {

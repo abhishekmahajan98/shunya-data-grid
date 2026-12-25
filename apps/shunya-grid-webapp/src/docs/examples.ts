@@ -356,7 +356,11 @@ const columnDefs = [
     sections: [
       {
         title: 'Page the rows',
-        text: `Two rows per page. Change the page size to see the rest.`,
+        text: `\`pagination\` shows the footer. \`pageSize\` is the size selected at the start, and the default is 10. This grid starts at 2.
+
+The footer sets the page size, moves with the arrows, and jumps to a page you type. Press Enter, or leave the box, to go there. A page past the last one stays on the last page.
+
+\`pageSizeOptions\` is the list in the footer. The default is 10, 20, 50, and 100. This grid uses 2 and 5. If the current \`pageSize\` is missing from the list, the grid adds it.`,
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
@@ -370,6 +374,7 @@ const columnDefs = [
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
   pagination
   pageSize={2}
+  pageSizeOptions={[2, 5]}
 />`,
       },
       {
@@ -444,9 +449,9 @@ Filtering every row away uses the same message.`,
       },
       {
         title: 'Change the page from code',
-        text: `\`page()\` reads the current page. \`page\` is zero-based. \`setPage\` moves to one, and stays inside the pages there are.
+        text: `\`page()\` reads the current page. \`page\` is zero-based. \`setPage\` moves to one, and stays inside the pages there are. Changing the page size in the footer also fires \`onPageChange\`.
 
-\`onPageChange\` receives \`page\`, \`pageCount\`, \`pageSize\`, and \`rowCount\`.`,
+\`onPageChange\` receives \`page\`, \`pageCount\`, \`pageSize\`, and \`rowCount\`. \`rowCount\` is the rows on every page, after filtering.`,
         code: `<button type="button" onClick={() => api.setPage(1)}>Second page</button>
 
 <ShunyaDataGrid
@@ -454,8 +459,9 @@ Filtering every row away uses the same message.`,
   columnDefs={columnDefs}
   pagination
   pageSize={2}
+  pageSizeOptions={[2, 5]}
   onGridReady={({ api }) => { apiRef.current = api }}
-  onPageChange={({ page, pageCount }) => setNote(\`Page \${page + 1} of \${pageCount}\`)}
+  onPageChange={({ page, pageCount, pageSize }) => setNote(\`Page \${page + 1} of \${pageCount}, \${pageSize} rows\`)}
 />`,
       },
     ],
@@ -1264,13 +1270,15 @@ A function can return a position for some groups only. It uses the same colors a
     id: 'row-events',
     name: 'Row events',
     title: 'Row events',
-    text: `A click and a double-click each report the row. \`getRowId\` tells the grid which value identifies that row.`,
+    text: `A click and a double-click each report the row. The event carries \`data\`, the displayed \`rowIndex\`, and \`node\`. \`node.id\` is the row id, and \`node.getValue\` reads a column.`,
     sections: [
       {
         title: 'Click and double-click',
         text: `\`onRowClicked\` runs for a click. \`onRowDoubleClicked\` runs for a double-click, after the click.
 
-The line under the grid shows which one fired.`,
+\`data\` is the row object. On a group row it is \`undefined\`, and \`node.group\` is true. \`rowIndex\` is the row's place on screen, so sorting, filtering, and paging change it.
+
+The line under the grid shows the row id and the name from the click.`,
         code: `const [note, setNote] = useState('Click a row')
 
 const columnDefs = [
@@ -1284,15 +1292,39 @@ const columnDefs = [
   rowData={people}
   columnDefs={columnDefs}
   defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
-  onRowClicked={({ data }) => setNote(\`Clicked \${data?.name ?? ''}\`)}
-  onRowDoubleClicked={({ data }) => setNote(\`Double-clicked \${data?.name ?? ''}\`)}
+  onRowClicked={({ node }) => setNote(\`Clicked \${node.id}: \${node.getValue('name')}\`)}
+  onRowDoubleClicked={({ node }) => setNote(\`Double-clicked \${node.id}: \${node.getValue('name')}\`)}
+/>`,
+      },
+      {
+        title: 'Column values',
+        text: `\`node.getValue\` takes the column id. The id is \`field\`, unless the column sets \`colId\`. You can also pass the \`field\` when the column has a different \`colId\`.
+
+A column with \`value\` has no field to read from \`data\`. \`getValue\` still returns that column's value. A hidden column works the same way. An unknown column returns \`undefined\`.
+
+This grid's Label column uses \`colId: 'label'\` and a \`value\` function. Click a row to read it by \`label\`, and to read Name by \`name\`.`,
+        code: `const [note, setNote] = useState('Click a row')
+
+const columnDefs = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { colId: 'label', headerName: 'Label', value: ({ data }) => data ? \`\${data.name}, \${data.role}\` : '' },
+]
+
+<ShunyaDataGrid
+  rowData={people}
+  columnDefs={columnDefs}
+  defaultColDef={{ flex: 1, filter: false, resizable: false, suppressHeaderMenuButton: true }}
+  onRowClicked={({ node }) => setNote(\`\${node.getValue('name')} · \${node.getValue('label')}\`)}
 />`,
       },
       {
         title: 'The row id',
-        text: `\`getRowId\` returns the id for that row. This grid uses the name. Omit it and the grid uses \`row.id\`, then the row index.
+        text: `\`getRowId\` returns the id for that row. This grid uses the name. Omit \`getRowId\` and the id is the row's index in \`rowData\`: \`"0"\`, \`"1"\`, and so on. A field named \`id\` is not used unless \`getRowId\` returns it.
 
-Selection uses this id, so it still points at the same person if the list is reordered.`,
+The index id follows the row's place in the array. Inserting, removing, or reordering rows changes it. Pass \`getRowId\` when selection, or a saved id, must stay with the same row. Each id must be unique. The grid warns once if two rows share an id.
+
+Selection uses this id, so with \`getRowId\` it still points at the same person if the list is reordered.`,
         code: `const columnDefs = [
   { field: 'name', headerName: 'Name' },
   { field: 'department', headerName: 'Department' },
