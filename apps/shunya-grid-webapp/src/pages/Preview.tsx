@@ -1,5 +1,25 @@
-import { ShunyaDataGrid, themeJamuni, themePrakash, themeRatri } from '../../../../packages/data-grid/src/index'
-import { columns, people, quiet } from '../docs/data'
+import {
+  ShunyaDataGrid,
+  themeJamuni,
+  themePrakash,
+  themeRatri,
+  type ColDef,
+} from '../../../../packages/data-grid/src/index'
+import { people, type Person } from '../docs/data'
+
+// Docs columns are typed from the published package. This page uses the local grid.
+const columns: ColDef<Person>[] = [
+  { field: 'name', headerName: 'Name' },
+  { field: 'department', headerName: 'Department' },
+  { field: 'role', headerName: 'Role' },
+  { field: 'years', headerName: 'Years' },
+]
+const quiet: Partial<ColDef<Person>> = {
+  filter: false,
+  resizable: false,
+  suppressHeaderMenuButton: true,
+  flex: 1,
+}
 
 const saved = localStorage.getItem('hero-theme')
 const theme =
